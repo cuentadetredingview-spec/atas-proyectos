@@ -6,7 +6,8 @@ grandes de cada vela, su tamaño y el nivel de precio donde ocurrieron.
 ## Qué hace
 
 - Busca las **deep trades**: niveles de precio de cada vela cuyo volumen supera el promedio
-  más un múltiplo de la desviación estándar.
+  más un múltiplo de la desviación estándar. El promedio se calcula con varias velas
+  (por defecto las 20 anteriores), no solo con la vela actual.
 - Muestra el **tamaño** de la operación sobre la vela (número de lotes).
 - Dibuja una **línea de nivel** desde la vela hacia la derecha, en el precio de la operación.
 - Colorea la línea y el texto según el lado: color *ask* si compró el agresor, color *bid* si vendió.
@@ -48,6 +49,7 @@ Se necesita el SDK de .NET 10.
 | Plot | Draw level lines | sí | Dibuja la línea del nivel. |
 | Plot | Level length (bars) | 8 | Cuántas velas avanza la línea. |
 | Plot | Text size | 12 | Tamaño del número. |
+| Size | Bars for average | 20 | Cuántas velas anteriores se usan para el umbral. |
 | Size | Standard deviations | 2.5 | Múltiplo de desviación estándar para el umbral. |
 | Size | Minimum size (lots) | 10 | Volumen mínimo para marcar una deep trade. |
 | Size | Size for full opacity | 200 | Volumen que llega a la opacidad máxima. |

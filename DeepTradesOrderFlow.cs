@@ -24,6 +24,7 @@ public class DeepTradesOrderFlow : Indicator
 	private readonly PaintbarsDataSeries _barColors;
 	private readonly Dictionary<int, List<string>> _markLabels = new();
 	private readonly Dictionary<int, List<LineTillTouch>> _markLines = new();
+	private readonly Dictionary<int, VolumeStats> _barStats = new();
 
 	private Color _askColor = Color.Cyan;
 	private Color _bidColor = Color.Magenta;
@@ -41,6 +42,9 @@ public class DeepTradesOrderFlow : Indicator
 
 	[Display(Name = "Text size", GroupName = "Plot", Order = 40)]
 	public int TextSize { get; set; } = 12;
+
+	[Display(Name = "Bars for average", GroupName = "Size", Order = 45)]
+	public int BarsForAverage { get; set; } = 20;
 
 	[Display(Name = "Standard deviations", GroupName = "Size", Order = 50)]
 	public decimal StdDevMultiplier { get; set; } = 2.5m;
@@ -129,7 +133,9 @@ public class DeepTradesOrderFlow : Indicator
 		if (levels.Count == 0)
 			return;
 
-		var threshold = GetThreshold(levels);
+		_barStats[bar] = VolumeStats.FromLevels(levels);
+
+		var threshold = GetThreshold(levels, bar);
 
 		var marks = levels
 			.Where(l => l.Volume >= threshold)
@@ -158,16 +164,79 @@ public class DeepTradesOrderFlow : Indicator
 		}
 	}
 
-	private decimal GetThreshold(List<PriceVolumeInfo> levels)
+	private decimal GetThreshold(List<PriceVolumeInfo> levels, int bar)
 	{
-		var volumes = levels.Select(l => (double)l.Volume).ToList();
-		var mean = volumes.Average();
-		var variance = volumes.Sum(v => (v - mean) * (v - mean)) / volumes.Count;
-		var std = Math.Sqrt(variance);
+		// The threshold comes from the levels of several bars, not only the current one,
+		// so a big trade inside one bar still stands out against the recent volume.
+		var first = Math.Max(0, bar - Math.Max(1, BarsForAverage));
+		var stats = VolumeStats.Empty;
+
+		for (var i = first; i < bar; i++)
+		{
+			if (_barStats.TryGetValue(i, out var barStats))
+				stats += barStats;
+		}
+
+		if (stats.Count == 0)
+			stats = VolumeStats.FromLevels(levels);
+
+		var mean = stats.Mean;
+		var std = stats.StdDev;
 
 		var threshold = (decimal)(mean + std * (double)StdDevMultiplier);
 
 		return Math.Max(threshold, MinSize);
+	}
+
+	private readonly struct VolumeStats
+	{
+		public static readonly VolumeStats Empty = new(0d, 0d, 0);
+
+		private readonly double _sum;
+		private readonly double _sumSquares;
+
+		private VolumeStats(double sum, double sumSquares, int count)
+		{
+			_sum = sum;
+			_sumSquares = sumSquares;
+			Count = count;
+		}
+
+		public int Count { get; }
+
+		public double Mean => Count == 0 ? 0d : _sum / Count;
+
+		public double StdDev
+		{
+			get
+			{
+				if (Count == 0)
+					return 0d;
+
+				var mean = Mean;
+				var variance = Math.Max(0d, _sumSquares / Count - mean * mean);
+
+				return Math.Sqrt(variance);
+			}
+		}
+
+		public static VolumeStats FromLevels(List<PriceVolumeInfo> levels)
+		{
+			var sum = 0d;
+			var sumSquares = 0d;
+
+			foreach (var level in levels)
+			{
+				var volume = (double)level.Volume;
+				sum += volume;
+				sumSquares += volume * volume;
+			}
+
+			return new VolumeStats(sum, sumSquares, levels.Count);
+		}
+
+		public static VolumeStats operator +(VolumeStats a, VolumeStats b) =>
+			new(a._sum + b._sum, a._sumSquares + b._sumSquares, a.Count + b.Count);
 	}
 
 	private int GetOpacity(decimal volume, decimal threshold)
@@ -287,6 +356,7 @@ public class DeepTradesOrderFlow : Indicator
 		HorizontalLinesTillTouch.Clear();
 		_markLabels.Clear();
 		_markLines.Clear();
+		_barStats.Clear();
 	}
 
 	private static string FormatSize(decimal volume) =>
