@@ -1,5 +1,23 @@
 {
-  "runtimeTarget": { "name": ".NETCoreApp,Version=v10.0", "signature": "" },
-  "targets": { ".NETCoreApp,Version=v10.0": { "DeepTradesOrderFlow/1.0.0": { "runtime": { "DeepTradesOrderFlow.dll": {} } } } },
-  "libraries": { "DeepTradesOrderFlow/1.0.0": { "type": "project", "serviceable": false, "sha512": "" } }
+  "runtimeTarget": {
+    "name": ".NETCoreApp,Version=v10.0",
+    "signature": ""
+  },
+  "compilationOptions": {},
+  "targets": {
+    ".NETCoreApp,Version=v10.0": {
+      "DeepTradesOrderFlow/1.0.0": {
+        "runtime": {
+          "DeepTradesOrderFlow.dll": {}
+        }
+      }
+    }
+  },
+  "libraries": {
+    "DeepTradesOrderFlow/1.0.0": {
+      "type": "project",
+      "serviceable": false,
+      "sha512": ""
+    }
+  }
 }
