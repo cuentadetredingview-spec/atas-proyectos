@@ -1,366 +1,308 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using ATAS.Indicators;
-using ATAS.Indicators.Drawing;
-using Utils.Common;
+using OFT.Rendering.Context;
+using OFT.Rendering.Tools;
 using Color = System.Drawing.Color;
 
 namespace DeepTradesOrderFlow;
 
 /// <summary>
-/// Deep Trades: finds the big trades of each bar (price levels whose volume is
-/// above the average plus a standard deviation multiple), shows their size on the
-/// bar, draws a horizontal level from them and paints the bars by delta side.
+/// Deep Trades: finds the big trades of each bar and draws them like the original
+/// indicator: a filled dot with the size inside and a short line to the right.
 /// </summary>
-[DisplayName("Deep Trades Order Flow")]
+[DisplayName("Deep Trades")]
 [Category("Order Flow")]
-[Description("Marks deep trades with size labels and level lines, and paints bars by delta.")]
+[Description("Marks the deep trades of every bar with a dot, its size and a level line.")]
 public class DeepTradesOrderFlow : Indicator
 {
-	private const int MaxMarksPerBar = 2;
-	private const string Tag = "dtf";
+	private const float MinDotSize = 12f;
+	private const float MaxDotSize = 20f;
 
-	private readonly ValueDataSeries _delta;
-	private readonly PaintbarsDataSeries _barColors;
-	private readonly Dictionary<int, List<string>> _markLabels = new();
-	private readonly Dictionary<int, List<LineTillTouch>> _markLines = new();
-	private readonly Dictionary<int, VolumeStats> _barStats = new();
+	private readonly object _sync = new();
+	private readonly Dictionary<int, List<DeepTrade>> _marks = new();
+	private readonly Dictionary<int, RenderPen> _pens = new();
 
-	private Color _askColor = Color.Cyan;
-	private Color _bidColor = Color.Magenta;
-	private Color _buyBarColor = Color.LimeGreen;
-	private Color _sellBarColor = Color.BlueViolet;
+	private RenderFont _font = new("Segoe UI", 8f);
+	private float _fontSize = 8f;
 
-	[Display(Name = "Show size text", GroupName = "Plot", Order = 10)]
+	private Color _askColor = Color.FromArgb(0, 255, 255);
+	private Color _bidColor = Color.FromArgb(255, 0, 255);
+	private Color _textColor = Color.Black;
+
+	[Display(Name = "Days to load", GroupName = "Data", Order = 10)]
+	public int DaysToLoad { get; set; } = 5;
+
+	[Display(Name = "Filter mode", GroupName = "Data", Order = 20)]
+	public FilterModes FilterMode { get; set; } = FilterModes.Manual;
+
+	[Display(Name = "Automatic - intensity", GroupName = "Data", Order = 30)]
+	public Intensities AutomaticIntensity { get; set; } = Intensities.Low;
+
+	[Display(Name = "Manual - filter min (lots)", GroupName = "Data", Order = 40)]
+	public decimal ManualFilterMin { get; set; } = 60m;
+
+	[Display(Name = "Manual - filter max (0 = none)", GroupName = "Data", Order = 50)]
+	public decimal ManualFilterMax { get; set; }
+
+	[Display(Name = "Show size text", GroupName = "Plot", Order = 60)]
 	public bool ShowText { get; set; } = true;
 
-	[Display(Name = "Draw level lines", GroupName = "Plot", Order = 20)]
-	public bool ShowLevels { get; set; } = true;
+	[Display(Name = "Text size", GroupName = "Plot", Order = 70)]
+	public float TextSize
+	{
+		get => _fontSize;
+		set
+		{
+			_fontSize = Math.Clamp(value, 5f, 24f);
+			_font = new RenderFont("Segoe UI", _fontSize);
+		}
+	}
 
-	[Display(Name = "Level length (bars)", GroupName = "Plot", Order = 30)]
-	public int LevelLength { get; set; } = 8;
+	[Display(Name = "Number of bars", GroupName = "Plot", Order = 80)]
+	public int LevelBars { get; set; } = 10;
 
-	[Display(Name = "Text size", GroupName = "Plot", Order = 40)]
-	public int TextSize { get; set; } = 12;
-
-	[Display(Name = "Bars for average", GroupName = "Size", Order = 45)]
-	public int BarsForAverage { get; set; } = 20;
-
-	[Display(Name = "Standard deviations", GroupName = "Size", Order = 50)]
-	public decimal StdDevMultiplier { get; set; } = 2.5m;
-
-	[Display(Name = "Minimum size (lots)", GroupName = "Size", Order = 60)]
-	public decimal MinSize { get; set; } = 10m;
-
-	[Display(Name = "Size for full opacity", GroupName = "Size", Order = 70)]
+	[Display(Name = "Size for the largest dot", GroupName = "Plot", Order = 90)]
 	public decimal MaxSize { get; set; } = 200m;
 
-	[Display(Name = "Minimum opacity", GroupName = "Color", Order = 80)]
-	public int MinOpacity { get; set; } = 30;
+	[Display(Name = "Opacity", GroupName = "Color", Order = 100)]
+	public int Opacity { get; set; } = 100;
 
-	[Display(Name = "Maximum opacity", GroupName = "Color", Order = 90)]
-	public int MaxOpacity { get; set; } = 100;
-
-	[Display(Name = "Ask (buy) color", GroupName = "Color", Order = 100)]
+	[Display(Name = "Ask (buy) color", GroupName = "Color", Order = 110)]
 	public Color AskColor
 	{
 		get => _askColor;
-		set => _askColor = value;
+		set
+		{
+			_askColor = value;
+			_pens.Clear();
+		}
 	}
 
-	[Display(Name = "Bid (sell) color", GroupName = "Color", Order = 110)]
+	[Display(Name = "Bid (sell) color", GroupName = "Color", Order = 120)]
 	public Color BidColor
 	{
 		get => _bidColor;
-		set => _bidColor = value;
+		set
+		{
+			_bidColor = value;
+			_pens.Clear();
+		}
 	}
 
-	[Display(Name = "Paint bars by delta", GroupName = "Bars", Order = 120)]
-	public bool PaintBars { get; set; } = true;
-
-	[Display(Name = "Buy bar color", GroupName = "Bars", Order = 130)]
-	public Color BuyBarColor
+	[Display(Name = "Text color", GroupName = "Color", Order = 130)]
+	public Color TextColor
 	{
-		get => _buyBarColor;
-		set => _buyBarColor = value;
-	}
-
-	[Display(Name = "Sell bar color", GroupName = "Bars", Order = 140)]
-	public Color SellBarColor
-	{
-		get => _sellBarColor;
-		set => _sellBarColor = value;
+		get => _textColor;
+		set => _textColor = value;
 	}
 
 	public DeepTradesOrderFlow()
 	{
-		_delta = (ValueDataSeries)DataSeries[0];
-		_delta.VisualType = VisualMode.Line;
-		_delta.Color = Color.Transparent;
-		_delta.IsHidden = true;
+		((ValueDataSeries)DataSeries[0]).VisualType = VisualMode.Hide;
+		DataSeries[0].IsHidden = true;
 
-		_barColors = new PaintbarsDataSeries("Bar colors") { IsHidden = true };
-		DataSeries.Add(_barColors);
+		EnableCustomDrawing = true;
+		SubscribeToDrawingEvents(DrawingLayouts.Historical | DrawingLayouts.LatestBar | DrawingLayouts.Final);
 	}
 
 	protected override void OnCalculate(int bar, decimal value)
 	{
 		if (bar == 0)
-			ResetDrawings();
+		{
+			lock (_sync)
+				_marks.Clear();
+		}
 
 		var candle = GetCandle(bar);
-
-		_delta[bar] = candle.Delta;
-
-		if (PaintBars)
-		{
-			_barColors[bar] = candle.Delta > 0 ? _buyBarColor
-				: candle.Delta < 0 ? _sellBarColor
-				: null;
-		}
-		else
-		{
-			_barColors[bar] = null;
-		}
-
-		ClearMarks(bar);
-
 		var levels = candle.GetAllPriceLevels()
-			.Where(l => l.Volume > 0)
+			.Where(l => l.Volume > 0 && l.Price > 0)
 			.OrderBy(l => l.Price)
 			.ToList();
 
 		if (levels.Count == 0)
 			return;
 
-		_barStats[bar] = VolumeStats.FromLevels(levels);
+		var threshold = GetThreshold(levels);
+		var max = ManualFilterMax > 0m ? ManualFilterMax : decimal.MaxValue;
 
-		var threshold = GetThreshold(levels, bar);
+		PriceVolumeInfo? bestBuy = null;
+		PriceVolumeInfo? bestSell = null;
 
-		var marks = levels
-			.Where(l => l.Volume >= threshold)
-			.OrderByDescending(l => l.Volume)
-			.ThenBy(l => l.Price)
-			.Take(MaxMarksPerBar)
-			.ToList();
+		foreach (var level in levels)
+		{
+			if (level.Ask >= threshold && level.Ask <= max && (bestBuy == null || level.Ask > bestBuy.Ask))
+				bestBuy = level;
 
-		if (marks.Count == 0)
+			if (level.Bid >= threshold && level.Bid <= max && (bestSell == null || level.Bid > bestSell.Bid))
+				bestSell = level;
+		}
+
+		var marks = new List<DeepTrade>(2);
+
+		if (bestSell != null)
+			marks.Add(new DeepTrade(bar, bestSell.Price, bestSell.Bid, false, threshold));
+
+		if (bestBuy != null)
+			marks.Add(new DeepTrade(bar, bestBuy.Price, bestBuy.Ask, true, threshold));
+
+		lock (_sync)
+		{
+			_marks.Remove(bar);
+
+			if (marks.Count > 0)
+				_marks[bar] = marks;
+		}
+
+		// Nothing else: the drawing happens in OnRender.
+	}
+
+	protected override void OnRender(RenderContext context, DrawingLayouts layout)
+	{
+		var container = ChartInfo.PriceChartContainer;
+		if (container == null)
 			return;
 
-		var tickSize = GetTickSize(levels);
+		var first = container.FirstVisibleBarNumber;
+		var last = container.LastVisibleBarNumber;
 
-		foreach (var level in marks)
+		if (first < 0 || last < first)
+			return;
+
+		var barsWidth = (float)container.BarsWidth;
+		var barOffset = (int)(barsWidth / 2f);
+		var tailLength = (int)(barsWidth * Math.Max(0, LevelBars));
+
+		lock (_sync)
 		{
-			var isBuy = level.Ask >= level.Bid;
-			var color = WithOpacity(
-				isBuy ? _askColor : _bidColor,
-				GetOpacity(level.Volume, threshold));
-
-			if (ShowText)
-				AddLabel(bar, level.Price, level.Volume, color, tickSize);
-
-			if (ShowLevels)
-				AddLevel(bar, level.Price, color);
-		}
-	}
-
-	private decimal GetThreshold(List<PriceVolumeInfo> levels, int bar)
-	{
-		// The threshold comes from the levels of several bars, not only the current one,
-		// so a big trade inside one bar still stands out against the recent volume.
-		var first = Math.Max(0, bar - Math.Max(1, BarsForAverage));
-		var stats = VolumeStats.Empty;
-
-		for (var i = first; i < bar; i++)
-		{
-			if (_barStats.TryGetValue(i, out var barStats))
-				stats += barStats;
-		}
-
-		if (stats.Count == 0)
-			stats = VolumeStats.FromLevels(levels);
-
-		var mean = stats.Mean;
-		var std = stats.StdDev;
-
-		var threshold = (decimal)(mean + std * (double)StdDevMultiplier);
-
-		return Math.Max(threshold, MinSize);
-	}
-
-	private readonly struct VolumeStats
-	{
-		public static readonly VolumeStats Empty = new(0d, 0d, 0);
-
-		private readonly double _sum;
-		private readonly double _sumSquares;
-
-		private VolumeStats(double sum, double sumSquares, int count)
-		{
-			_sum = sum;
-			_sumSquares = sumSquares;
-			Count = count;
-		}
-
-		public int Count { get; }
-
-		public double Mean => Count == 0 ? 0d : _sum / Count;
-
-		public double StdDev
-		{
-			get
+			for (var bar = Math.Max(0, first); bar <= last; bar++)
 			{
-				if (Count == 0)
-					return 0d;
+				if (!_marks.TryGetValue(bar, out var marks))
+					continue;
 
-				var mean = Mean;
-				var variance = Math.Max(0d, _sumSquares / Count - mean * mean);
+				foreach (var mark in marks)
+				{
+					var x = ChartInfo.GetXByBar(bar, true) + barOffset;
+					var y = ChartInfo.GetYByPrice(mark.Price, false);
 
-				return Math.Sqrt(variance);
+					if (x < -50 || x > context.Size.Width + 50)
+						continue;
+
+					var color = WithOpacity(mark.IsBuy ? _askColor : _bidColor, Opacity);
+					var pen = GetPen(color);
+					var radius = GetRadius(mark);
+
+					if (tailLength > 0)
+						context.DrawLine(pen, x + (int)radius, y, x + (int)radius + tailLength, y);
+
+					context.FillEllipse(color, new System.Drawing.Rectangle(
+						x - (int)radius, y - (int)radius, (int)(radius * 2), (int)(radius * 2)));
+
+					if (!ShowText)
+						continue;
+
+					var text = FormatSize(mark.Size);
+					var size = context.MeasureString(text, _font);
+
+					context.DrawString(text, _font, _textColor,
+						x - size.Width / 2, y - size.Height / 2);
+				}
 			}
 		}
-
-		public static VolumeStats FromLevels(List<PriceVolumeInfo> levels)
-		{
-			var sum = 0d;
-			var sumSquares = 0d;
-
-			foreach (var level in levels)
-			{
-				var volume = (double)level.Volume;
-				sum += volume;
-				sumSquares += volume * volume;
-			}
-
-			return new VolumeStats(sum, sumSquares, levels.Count);
-		}
-
-		public static VolumeStats operator +(VolumeStats a, VolumeStats b) =>
-			new(a._sum + b._sum, a._sumSquares + b._sumSquares, a.Count + b.Count);
 	}
 
-	private int GetOpacity(decimal volume, decimal threshold)
+	private RenderPen GetPen(Color color)
 	{
-		var min = Math.Clamp(MinOpacity, 0, 255);
-		var max = Math.Clamp(MaxOpacity, 0, 255);
+		if (_pens.TryGetValue(color.ToArgb(), out var pen))
+			return pen;
 
-		if (max < min)
-			(max, min) = (min, max);
+		pen = new RenderPen(color, 2f);
+		_pens[color.ToArgb()] = pen;
 
-		var span = MaxSize - threshold;
+		return pen;
+	}
+
+	private float GetRadius(DeepTrade mark)
+	{
+		var span = (double)(MaxSize - mark.Threshold);
 
 		if (span <= 0)
-			return max;
+			return MinDotSize / 2f;
 
-		var ratio = Math.Clamp((double)((volume - threshold) / span), 0.0, 1.0);
+		var ratio = Math.Clamp((double)((mark.Size - mark.Threshold) / (decimal)span), 0.0, 1.0);
 
-		return (int)(min + ratio * (max - min));
+		return (float)((MinDotSize + (MaxDotSize - MinDotSize) * ratio) / 2.0);
 	}
 
-	private static Color WithOpacity(Color color, int opacity) =>
-		Color.FromArgb(opacity, color);
-
-	private static decimal GetTickSize(List<PriceVolumeInfo> levels)
+	private decimal GetThreshold(List<PriceVolumeInfo> levels)
 	{
-		var prices = levels
-			.Select(l => l.Price)
-			.Distinct()
-			.OrderBy(p => p)
-			.ToList();
+		if (FilterMode == FilterModes.Manual)
+			return ManualFilterMin;
 
-		decimal min = 0m;
+		var volumes = levels.Select(l => (double)l.Volume).ToList();
+		var mean = volumes.Average();
+		var variance = volumes.Sum(v => (v - mean) * (v - mean)) / volumes.Count;
+		var std = Math.Sqrt(variance);
 
-		for (var i = 1; i < prices.Count; i++)
+		var multiplier = AutomaticIntensity switch
 		{
-			var diff = prices[i] - prices[i - 1];
-
-			if (diff > 0 && (min == 0m || diff < min))
-				min = diff;
-		}
-
-		return min > 0m ? min : 0.01m;
-	}
-
-	private void AddLabel(int bar, decimal price, decimal volume, Color color, decimal tickSize)
-	{
-		var key = $"{Tag}-{bar}-{price}";
-
-		var label = new DrawingText(tickSize)
-		{
-			Bar = bar,
-			TextPrice = price,
-			Text = FormatSize(volume),
-			Textcolor = color,
-			FontSize = Math.Max(1, TextSize),
-			IsAbovePrice = false,
-			Tag = Tag
+			Intensities.Strong => 2.0,
+			Intensities.Medium => 2.5,
+			_ => 3.0
 		};
 
-		Labels[key] = label;
-		GetLabelList(bar).Add(key);
+		var threshold = (decimal)(mean + std * multiplier);
+
+		return Math.Max(threshold, ManualFilterMin);
 	}
 
-	private void AddLevel(int bar, decimal price, Color color)
+	private static Color WithOpacity(Color color, int opacity)
 	{
-		var pen = new UniversalPen(color, 2f);
-		var line = new LineTillTouch(bar, price, pen, Math.Max(1, LevelLength));
+		var alpha = (int)Math.Round(255.0 * Math.Clamp(opacity, 0, 100) / 100.0);
 
-		HorizontalLinesTillTouch.Add(line);
-		GetLineList(bar).Add(line);
+		return Color.FromArgb(alpha, color);
 	}
 
-	private List<string> GetLabelList(int bar)
+	private static string FormatSize(decimal volume) => Math.Round(volume).ToString("0");
+
+	public override string ToString() => "Deep Trades";
+
+	public enum FilterModes
 	{
-		if (!_markLabels.TryGetValue(bar, out var list))
+		[Display(Name = "Manual")]
+		Manual,
+
+		[Display(Name = "Automatic")]
+		Automatic
+	}
+
+	public enum Intensities
+	{
+		[Display(Name = "Low")]
+		Low,
+
+		[Display(Name = "Medium")]
+		Medium,
+
+		[Display(Name = "Strong")]
+		Strong
+	}
+
+	private sealed class DeepTrade
+	{
+		public DeepTrade(int bar, decimal price, decimal size, bool isBuy, decimal threshold)
 		{
-			list = new List<string>();
-			_markLabels[bar] = list;
+			Bar = bar;
+			Price = price;
+			Size = size;
+			IsBuy = isBuy;
+			Threshold = threshold;
 		}
 
-		return list;
+		public int Bar { get; }
+		public decimal Price { get; }
+		public decimal Size { get; }
+		public bool IsBuy { get; }
+		public decimal Threshold { get; }
 	}
-
-	private List<LineTillTouch> GetLineList(int bar)
-	{
-		if (!_markLines.TryGetValue(bar, out var list))
-		{
-			list = new List<LineTillTouch>();
-			_markLines[bar] = list;
-		}
-
-		return list;
-	}
-
-	private void ClearMarks(int bar)
-	{
-		if (_markLabels.TryGetValue(bar, out var keys))
-		{
-			foreach (var key in keys)
-				Labels.Remove(key);
-
-			keys.Clear();
-		}
-
-		if (_markLines.TryGetValue(bar, out var lines))
-		{
-			foreach (var line in lines)
-				HorizontalLinesTillTouch.Remove(line);
-
-			lines.Clear();
-		}
-	}
-
-	private void ResetDrawings()
-	{
-		Labels.Clear();
-		HorizontalLinesTillTouch.Clear();
-		_markLabels.Clear();
-		_markLines.Clear();
-		_barStats.Clear();
-	}
-
-	private static string FormatSize(decimal volume) =>
-		Math.Round(volume).ToString("0");
-
-	public override string ToString() => "Deep Trades Order Flow";
 }
