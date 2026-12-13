@@ -19,8 +19,7 @@ Indicador para **ATAS X** que copia el indicador **Deep Trades** del video
 ├── DeepTradesOrderFlow.csproj
 ├── DeepTradesOrderFlow.cs
 ├── README.md
-└── out/
-    └── DeepTradesOrderFlow.deps.json
+└── out/            (se genera al compilar; no se sube)
 ```
 
 ## Compilar
@@ -74,6 +73,10 @@ fijo deja pasar casi todas las velas. Por eso el filtro principal es un **percen
 El indicador usa dibujo propio (`OnRender` y `EnableCustomDrawing`): `FillEllipse` para el
 punto, `DrawString` para el número y `DrawLine` para la cola. Así el punto es redondo como
 en el video. Solo dibuja las velas visibles.
+
+La burbuja crece si hace falta para que el número entre: la altura mínima es
+`max(altura por tamaño, alto del texto + 2 px)`. Con `Text size` 5 el número siempre
+queda dentro del punto.
 
 ## Limitaciones conocidas
 

@@ -171,8 +171,10 @@ public class DeepTradesOrderFlow : Indicator
 
 	protected override void OnRender(RenderContext context, DrawingLayouts layout)
 	{
-		var container = ChartInfo.PriceChartContainer;
-		if (container == null)
+		var chart = ChartInfo;
+		var container = chart?.PriceChartContainer;
+
+		if (chart == null || container == null)
 			return;
 
 		var first = container.FirstVisibleBarNumber;
@@ -194,8 +196,8 @@ public class DeepTradesOrderFlow : Indicator
 
 				foreach (var mark in marks)
 				{
-					var x = ChartInfo.GetXByBar(bar, true) + barOffset;
-					var y = ChartInfo.GetYByPrice(mark.Price, false);
+					var x = chart.GetXByBar(bar, true) + barOffset;
+					var y = chart.GetYByPrice(mark.Price, false);
 
 					if (x < -80 || x > context.Size.Width + 80)
 						continue;
@@ -206,6 +208,11 @@ public class DeepTradesOrderFlow : Indicator
 					var textSize = context.MeasureString(text, _font);
 
 					var height = GetBubbleHeight(mark);
+
+					// The bubble must be tall enough for the number, or the text spills out.
+					if (ShowText)
+						height = Math.Max(height, textSize.Height + 2f);
+
 					var padX = Math.Max(1, BubblePadding) + height / 2f;
 					var width = ShowText
 						? textSize.Width + padX * 2
