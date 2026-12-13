@@ -90,6 +90,25 @@ No definido en los apuntes. **Decisión:** el motor no rellena días vacíos. Si
 barras para un día RTH, no hay rango y no hay GAP. Un contrato con hueco no genera
 rangos falsos porque todo se deriva de las barras presentes.
 
+## AMB-12 — Desde dónde se mide una distancia manual
+
+Un target por distancia («100 puntos») necesita un punto de partida. Si se mide desde el
+precio actual, el target se mueve con el precio y deja de servir.
+
+**Decisión.** El ancla es un parámetro con dos opciones: **apertura del RTH** (por
+defecto, fija durante el día) y **precio actual** (para un target relativo al momento de
+mirar). Si hay precio, el precio manda y la distancia se ignora.
+
+## AMB-13 — Cuándo se recalcula el value area del RTH
+
+El value area necesita ordenar los precios del perfil. Hacerlo en cada tick costaría
+trabajo sin cambiar el resultado que el trader ve.
+
+**Decisión.** POC/VAH/VAL del RTH se recalculan **en cada barra nueva**, no en cada
+tick. Dentro de la barra en curso el value area puede quedar un tick atrás; la barra
+siguiente lo corrige. El value area de una sesión abierta es provisional por naturaleza:
+cambia mientras llega volumen.
+
 ## AMB-11 — Qué cuenta como ruptura del Overnight
 
 Los apuntes hablan de ruptura y de reingreso, sin decir si basta una mecha o hace falta

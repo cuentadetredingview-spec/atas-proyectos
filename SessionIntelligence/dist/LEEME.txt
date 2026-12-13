@@ -2,19 +2,25 @@ SESSION INTELLIGENCE — ATAS
 ===========================
 
 Archivo: SessionIntelligence.dll
-Version: 1.0.0.0
-Tamano:  54 272 bytes
-SHA-256: 1514e3b071bbddc393556b6ea40d6caa01366a4f3422b02e0325ef96eba89b76
+Version: 1.1.0.0   (V2: value area del RTH, targets manuales, Half GAP)
+Tamano:  69 120 bytes
+SHA-256: c2857ec8cd1066bff555249457ecd885e8faca660b95a1027e18bba8c7f0d9e5
 Requisito: ATAS 8.0.16 o mas nuevo (compilado contra ATAS.Indicators 8.0.16.689)
 
 DONDE COPIARLO
 --------------
-ATAS X (Windows):      %APPDATA%\ATAS X\Indicators
+ATAS X (Windows):       %APPDATA%\ATAS X\Indicators
 ATAS clasico (Windows): %APPDATA%\ATAS\Indicators
 
 %APPDATA% es C:\Users\<tu usuario>\AppData\Roaming
 La carpeta "Extensions" que esta al lado de "Indicators" tambien sirve.
 Deja una sola copia del DLL.
+
+IMPORTANTE SI LO DESCARGAS DE INTERNET
+--------------------------------------
+Windows marca los archivos descargados y algunos no cargan. Antes de copiarlo:
+boton derecho sobre el archivo -> Propiedades -> marcar "Desbloquear" -> Aplicar.
+O en PowerShell, en la carpeta del archivo:  Unblock-File .\SessionIntelligence.dll
 
 COMO CARGARLO
 -------------
@@ -27,18 +33,26 @@ izquierda) y elige este archivo.
 Luego, en el grafico de NQ o MNQ, abre la lista de indicadores y agrega
 "Session Intelligence". Esta en el grupo Clusters / Profiles / Levels.
 
+NOVEDADES DE LA V2
+------------------
+- POC, VAH y VAL del RTH dibujados en el grafico y en el dashboard.
+- POC del Overnight como linea aparte.
+- Tres targets manuales, por precio o por distancia en puntos (ancla configurable).
+- Half GAP como evento propio: linea "HG" en el grafico y fila "HALF GAP" en el dashboard.
+  El asterisco en "HG*" significa que el precio ya alcanzo el 50 % del gap.
+
 SI NO APARECE
 -------------
 1. Revisa el log de ATAS: un DLL rechazado queda anotado con el motivo.
 2. Confirma que ATAS es 8.0.16 o mas nuevo.
 3. Confirma que el archivo no esta en "Indicators" y "Extensions" a la vez.
+4. Quita la marca de Internet (ver arriba).
 
-QUE HACE
---------
-Dibuja el Overnight, el Initial Balance, el Opening Range y los niveles del dia anterior.
-Muestra un dashboard con estado del mercado, rangos, apertura, inventario del Overnight,
-ruptura y reingreso del Overnight, y GAP.
+QUE HACE Y QUE NO
+-----------------
+Muestra el Overnight, el Initial Balance, el Opening Range, los niveles del dia anterior,
+el value area del RTH, el gap y los targets manuales, con un dashboard de contexto.
 
 No envia ordenes. Es una herramienta de lectura de mercado.
-El indicador no se ha probado en un grafico real: la logica tiene 131 comprobaciones
-automaticas, pero el dibujo en pantalla esta sin verificar.
+La logica tiene 161 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
+nadie lo ha visto todavia en un grafico real.

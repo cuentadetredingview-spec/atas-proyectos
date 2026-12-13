@@ -1,0 +1,83 @@
+# Cómo trabajar en el proyecto y qué sigue
+
+## Cómo trabajar en este repositorio
+
+### Estructura
+
+```
+SessionIntelligence/
+├── src/Core/       lógica sin ATAS: sesiones, rangos, perfiles, targets, dashboard (texto)
+├── src/Chart/      dibujo: rectángulos, líneas, etiquetas, panel del dashboard
+├── src/*.cs        clase del indicador: ajustes y pegamento con ATAS
+├── tests/          comprobaciones de la lógica, sin ATAS
+├── docs/           arquitectura, reglas, ambigüedades, API, dashboard, pruebas
+└── dist/           DLL compilado que se instala
+```
+
+Regla: la lógica vive en `src/Core` y **no** usa tipos de ATAS. Si una regla no se puede
+probar sin ATAS, está en el lugar equivocado.
+
+### Comandos
+
+```bash
+# compilar (busca ATAS solo; o pasa --property:ATAS_HOME="D:\ATAS X")
+dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release
+
+# pruebas de la lógica (no necesitan ATAS)
+dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
+```
+
+Si Windows bloquea el ejecutable de pruebas (error 0x800711C7, "Application Control"),
+compila las mismas fuentes en otra carpeta:
+
+```bash
+mkdir -p /tmp/sitest && cp SessionIntelligence/tests/SessionIntelligence.Tests/Program.cs /tmp/sitest/
+# crea /tmp/sitest/sitest.csproj apuntando a ../../src/Core y ejecuta:
+dotnet run -c Release --project /tmp/sitest
+```
+
+### Antes de subir un cambio
+
+1. Compila: 0 errores y 0 avisos.
+2. Pasa las pruebas: `failed: 0`.
+3. Si añades una regla, añade su fila en `docs/01-reglas-programables.md` y su prueba.
+4. Si la regla es una interpretación, documéntala en `docs/02-ambiguedades.md`.
+5. Si cambias el DLL de `dist/`: recompila, copia, y actualiza versión, tamaño y SHA-256
+   en `SessionIntelligence/README.md` y `dist/LEEME.txt`.
+6. Escribe tu entrada en `EQUIPO/CANAL.md` y sube el commit.
+
+No cambies varios temas en un commit. Un commit, un tema, un mensaje claro.
+
+## Formato de una petición de mejora
+
+```
+Qué: una frase.
+Por qué: qué lectura del mercado falta.
+Cuándo se cumple: condiciones concretas.
+Qué debe mostrar: texto o nivel en el gráfico.
+Datos de ATAS que necesita: barras, volumen por precio, bid/ask, profundidad.
+```
+
+Sin las condiciones no se puede programar sin inventar. Y si los datos no existen en la
+plataforma, la respuesta será "no se puede", no una aproximación falsa.
+
+## Backlog por versión
+
+| Versión | Contenido | Estado |
+|---|---|---|
+| V1 | OVN, IB, ORB, PH/PL/PC, GAP, inventario OVN, ruptura y reingreso, dashboard 3 bloques | hecho |
+| V2 | POC/VAH/VAL del RTH, targets manuales, Half GAP como evento | hecho |
+| V3 | Motor de probabilidades: catálogo del curso + estadísticas empíricas con N real | siguiente |
+| V4 | Escenarios: fase, tipos de apertura, Normal Variation, Normal Day, Neutral Day, targets automáticos | pendiente |
+| V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
+
+### Ideas ya identificadas (sin dueño todavía)
+
+- **V3.1** Guardar los casos históricos de cada estadística para calcular N propio.
+- **V3.2** Etiqueta `COURSE REFERENCE — NOT INDEPENDENTLY VERIFIED` en cada porcentaje.
+- **V4.1** Tipos de apertura con las condiciones del prompt (§5.3).
+- **V4.2** Extensión del IB con anclaje configurable (extremo roto por defecto).
+- **V5.1** Detección de exceso y poor high/low con volumen por nivel.
+- **V2.1** Targets automáticos por niveles: PH/PL, POC/VAH/VAL, Half GAP.
+- **V1.3** Dibujar sesiones anteriores al navegar hacia atrás (hoy solo la sesión activa).
+- **V1.4** Alertas de ruptura, reingreso y target alcanzado.

@@ -33,6 +33,11 @@ internal static class Program
 		InvalidSessionsDoNotBuildRanges();
 		FiveDaySimulationIsStable();
 		LiveRetickOfTheLastBarIsStable();
+		RthValueArea();
+		RthValueAreaIsNotTheOvernightProfile();
+		ManualTargets();
+		HalfGapEvent();
+		DashboardShowsV2Blocks();
 		LongHistoryPerformance();
 
 		Console.WriteLine();
@@ -507,6 +512,150 @@ internal static class Program
 		Check("live retick keeps the overnight high", second.Overnight.High == first.Overnight.High);
 	}
 
+	private static void RthValueArea()
+	{
+		var engine = Engine();
+
+		engine.Apply(ProfileBar(new DateTime(2026, 3, 11, 9, 31, 0), 20_000m, 10m,
+			100m, 110m, 120m, 130m, 140m, 140m, 130m, 120m, 110m, 100m), 0);
+
+		var snapshot = engine.Snapshot();
+
+		Check("rth value area is available", snapshot.RthValueAreaAvailable);
+		Check("rth poc is inside the rth range",
+			snapshot.RthPoc is > 20_000m and < 20_090m);
+		Check("vah is at or above the poc", snapshot.RthValueAreaHigh >= snapshot.RthPoc);
+		Check("val is at or below the poc", snapshot.RthValueAreaLow <= snapshot.RthPoc);
+		Check("value area stays inside the rth range",
+			snapshot.RthValueAreaHigh <= snapshot.Rth.High && snapshot.RthValueAreaLow >= snapshot.Rth.Low);
+
+		var sections = DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot);
+		var labels = sections.SelectMany(section => section.Rows).Select(row => row.Label).ToList();
+
+		Check("dashboard shows the rth poc", labels.Contains("RTH POC"));
+		Check("dashboard shows vah and val", labels.Contains("RTH VAH") && labels.Contains("RTH VAL"));
+	}
+
+	private static void RthValueAreaIsNotTheOvernightProfile()
+	{
+		var engine = Engine();
+
+		// Overnight volume sits at 21 000, RTH volume sits at 20 000.
+		engine.Apply(ProfileBar(new DateTime(2026, 3, 10, 19, 0, 0), 20_990m, 10m, 500m, 500m, 500m), 0);
+		engine.Apply(ProfileBar(new DateTime(2026, 3, 11, 9, 31, 0), 20_000m, 10m, 500m, 500m, 500m), 1);
+
+		var snapshot = engine.Snapshot();
+
+		Check("overnight poc stays in the overnight", snapshot.Poc is > 20_980m);
+		Check("rth poc stays in the rth", snapshot.RthPoc is < 20_030m);
+	}
+
+	private static void ManualTargets()
+	{
+		var engine = Engine();
+
+		Feed(engine, 0, new DateTime(2026, 3, 11, 9, 31, 0), 20_000m, 20_100m, 19_900m);
+		Feed(engine, 1, new DateTime(2026, 3, 11, 9, 32, 0), 20_080m, 20_090m, 20_070m);
+
+		var snapshot = engine.Snapshot();
+		var targets = TargetEngine.Build(
+			[
+				new ManualTargetSpec("T1", 20_150m, 0m),
+				new ManualTargetSpec("T2", 0m, 120m),
+				new ManualTargetSpec("T3", 19_950m, 0m),
+				new ManualTargetSpec("T4", 0m, 0m)
+			],
+			snapshot.LastClose,
+			0.25m,
+			snapshot.RthOpen,
+			snapshot.Rth.High,
+			snapshot.Rth.Low,
+			TargetAnchor.RthOpen);
+
+		Check("a target with no price and no distance is ignored", targets.Count == 3);
+		Check("target by price keeps the price", targets[0].Price == 20_150m);
+		Check("target above the price is pending", targets[0].State == TargetState.Pending);
+		Check("target distance in ticks", targets[0].DistanceTicks == 280m);
+		Check("target by distance uses the rth open", targets[1].Price == 20_120m);
+		Check("target by distance reports its method", targets[1].Method == TargetMethod.ManualDistance);
+		Check("target below the price is reached when the range touched it",
+			targets[2].State == TargetState.Reached);
+		Check("target distance is signed from the current price",
+			targets[2].SignedDistance == -130m);
+
+		var anchoredToPrice = TargetEngine.Build(
+			[new ManualTargetSpec("T1", 0m, 60m)],
+			snapshot.LastClose,
+			0.25m,
+			snapshot.RthOpen,
+			snapshot.Rth.High,
+			snapshot.Rth.Low,
+			TargetAnchor.CurrentPrice);
+
+		Check("distance anchor can be the current price", anchoredToPrice[0].Price == 20_140m);
+	}
+
+	private static void HalfGapEvent()
+	{
+		var engine = Engine();
+		var bar = 0;
+
+		Feed(engine, bar++, new DateTime(2026, 3, 10, 9, 31, 0), 20_000m, 20_050m, 19_950m);
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_060m, 20_062m, 20_059m);
+
+		var open = engine.Snapshot().Gap;
+
+		Check("gap exists at the open", open.IsValid);
+		Check("half gap not reached at the open", !open.HalfGapReached);
+		Check("gap not filled at the open", !open.Filled);
+
+		// Down to the half gap: 20 030 for a gap from 20 000 to 20 060.
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_045m, 20_046m, 20_030m);
+
+		var half = engine.Snapshot().Gap;
+
+		Check("half gap reached", half.HalfGapReached);
+		Check("half gap is not a full fill", !half.Filled);
+		Check("half gap price", half.HalfGap == 20_030m);
+
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 11, 0, 0), 20_020m, 20_025m, 20_000m);
+
+		var filled = engine.Snapshot().Gap;
+
+		Check("gap filled after the previous close", filled.Filled);
+		Check("filled gap still records the half gap", filled.HalfGapReached);
+
+		var sections = DashboardBuilder.Build(new DashboardOptions(), "NQ", engine.Snapshot());
+		var halfRow = sections.SelectMany(section => section.Rows).First(row => row.Label == "HALF GAP");
+
+		Check("dashboard shows half gap as its own event", halfRow.Value == "REACHED");
+	}
+
+	private static void DashboardShowsV2Blocks()
+	{
+		var engine = Engine();
+
+		Feed(engine, 0, new DateTime(2026, 3, 11, 9, 31, 0), 20_000m, 20_100m, 19_900m);
+
+		var snapshot = engine.Snapshot();
+		var targets = TargetEngine.Build(
+			[new ManualTargetSpec("T1", 20_150m, 0m)],
+			snapshot.LastClose,
+			0.25m,
+			snapshot.RthOpen,
+			snapshot.Rth.High,
+			snapshot.Rth.Low,
+			TargetAnchor.RthOpen);
+
+		var shown = DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot, targets);
+		var hidden = DashboardBuilder.Build(new DashboardOptions { ShowTargets = false }, "NQ", snapshot, targets);
+
+		Check("dashboard shows the targets block", shown.Any(section => section.Title == "TARGETS"));
+		Check("targets block can be hidden", hidden.All(section => section.Title != "TARGETS"));
+		Check("no targets block without targets",
+			DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot, []).All(section => section.Title != "TARGETS"));
+	}
+
 	private static void LongHistoryPerformance()
 	{
 		var engine = Engine();
@@ -607,6 +756,10 @@ internal static class Program
 	/// given volume at each step. Bars are single, so the profile is exact.
 	/// </summary>
 	private static SessionCandle OvernightProfile(decimal start, decimal step, params decimal[] volumes)
+		=> ProfileBar(new DateTime(2026, 3, 10, 19, 0, 0), start, step, volumes);
+
+	/// <summary>One bar that trades every price of its range with the given volume.</summary>
+	private static SessionCandle ProfileBar(DateTime newYorkTime, decimal start, decimal step, params decimal[] volumes)
 	{
 		var levels = new List<PriceLevelVolume>(volumes.Length);
 
@@ -614,7 +767,7 @@ internal static class Program
 			levels.Add(new PriceLevelVolume(start + i * step, volumes[i]));
 
 		return new SessionCandle(
-			ToBarTime(new DateTime(2026, 3, 10, 19, 0, 0)),
+			ToBarTime(newYorkTime),
 			start,
 			start + (volumes.Length - 1) * step,
 			start,

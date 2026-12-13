@@ -31,7 +31,8 @@ ver `02-ambiguedades.md`.
 | R-06 | Clasificación del IB: below normal / normal 120–150 / above normal 150–180 / large ≥ 180 | V1 + AMB-03 |
 | R-07 | Posición del precio respecto a ONH/ONL, IBH/IBL, ORH/ORL | V1 |
 | R-08 | POC y value area (70 %) del Overnight, con volumen por precio | V1 |
-| R-09 | POC / VAH / VAL del RTH y del día anterior | V2 |
+| R-09 | POC / VAH / VAL del RTH (se rehace en cada barra nueva) | **V2** |
+| R-09b | POC / VAH / VAL del día anterior | V3 |
 | R-10 | Rupturas, reingresos y aceptación fuera de rango | V4 |
 | R-11 | Extensiones IB / OVN / ORB / measured move | V4 |
 | R-12 | Poor high/low, weak high/low, excess | V5 |
@@ -46,7 +47,7 @@ ver `02-ambiguedades.md`.
 | G-02 | GAP High/Low y Half GAP (50 %) | V1 |
 | G-03 | Dirección y tamaño en puntos | V1 |
 | G-04 | Estado de llenado en % (0 = intacto, 100 = cerrado) | V1 |
-| G-05 | Evento «Half GAP alcanzado» mostrado por separado | V2 |
+| G-05 | Evento «Half GAP alcanzado» mostrado por separado | **V2** |
 | G-06 | No confundir con Fair Value Gap de ICT | V1 (no existe FVG en el código) |
 
 ## D. Apertura y contexto
@@ -109,10 +110,10 @@ Reglas de presentación obligatorias para P-01…P-23:
 | ID | Regla | Estado |
 |---|---|---|
 | T-01 | Extensión del IB: 50 %, 100 %, 150 %, 200 % (anclaje configurable) | V4 |
-| T-02 | Target manual por precio o por distancia en puntos | V2 |
+| T-02 | Target manual por precio o por distancia en puntos, con ancla configurable | **V2** |
 | T-03 | Gap y Half GAP como target | V2 |
 | T-04 | PH / PL, POC / VAH / VAL como target | V2 |
-| T-05 | Estado de cada target: pendiente / alcanzado / invalidado | V2 |
+| T-05 | Estado de cada target: pendiente / alcanzado (invalidado llega con los escenarios) | **V2 parcial** |
 | T-06 | Sin probabilidad propia para targets sin estadística | siempre |
 
 ## G. Gestión (solo informativa)

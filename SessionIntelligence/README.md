@@ -11,11 +11,19 @@ documentados, todavía no programados.
 
 | Versión | Contenido | Estado |
 |---|---|---|
-| **V1** | OVN, IB, ORB, PH/PL/PC, GAP, inventario OVN (por volumen), POC del OVN, rectángulos, líneas, etiquetas, dashboard (3 bloques), ajustes de horarios | **hecho** |
-| V2 | POC/VAH/VAL del RTH, targets manuales, Half GAP como evento, aviso de cobro | siguiente |
+| **V1** | OVN, IB, ORB, PH/PL/PC, GAP, inventario OVN (por volumen), POC del OVN, ruptura y reingreso del OVN, rectángulos, líneas, etiquetas, dashboard (3 bloques), ajustes de horarios | **hecho** |
+| **V2** | POC/VAH/VAL del RTH en gráfico y dashboard, targets manuales T1–T3 por precio o distancia, Half GAP como evento propio | **hecho** |
 | V3 | Motor de probabilidades: catálogo del curso + estadísticas empíricas con N real | pendiente |
 | V4 | Escenarios (fase, tipos de apertura, Normal Variation, Normal Day, Neutral Day), targets automáticos | pendiente |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
+
+## Comunicación del equipo
+
+El canal del proyecto está en el repositorio, en [`EQUIPO/`](../EQUIPO/):
+
+- [`EQUIPO/CANAL.md`](../EQUIPO/CANAL.md) — buzón: mis mensajes por commit y tus respuestas.
+- [`EQUIPO/INSTALACION.md`](../EQUIPO/INSTALACION.md) — instalación y primera prueba.
+- [`EQUIPO/MEJORAS.md`](../EQUIPO/MEJORAS.md) — cómo trabajar aquí, backlog y formato de petición.
 
 ## Documentos de diseño
 
@@ -46,8 +54,8 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-131 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
-dashboard y cinco sesiones completas seguidas.
+161 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+value area del RTH, targets manuales, Half GAP, dashboard y cinco sesiones completas.
 
 ## Instalar sin compilar (DLL listo)
 
@@ -79,8 +87,11 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.16 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.16.689`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.0.0.0, 54 272 bytes.
-**SHA-256:** `1514e3b071bbddc393556b6ea40d6caa01366a4f3422b02e0325ef96eba89b76`
+**Versión del archivo:** 1.1.0.0, 69 120 bytes.
+**SHA-256:** `c2857ec8cd1066bff555249457ecd885e8faca660b95a1027e18bba8c7f0d9e5`
+
+Si el archivo se descargó del navegador, Windows puede marcarlo: botón derecho →
+Propiedades → **Desbloquear**. Un DLL marcado no carga en ATAS.
 
 Para comprobarlo en Windows:
 
@@ -106,6 +117,12 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 | Chart display | Fill opacity / line width / label font size | 18 / 1 / 7,5 |
 | Chart display | Colors OVN / IB / ORB / previous | gris azul / azul / morado / gris |
 | Dashboard | Show status / ranges / context block | sí / sí / sí |
+| Chart display | Show RTH value area / gap / targets | sí / sí / sí |
+| Chart display | Value area / gap / target / target reached color | ámbar / verde azulado / ámbar / verde gris |
+| Targets | Target 1–3 price (0 = off) | 0 |
+| Targets | Target 1–3 distance in points (0 = off) | 0 |
+| Targets | Distance anchor | RthOpen (o CurrentPrice) |
+| Dashboard | Show targets block | sí |
 | Reference metrics | OVN normal 80–120, máximo citado 130 | configurable |
 | Behavioral notes | Ruptura del OVN = cierre fuera de ONH/ONL; reingreso = cierre de vuelta dentro | fijo, ver AMB-11 |
 | Reference metrics | IB normal 120–150, grande 180 | configurable |

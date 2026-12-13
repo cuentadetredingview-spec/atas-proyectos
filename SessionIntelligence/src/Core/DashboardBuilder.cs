@@ -8,7 +8,11 @@ namespace SessionIntelligence.Core;
 /// </summary>
 public static class DashboardBuilder
 {
-	public static List<DashboardSection> Build(DashboardOptions options, string instrument, SessionSnapshot snapshot)
+	public static List<DashboardSection> Build(
+		DashboardOptions options,
+		string instrument,
+		SessionSnapshot snapshot,
+		IReadOnlyList<TargetLevel>? targets = null)
 	{
 		var sections = new List<DashboardSection>();
 
@@ -21,7 +25,26 @@ public static class DashboardBuilder
 		if (options.ShowContext)
 			sections.Add(BuildContext(snapshot));
 
+		if (options.ShowTargets && targets is { Count: > 0 } defined)
+			sections.Add(BuildTargets(defined));
+
 		return sections;
+	}
+
+	private static DashboardSection BuildTargets(IReadOnlyList<TargetLevel> targets)
+	{
+		var section = new DashboardSection("TARGETS");
+
+		foreach (var target in targets)
+		{
+			section.Add(
+				target.Name,
+				Price(target.Price),
+				Ticks(target.DistanceTicks) + "T " + (target.State == TargetState.Reached ? "REACHED" : "WAIT"),
+				target.State == TargetState.Reached ? DashboardTone.Bull : DashboardTone.Normal);
+		}
+
+		return section;
 	}
 
 	private static DashboardSection BuildStatus(string instrument, SessionSnapshot snapshot)
@@ -59,6 +82,13 @@ public static class DashboardBuilder
 
 		if (snapshot.Poc is { } poc)
 			section.Add("OVN POC", Price(poc));
+
+		if (snapshot.RthValueAreaAvailable)
+		{
+			section.Add("RTH POC", Price(snapshot.RthPoc!.Value));
+			section.Add("RTH VAH", Price(snapshot.RthValueAreaHigh!.Value));
+			section.Add("RTH VAL", Price(snapshot.RthValueAreaLow!.Value));
+		}
 
 		if (snapshot.LastClose > 0m)
 		{
@@ -99,7 +129,14 @@ public static class DashboardBuilder
 				"GAP",
 				sign + Size(snapshot.Gap.Size),
 				"FILL " + Percent(snapshot.Gap.FilledFraction),
-				snapshot.Gap.FilledFraction >= 0.999 ? DashboardTone.Muted : DashboardTone.Normal);
+				snapshot.Gap.Filled ? DashboardTone.Muted : DashboardTone.Normal);
+
+			// Half GAP is its own event, not a percentage of the fill.
+			section.Add(
+				"HALF GAP",
+				snapshot.Gap.HalfGapReached ? "REACHED" : "WAITING",
+				Price(snapshot.Gap.HalfGap),
+				snapshot.Gap.HalfGapReached ? DashboardTone.Bull : DashboardTone.Warn);
 		}
 
 		section.Add("BAR SIZE", snapshot.BarMinutes > 0 ? snapshot.BarMinutes + " MIN" : "-");
@@ -193,6 +230,8 @@ public static class DashboardBuilder
 				: "INSIDE";
 
 	public static string Price(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+
+	public static string Ticks(decimal value) => value.ToString("0", CultureInfo.InvariantCulture);
 
 	public static string Size(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
 

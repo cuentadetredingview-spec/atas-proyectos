@@ -61,6 +61,25 @@ public enum LevelExtension
 	LastVisibleBar
 }
 
+/// <summary>Where a manual target measured in points starts from.</summary>
+public enum TargetAnchor
+{
+	RthOpen,
+	CurrentPrice
+}
+
+public enum TargetMethod
+{
+	ManualPrice,
+	ManualDistance
+}
+
+public enum TargetState
+{
+	Pending,
+	Reached
+}
+
 public enum DashboardCorner
 {
 	TopRight,

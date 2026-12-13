@@ -22,7 +22,8 @@ public sealed class ChartProjection
 		IChart chart,
 		SessionSnapshot snapshot,
 		ChartOptions options,
-		LevelExtension extension)
+		LevelExtension extension,
+		IReadOnlyList<TargetLevel>? targets = null)
 	{
 		var container = chart.PriceChartContainer;
 
@@ -52,6 +53,102 @@ public sealed class ChartProjection
 
 		if (options.ShowPreviousRth && snapshot.PreviousRth.IsFormed)
 			DrawPrevious(context, chart, container, snapshot, options, rightBar);
+
+		if (options.ShowValueArea)
+			DrawValueArea(context, chart, container, snapshot, options, rightBar);
+
+		if (options.ShowGap)
+			DrawGap(context, chart, container, snapshot, options, rightBar);
+
+		if (options.ShowTargets)
+			DrawTargets(context, chart, container, snapshot, options, rightBar, targets);
+	}
+
+	/// <summary>POC and value area of the RTH session, plus the overnight POC.</summary>
+	private void DrawValueArea(
+		RenderContext context,
+		IChart chart,
+		IChartContainer container,
+		SessionSnapshot snapshot,
+		ChartOptions options,
+		int rightBar)
+	{
+		if (snapshot.RthValueAreaAvailable && snapshot.Rth.IsFormed)
+		{
+			var leftBar = Math.Max(0, snapshot.Rth.StartBar);
+
+			DrawLevel(context, chart, container, leftBar, rightBar, snapshot.RthValueAreaHigh!.Value, "VAH", options.ValueAreaColor, options);
+			DrawLevel(context, chart, container, leftBar, rightBar, snapshot.RthValueAreaLow!.Value, "VAL", options.ValueAreaColor, options);
+			DrawLevel(context, chart, container, leftBar, rightBar, snapshot.RthPoc!.Value, "POC", options.ValueAreaColor, options, 1.8f);
+		}
+
+		if (snapshot.Poc is { } overnightPoc && snapshot.Overnight.IsFormed)
+		{
+			var leftBar = Math.Max(0, snapshot.Overnight.StartBar);
+
+			DrawLevel(context, chart, container, leftBar, rightBar, overnightPoc, "OVN POC", options.ValueAreaColor, options, 1.4f);
+		}
+	}
+
+	/// <summary>The gap zone and the Half GAP level, as its own event.</summary>
+	private void DrawGap(
+		RenderContext context,
+		IChart chart,
+		IChartContainer container,
+		SessionSnapshot snapshot,
+		ChartOptions options,
+		int rightBar)
+	{
+		if (!snapshot.Gap.IsValid)
+			return;
+
+		var leftBar = Math.Max(0, snapshot.Rth.IsFormed ? snapshot.Rth.StartBar : rightBar);
+		var x1 = container.GetXByBar(leftBar, false);
+		var x2 = container.GetXByBar(rightBar, false) + (int)container.BarsWidth;
+
+		if (x2 > x1)
+		{
+			var yHigh = container.GetYByPrice(snapshot.Gap.High, false);
+			var yLow = container.GetYByPrice(snapshot.Gap.Low, false);
+			var top = Math.Min(yHigh, yLow);
+			var height = Math.Max(1, Math.Abs(yLow - yHigh));
+
+			context.FillRectangle(WithAlpha(options.GapColor, 10), new System.Drawing.Rectangle(x1, top, x2 - x1, height));
+		}
+
+		DrawLevel(
+			context,
+			chart,
+			container,
+			leftBar,
+			rightBar,
+			snapshot.Gap.HalfGap,
+			snapshot.Gap.HalfGapReached ? "HG*" : "HG",
+			options.GapColor,
+			options,
+			1.2f);
+	}
+
+	private void DrawTargets(
+		RenderContext context,
+		IChart chart,
+		IChartContainer container,
+		SessionSnapshot snapshot,
+		ChartOptions options,
+		int rightBar,
+		IReadOnlyList<TargetLevel>? targets)
+	{
+		if (targets is null || targets.Count == 0)
+			return;
+
+		var leftBar = Math.Max(0, snapshot.Rth.IsFormed ? snapshot.Rth.StartBar : container.FirstVisibleBarNumber);
+
+		foreach (var target in targets)
+		{
+			var color = target.State == TargetState.Reached ? options.TargetReachedColor : options.TargetColor;
+
+			DrawLevel(context, chart, container, leftBar, rightBar, target.Price, target.Name, color, options, 1.2f);
+		}
 	}
 
 	private void DrawPrevious(
@@ -134,7 +231,8 @@ public sealed class ChartProjection
 		decimal price,
 		string name,
 		Color color,
-		ChartOptions options)
+		ChartOptions options,
+		float widthScale = 1f)
 	{
 		var x1 = container.GetXByBar(leftBar, false);
 		var x2 = container.GetXByBar(rightBar, false) + (int)container.BarsWidth;
@@ -143,7 +241,7 @@ public sealed class ChartProjection
 		if (x2 <= x1)
 			return;
 
-		context.DrawLine(GetPen(WithAlpha(color, 190), options.LineWidth), x1, y, x2, y);
+		context.DrawLine(GetPen(WithAlpha(color, 190), options.LineWidth * widthScale), x1, y, x2, y);
 
 		if (!options.ShowLabels)
 			return;

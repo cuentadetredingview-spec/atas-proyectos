@@ -39,6 +39,12 @@ public readonly struct GapInfo
 	public double FilledFraction { get; }
 
 	public bool IsValid => Direction != GapDirection.None;
+
+	/// <summary>The price reached 50 % of the gap. Shown as its own event.</summary>
+	public bool HalfGapReached => IsValid && FilledFraction >= 0.5 - 1e-9;
+
+	/// <summary>The gap is closed: the price returned to the previous close.</summary>
+	public bool Filled => IsValid && FilledFraction >= 0.999;
 }
 
 /// <summary>Everything the drawing and the dashboard need, at one moment.</summary>
@@ -73,6 +79,15 @@ public sealed class SessionSnapshot
 	public decimal? Poc { get; init; }
 	public decimal? ValueAreaHigh { get; init; }
 	public decimal? ValueAreaLow { get; init; }
+
+	/// <summary>POC of the RTH session built so far.</summary>
+	public decimal? RthPoc { get; init; }
+
+	public decimal? RthValueAreaHigh { get; init; }
+
+	public decimal? RthValueAreaLow { get; init; }
+
+	public bool RthValueAreaAvailable => RthPoc is not null && RthValueAreaHigh is not null && RthValueAreaLow is not null;
 
 	public GapInfo Gap { get; init; }
 

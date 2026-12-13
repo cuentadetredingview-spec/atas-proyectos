@@ -30,6 +30,7 @@ public class SessionIntelligenceIndicator : Indicator
 	private SessionSnapshot? _renderedSnapshot;
 	private List<DashboardSection> _dashboardSections = new();
 	private ChartOptions _chartOptions = new();
+	private List<TargetLevel> _targets = new();
 
 	public SessionIntelligenceIndicator()
 	{
@@ -91,6 +92,15 @@ public class SessionIntelligenceIndicator : Indicator
 	[Display(Name = "Show previous RTH levels", GroupName = "Chart display", Order = 40)]
 	public bool ShowPreviousRth { get; set; } = true;
 
+	[Display(Name = "Show RTH value area (POC/VAH/VAL)", GroupName = "Chart display", Order = 45)]
+	public bool ShowValueArea { get; set; } = true;
+
+	[Display(Name = "Show gap and half gap", GroupName = "Chart display", Order = 46)]
+	public bool ShowGap { get; set; } = true;
+
+	[Display(Name = "Show targets on the chart", GroupName = "Chart display", Order = 47)]
+	public bool ShowTargets { get; set; } = true;
+
 	[Display(Name = "Show midpoints", GroupName = "Chart display", Order = 50)]
 	public bool ShowMidpoints { get; set; }
 
@@ -121,6 +131,18 @@ public class SessionIntelligenceIndicator : Indicator
 	[Display(Name = "Previous day color", GroupName = "Chart display", Order = 140)]
 	public Color PreviousColor { get; set; } = Color.FromArgb(110, 115, 125);
 
+	[Display(Name = "Value area color", GroupName = "Chart display", Order = 150)]
+	public Color ValueAreaColor { get; set; } = Color.FromArgb(205, 160, 80);
+
+	[Display(Name = "Gap color", GroupName = "Chart display", Order = 160)]
+	public Color GapColor { get; set; } = Color.FromArgb(90, 170, 160);
+
+	[Display(Name = "Target color", GroupName = "Chart display", Order = 170)]
+	public Color TargetColor { get; set; } = Color.FromArgb(215, 185, 95);
+
+	[Display(Name = "Target reached color", GroupName = "Chart display", Order = 180)]
+	public Color TargetReachedColor { get; set; } = Color.FromArgb(120, 140, 125);
+
 	// -------------------------------------------------------------- dashboard
 
 	[Display(Name = "Show status block", GroupName = "Dashboard", Order = 10)]
@@ -131,6 +153,32 @@ public class SessionIntelligenceIndicator : Indicator
 
 	[Display(Name = "Show context block", GroupName = "Dashboard", Order = 30)]
 	public bool ShowContextBlock { get; set; } = true;
+
+	[Display(Name = "Show targets block", GroupName = "Dashboard", Order = 40)]
+	public bool ShowTargetsBlock { get; set; } = true;
+
+	// ------------------------------------------------------------------ targets
+
+	[Display(Name = "Target 1 price (0 = off)", GroupName = "Targets", Order = 10)]
+	public decimal Target1Price { get; set; }
+
+	[Display(Name = "Target 1 distance (points, 0 = off)", GroupName = "Targets", Order = 11)]
+	public decimal Target1Distance { get; set; }
+
+	[Display(Name = "Target 2 price (0 = off)", GroupName = "Targets", Order = 20)]
+	public decimal Target2Price { get; set; }
+
+	[Display(Name = "Target 2 distance (points, 0 = off)", GroupName = "Targets", Order = 21)]
+	public decimal Target2Distance { get; set; }
+
+	[Display(Name = "Target 3 price (0 = off)", GroupName = "Targets", Order = 30)]
+	public decimal Target3Price { get; set; }
+
+	[Display(Name = "Target 3 distance (points, 0 = off)", GroupName = "Targets", Order = 31)]
+	public decimal Target3Distance { get; set; }
+
+	[Display(Name = "Distance anchor", GroupName = "Targets", Order = 40)]
+	public TargetAnchor DistanceAnchor { get; set; } = TargetAnchor.RthOpen;
 
 	// ------------------------------------------------------- reference metrics
 
@@ -169,6 +217,7 @@ public class SessionIntelligenceIndicator : Indicator
 		_snapshot = new SessionSnapshot();
 		_renderedSnapshot = null;
 		_dashboardSections = new List<DashboardSection>();
+		_targets = new List<TargetLevel>();
 	}
 
 	protected override void OnCalculate(int bar, decimal value)
@@ -204,6 +253,7 @@ public class SessionIntelligenceIndicator : Indicator
 		{
 			_engine.Apply(ToSessionCandle(candle), bar);
 			_snapshot = _engine.Snapshot();
+			_targets = BuildTargets();
 		}
 		catch (ArgumentOutOfRangeException)
 		{
@@ -223,12 +273,12 @@ public class SessionIntelligenceIndicator : Indicator
 		{
 			_chartOptions = BuildChartOptions();
 			_dashboardSections = ShowDashboard
-				? DashboardBuilder.Build(BuildDashboardOptions(), InstrumentInfo?.Instrument ?? string.Empty, _snapshot)
+				? DashboardBuilder.Build(BuildDashboardOptions(), InstrumentInfo?.Instrument ?? string.Empty, _snapshot, _targets)
 				: new List<DashboardSection>();
 			_renderedSnapshot = _snapshot;
 		}
 
-		_projection.Render(context, chart, _snapshot, _chartOptions, LevelExtension);
+		_projection.Render(context, chart, _snapshot, _chartOptions, LevelExtension, _targets);
 
 		if (_dashboardSections.Count == 0)
 			return;
@@ -240,8 +290,26 @@ public class SessionIntelligenceIndicator : Indicator
 	{
 		ShowStatus = ShowStatusBlock,
 		ShowRanges = ShowRangesBlock,
-		ShowContext = ShowContextBlock
+		ShowContext = ShowContextBlock,
+		ShowTargets = ShowTargetsBlock
 	};
+
+	/// <summary>
+	/// Manual targets. A price wins over a distance; the distance counts from the
+	/// configured anchor, so it does not move with the price.
+	/// </summary>
+	private List<TargetLevel> BuildTargets() => TargetEngine.Build(
+		[
+			new ManualTargetSpec("T1", Target1Price, Target1Distance),
+			new ManualTargetSpec("T2", Target2Price, Target2Distance),
+			new ManualTargetSpec("T3", Target3Price, Target3Distance)
+		],
+		_snapshot.LastClose,
+		InstrumentInfo?.TickSize ?? 0m,
+		_snapshot.RthOpen,
+		_snapshot.Rth.IsFormed ? _snapshot.Rth.High : null,
+		_snapshot.Rth.IsFormed ? _snapshot.Rth.Low : null,
+		DistanceAnchor);
 
 	private SessionCandle ToSessionCandle(IndicatorCandle candle) =>
 		new(
@@ -299,12 +367,19 @@ public class SessionIntelligenceIndicator : Indicator
 		ShowInitialBalance = ShowInitialBalance,
 		ShowOpeningRange = ShowOpeningRange,
 		ShowPreviousRth = ShowPreviousRth,
+		ShowValueArea = ShowValueArea,
+		ShowGap = ShowGap,
+		ShowTargets = ShowTargets,
 		ShowMidpoints = ShowMidpoints,
 		ShowLabels = ShowLabels,
 		OvernightColor = OvernightColor,
 		InitialBalanceColor = InitialBalanceColor,
 		OpeningRangeColor = OpeningRangeColor,
 		PreviousColor = PreviousColor,
+		ValueAreaColor = ValueAreaColor,
+		GapColor = GapColor,
+		TargetColor = TargetColor,
+		TargetReachedColor = TargetReachedColor,
 		FillOpacity = Math.Clamp(FillOpacity, 0, 100),
 		LineWidth = Math.Clamp(LineWidth, 0.5f, 4f),
 		LabelFontSize = Math.Clamp(LabelFontSize, 5f, 20f)

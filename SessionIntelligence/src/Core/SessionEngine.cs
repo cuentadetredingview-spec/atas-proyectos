@@ -2,8 +2,8 @@ namespace SessionIntelligence.Core;
 
 /// <summary>
 /// Builds the session ranges bar by bar: overnight, opening range, initial
-/// balance, RTH and the previous RTH session. It never looks ahead, so a
-/// historical pass gives the same values a live pass gives.
+/// balance, RTH, the previous RTH session and both volume profiles. It never
+/// looks ahead, so a historical pass gives the same values a live pass gives.
 /// </summary>
 public sealed class SessionEngine
 {
@@ -49,6 +49,8 @@ public sealed class SessionEngine
 		if (!_spec.HasValidSessions)
 			return;
 
+		var isNewBar = bar != _lastBar;
+
 		if (_lastBar >= 0 && bar <= _lastBar)
 		{
 			if (bar == _lastBar)
@@ -59,14 +61,15 @@ public sealed class SessionEngine
 
 		_committed = _state.Clone();
 
-		// The committed copy reads the same profile dictionary, so this state must
-		// copy it before it writes (see EnsureProfileOwnership).
-		_state.ProfileShared = true;
+		// The committed copy reads the same profile dictionaries, so this state
+		// must copy one before it writes into it (see EnsureProfileOwnership).
+		_state.OvernightProfileShared = true;
+		_state.RthProfileShared = true;
 
 		_lastBar = bar;
 
 		TrackSpacing(candle.Time);
-		Process(candle, bar);
+		Process(candle, bar, isNewBar);
 	}
 
 	public SessionSnapshot Snapshot()
@@ -95,6 +98,9 @@ public sealed class SessionEngine
 			Poc = state.Poc,
 			ValueAreaHigh = state.ValueAreaHigh,
 			ValueAreaLow = state.ValueAreaLow,
+			RthPoc = state.PocRth,
+			RthValueAreaHigh = state.ValueAreaHighRth,
+			RthValueAreaLow = state.ValueAreaLowRth,
 			Gap = BuildGap(),
 			OvernightSizeClass = RangeSizeClassifier.Overnight(state.Overnight.Size, _spec),
 			InitialBalanceSizeClass = RangeSizeClassifier.InitialBalance(state.InitialBalance.Size, _spec),
@@ -105,7 +111,7 @@ public sealed class SessionEngine
 		};
 	}
 
-	private void Process(SessionCandle candle, int bar)
+	private void Process(SessionCandle candle, int bar, bool isNewBar)
 	{
 		if (!candle.IsValid)
 			return;
@@ -134,7 +140,7 @@ public sealed class SessionEngine
 		if (_clock.IsRth(newYork))
 		{
 			_state.Phase = SessionPhase.Rth;
-			UpdateRth(candle, bar, newYork);
+			UpdateRth(candle, bar, newYork, isNewBar);
 		}
 		else
 		{
@@ -169,25 +175,35 @@ public sealed class SessionEngine
 	private void UpdateOvernight(SessionCandle candle, int bar, DateTime newYork)
 	{
 		_state.Overnight.Add(candle, bar, newYork);
+		AccumulateProfile(candle, rth: false);
+	}
 
+	/// <summary>Adds the volume by price of one bar to the profile of its session.</summary>
+	private void AccumulateProfile(SessionCandle candle, bool rth)
+	{
 		var levels = candle.GetLevels();
 
 		if (levels is null || levels.Count == 0)
 			return;
 
-		_state.EnsureProfileOwnership();
+		if (rth)
+			_state.EnsureRthProfileOwnership();
+		else
+			_state.EnsureOvernightProfileOwnership();
+
+		var profile = rth ? _state.ProfileRth : _state.Profile;
 
 		foreach (var level in levels)
 		{
 			if (level.Volume <= 0m)
 				continue;
 
-			_state.Profile.TryGetValue(level.Price, out var sum);
-			_state.Profile[level.Price] = sum + level.Volume;
+			profile.TryGetValue(level.Price, out var sum);
+			profile[level.Price] = sum + level.Volume;
 		}
 	}
 
-	private void UpdateRth(SessionCandle candle, int bar, DateTime newYork)
+	private void UpdateRth(SessionCandle candle, int bar, DateTime newYork, bool isNewBar)
 	{
 		if (_state.RthOpen is null)
 		{
@@ -206,6 +222,8 @@ public sealed class SessionEngine
 		_state.Rth.Add(candle, bar, newYork);
 		_state.LastRthClose = candle.Close;
 
+		AccumulateProfile(candle, rth: true);
+
 		if (_state.RthDate is { } date)
 		{
 			if (_clock.IsInOpeningRange(newYork, date))
@@ -222,6 +240,11 @@ public sealed class SessionEngine
 			_state.RthExtremeLow = candle.Low;
 
 		UpdateOvernightBreaks(candle);
+
+		// The value area needs a sort of the bins, so it is rebuilt on a new bar,
+		// not on every tick of the bar in progress.
+		if (isNewBar)
+			AnalyzeRthProfile();
 	}
 
 	/// <summary>
@@ -284,6 +307,25 @@ public sealed class SessionEngine
 		_state.Poc = result.Poc;
 		_state.ValueAreaHigh = result.ValueAreaHigh;
 		_state.ValueAreaLow = result.ValueAreaLow;
+	}
+
+	private void AnalyzeRthProfile()
+	{
+		_state.PocRth = null;
+		_state.ValueAreaHighRth = null;
+		_state.ValueAreaLowRth = null;
+
+		if (!_state.Rth.IsFormed || _state.ProfileRth.Count < 3)
+			return;
+
+		var result = _classifier.Analyze(_state.ProfileRth, _state.Rth.High, _state.Rth.Low);
+
+		if (!result.HasValue)
+			return;
+
+		_state.PocRth = result.Poc;
+		_state.ValueAreaHighRth = result.ValueAreaHigh;
+		_state.ValueAreaLowRth = result.ValueAreaLow;
 	}
 
 	private OpeningLocation ResolveOpening(decimal open)
@@ -393,20 +435,34 @@ public sealed class SessionEngine
 		public decimal? Poc;
 		public decimal? ValueAreaHigh;
 		public decimal? ValueAreaLow;
+		public decimal? PocRth;
+		public decimal? ValueAreaHighRth;
+		public decimal? ValueAreaLowRth;
 		public Dictionary<decimal, decimal> Profile = new();
-		public bool ProfileShared;
+		public Dictionary<decimal, decimal> ProfileRth = new();
+		public bool OvernightProfileShared;
+		public bool RthProfileShared;
 
 		/// <summary>
-		/// Copy the profile only when this state is about to write into a dictionary
+		/// Copy a profile only when this state is about to write into a dictionary
 		/// that a committed copy still reads.
 		/// </summary>
-		public void EnsureProfileOwnership()
+		public void EnsureOvernightProfileOwnership()
 		{
-			if (!ProfileShared)
+			if (!OvernightProfileShared)
 				return;
 
 			Profile = new Dictionary<decimal, decimal>(Profile);
-			ProfileShared = false;
+			OvernightProfileShared = false;
+		}
+
+		public void EnsureRthProfileOwnership()
+		{
+			if (!RthProfileShared)
+				return;
+
+			ProfileRth = new Dictionary<decimal, decimal>(ProfileRth);
+			RthProfileShared = false;
 		}
 
 		public DayState Clone() => new()
@@ -434,8 +490,13 @@ public sealed class SessionEngine
 			Poc = Poc,
 			ValueAreaHigh = ValueAreaHigh,
 			ValueAreaLow = ValueAreaLow,
+			PocRth = PocRth,
+			ValueAreaHighRth = ValueAreaHighRth,
+			ValueAreaLowRth = ValueAreaLowRth,
 			Profile = Profile,
-			ProfileShared = true
+			ProfileRth = ProfileRth,
+			OvernightProfileShared = true,
+			RthProfileShared = true
 		};
 	}
 }

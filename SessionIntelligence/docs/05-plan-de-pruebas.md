@@ -15,7 +15,12 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 131 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 161 comprobaciones, 0 fallos.**
+
+> En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
+> aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde
+> otra carpeta, con el procedimiento de `EQUIPO/MEJORAS.md`. El resultado es el del mismo
+> código, no el de un binario antiguo.
 
 ## 2. Cobertura lógica (V1)
 
@@ -31,7 +36,7 @@ alguna falla. **Estado actual: 131 comprobaciones, 0 fallos.**
 | 8. NQ y MNQ | el código no depende del símbolo (mismo tamaño de tick, precios con 2 decimales) | probado en lógica |
 | 9. Cambios de temporalidad | mediana de duración de barra; aviso `TF TOO LARGE` con barras de 1 h | probado |
 | 10. Actualización del dashboard | texto generado desde el snapshot; bloques ocultables | probado |
-| 11. Proyección de targets | V2 | pendiente |
+| 11. Proyección de targets | target por precio, por distancia con dos anclas, distancia en puntos y ticks, estado alcanzado, target vacío ignorado | probado (V2) |
 | 12. Detección de escenarios | V4 | pendiente |
 | 13. Ausencia de repintado indebido | misma barra recalculada 3 veces da los mismos valores; barra antigua reinicia el día | probado |
 | 14. Rendimiento con muchas barras | 14 520 barras de 1 min en 46 ms, sin ATAS (medido en esta máquina; antes de la mejora del perfil: 68 ms) | medido fuera de ATAS |
@@ -44,6 +49,8 @@ alguna falla. **Estado actual: 131 comprobaciones, 0 fallos.**
 | Retick de la última barra | un gráfico en vivo recalcula la barra abierta: el máximo crece, el OVN no se mueve, el inicio del rango no cambia | probado |
 | Horarios imposibles | no lanza excepción, no crea rangos y avisa en el dashboard | probado |
 | Historial largo | 14 520 barras sin excepción, tiempo medido | probado |
+| Value area del RTH | POC dentro del rango, VAH ≥ POC ≥ VAL, value area dentro del RTH, y el perfil del RTH no se mezcla con el del Overnight | probado (V2) |
+| Half GAP | no alcanzado al abrir, alcanzado a la mitad, no lleno a la mitad, lleno al volver al cierre anterior, evento en el dashboard | probado (V2) |
 
 ## 4. Pruebas en ATAS (pendiente, checklist)
 

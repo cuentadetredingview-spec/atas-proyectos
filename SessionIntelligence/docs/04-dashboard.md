@@ -24,6 +24,9 @@ pequeña (8,5 por defecto) y un color reservado solo para estados con significad
 │ PREV                       21 400.00  21 100.00    300.00
 │ PREV CLOSE                              21 290.00
 │ OVN POC                                 21 250.00
+│ RTH POC                                 21 300.00
+│ RTH VAH                                 21 330.00
+│ RTH VAL                                 21 240.00
 │ PX vs OVN                                INSIDE
 │ PX vs IB                                 INSIDE
 │ PX vs ORB                                 ABOVE
@@ -36,7 +39,13 @@ pequeña (8,5 por defecto) y un color reservado solo para estados con significad
 │ OVN RANGE                                NORMAL
 │ IB RANGE                                NORMAL
 │ GAP                            +55.25   FILL 40%
+│ HALF GAP                     REACHED  21 330.00
 │ BAR SIZE                                 1 MIN
+├────────────────────────────────────────────────┤
+│ TARGETS                                        │
+│ T1                              21 345.25   181T WAIT
+│ T2                              21 400.00   364T WAIT
+│ T3                              21 180.00   504T REACHED
 └────────────────────────────────────────────────┘
 ```
 
@@ -48,11 +57,11 @@ esquemática.)
 | Bloque | V1 |
 |---|---|
 | 1. MARKET STATUS | hecho (instrumento, precio, hora NY, sesión). `PHASE` sale `UNDETERMINED` hasta V4. |
-| 2. SESSION RANGES | hecho (OVN, IB, ORB, PREV + precio frente a cada rango) |
-| 3. MARKET CONTEXT | hecho (apertura, inventario OVN, ruptura y reingreso del OVN, tamaño, GAP, tamaño de barra, avisos) |
+| 2. SESSION RANGES | hecho (OVN, IB, ORB, PREV + precio frente a cada rango + POC/VAH/VAL del RTH) |
+| 3. MARKET CONTEXT | hecho (apertura, inventario OVN, ruptura y reingreso del OVN, tamaño, GAP y mitad del GAP, tamaño de barra, avisos) |
 | 4. ACTIVE SCENARIO | V4 |
 | 5. PROBABILITY STATISTICS | V3, con el catálogo ya definido en `01-reglas-programables.md` |
-| 6. TARGETS | V2 (manuales) y V4 (automáticos) |
+| 6. TARGETS | hecho para manuales (T1–T3, precio o distancia, estado pendiente/alcanzado). Automáticos en V4. |
 | 7. CONFIRMATIONS | V4–V5 |
 
 No se muestran bloques vacíos ni datos de relleno: lo que no existe, no se pinta.
@@ -81,6 +90,7 @@ neutro. Opacidad del relleno 18 % por defecto.
 | Show status block | sí |
 | Show ranges block | sí |
 | Show context block | sí |
+| Show targets block | sí |
 
 Cada bloque se apaga sin afectar a los demás. Si el ancho del panel supera el del
 gráfico, el panel se recorta al ancho disponible.
