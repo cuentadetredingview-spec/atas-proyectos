@@ -16,20 +16,23 @@ namespace DeepTradesOrderFlow;
 [Description("Marks only the strongest deep trade of each bar with a round bubble, its size and a level line.")]
 public class DeepTradesOrderFlow : Indicator
 {
-	private const float MinBubbleDiameter = 9f;
-	private const float MaxBubbleDiameter = 22f;
+	private const float MinBubbleDiameter = 13f;
+	private const float MaxBubbleDiameter = 17f;
 
 	private readonly object _sync = new();
 	private readonly Dictionary<int, List<DeepTrade>> _marks = new();
 	private readonly Dictionary<int, decimal> _barStrength = new();
 	private readonly Dictionary<int, RenderPen> _pens = new();
 
-	private RenderFont _font = new("Segoe UI", 5f);
-	private float _fontSize = 5f;
+	private RenderFont _font = new("Segoe UI", 6f);
+	private float _fontSize = 6f;
 
-	private Color _askColor = Color.FromArgb(0, 255, 255);
-	private Color _bidColor = Color.FromArgb(255, 0, 255);
-	private Color _textColor = Color.Black;
+	// Colors taken from the Deep Trades chart: green bubble for the buy side and
+	// violet bubble for the sell side. The level line has its own color.
+	private Color _askColor = Color.FromArgb(26, 140, 20);
+	private Color _bidColor = Color.FromArgb(122, 40, 216);
+	private Color _lineColorBuy = Color.FromArgb(45, 200, 185);
+	private Color _lineColorSell = Color.FromArgb(170, 110, 255);
 
 	[Display(Name = "Sensitivity (percentile)", GroupName = "Filter", Order = 10)]
 	public int Sensitivity { get; set; } = 90;
@@ -64,12 +67,12 @@ public class DeepTradesOrderFlow : Indicator
 	public int BubblePadding { get; set; } = 2;
 
 	[Display(Name = "Number of bars", GroupName = "Plot", Order = 80)]
-	public int LevelBars { get; set; } = 10;
+	public int LevelBars { get; set; } = 6;
 
 	[Display(Name = "Opacity", GroupName = "Color", Order = 90)]
 	public int Opacity { get; set; } = 100;
 
-	[Display(Name = "Ask (buy) color", GroupName = "Color", Order = 100)]
+	[Display(Name = "Buy bubble color", GroupName = "Color", Order = 100)]
 	public Color AskColor
 	{
 		get => _askColor;
@@ -80,7 +83,7 @@ public class DeepTradesOrderFlow : Indicator
 		}
 	}
 
-	[Display(Name = "Bid (sell) color", GroupName = "Color", Order = 110)]
+	[Display(Name = "Sell bubble color", GroupName = "Color", Order = 110)]
 	public Color BidColor
 	{
 		get => _bidColor;
@@ -91,11 +94,26 @@ public class DeepTradesOrderFlow : Indicator
 		}
 	}
 
-	[Display(Name = "Text color", GroupName = "Color", Order = 120)]
-	public Color TextColor
+	[Display(Name = "Buy line color", GroupName = "Color", Order = 120)]
+	public Color LineColorBuy
 	{
-		get => _textColor;
-		set => _textColor = value;
+		get => _lineColorBuy;
+		set
+		{
+			_lineColorBuy = value;
+			_pens.Clear();
+		}
+	}
+
+	[Display(Name = "Sell line color", GroupName = "Color", Order = 130)]
+	public Color LineColorSell
+	{
+		get => _lineColorSell;
+		set
+		{
+			_lineColorSell = value;
+			_pens.Clear();
+		}
 	}
 
 	public DeepTradesOrderFlow()
@@ -203,7 +221,8 @@ public class DeepTradesOrderFlow : Indicator
 						continue;
 
 					var color = WithOpacity(mark.IsBuy ? _askColor : _bidColor, Opacity);
-					var pen = GetPen(color);
+					var lineColor = WithOpacity(mark.IsBuy ? _lineColorBuy : _lineColorSell, Opacity);
+					var pen = GetPen(lineColor);
 					var text = FormatSize(mark.Size);
 					var textSize = context.MeasureString(text, _font);
 
@@ -227,7 +246,7 @@ public class DeepTradesOrderFlow : Indicator
 					if (!ShowText)
 						continue;
 
-					context.DrawString(text, _font, _textColor,
+					context.DrawString(text, _font, GetTextColor(mark.IsBuy ? _askColor : _bidColor),
 						(int)Math.Round(x - textSize.Width / 2f),
 						(int)Math.Round(y - textSize.Height / 2f));
 				}
@@ -276,7 +295,7 @@ public class DeepTradesOrderFlow : Indicator
 	}
 
 	/// <summary>
-	/// Round bubble: a filled circle with a darker rim.
+	/// Deep Trades bubble: a plain filled circle, no border, soft edge.
 	/// </summary>
 	private static void DrawBubble(RenderContext context, Color color, float centerX, float centerY, float diameter)
 	{
@@ -284,10 +303,17 @@ public class DeepTradesOrderFlow : Indicator
 		var x = (int)Math.Round(centerX - d / 2f);
 		var y = (int)Math.Round(centerY - d / 2f);
 
-		var rim = Color.FromArgb(color.A, Math.Max(0, color.R - 70), Math.Max(0, color.G - 70), Math.Max(0, color.B - 70));
+		context.FillEllipse(color, new System.Drawing.Rectangle(x, y, d, d));
+	}
 
-		context.FillEllipse(rim, new System.Drawing.Rectangle(x, y, d, d));
-		context.FillEllipse(color, new System.Drawing.Rectangle(x + 1, y + 1, Math.Max(1, d - 2), Math.Max(1, d - 2)));
+	/// <summary>
+	/// The number uses a light tone of the bubble color, like in the video.
+	/// </summary>
+	private static Color GetTextColor(Color color)
+	{
+		static int Light(int c) => c + (int)((255 - c) * 0.62);
+
+		return Color.FromArgb(Light(color.R), Light(color.G), Light(color.B));
 	}
 
 	private float GetBubbleDiameter(DeepTrade mark)
