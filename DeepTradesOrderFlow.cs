@@ -8,42 +8,43 @@ using Color = System.Drawing.Color;
 namespace DeepTradesOrderFlow;
 
 /// <summary>
-/// Deep Trades: finds the big trades of each bar and draws them like the original
-/// indicator: a filled dot with the size inside and a short line to the right.
+/// Deep Trades: draws the strongest trade of a bar as a filled dot with its size
+/// inside and a short line to the right, like the original indicator.
 /// </summary>
 [DisplayName("Deep Trades")]
 [Category("Order Flow")]
-[Description("Marks the deep trades of every bar with a dot, its size and a level line.")]
+[Description("Marks only the strongest deep trade of each bar with a dot, its size and a level line.")]
 public class DeepTradesOrderFlow : Indicator
 {
-	private const float MinDotSize = 12f;
-	private const float MaxDotSize = 20f;
+	private const float MinDotSize = 8f;
+	private const float MaxDotSize = 16f;
 
 	private readonly object _sync = new();
 	private readonly Dictionary<int, List<DeepTrade>> _marks = new();
+	private readonly Dictionary<int, decimal> _barStrength = new();
 	private readonly Dictionary<int, RenderPen> _pens = new();
 
-	private RenderFont _font = new("Segoe UI", 8f);
-	private float _fontSize = 8f;
+	private RenderFont _font = new("Segoe UI", 7f);
+	private float _fontSize = 7f;
 
 	private Color _askColor = Color.FromArgb(0, 255, 255);
 	private Color _bidColor = Color.FromArgb(255, 0, 255);
 	private Color _textColor = Color.Black;
 
-	[Display(Name = "Days to load", GroupName = "Data", Order = 10)]
-	public int DaysToLoad { get; set; } = 5;
+	[Display(Name = "Sensitivity (percentile)", GroupName = "Filter", Order = 10)]
+	public int Sensitivity { get; set; } = 90;
 
-	[Display(Name = "Filter mode", GroupName = "Data", Order = 20)]
-	public FilterModes FilterMode { get; set; } = FilterModes.Manual;
+	[Display(Name = "Bars to compare", GroupName = "Filter", Order = 20)]
+	public int LookbackBars { get; set; } = 100;
 
-	[Display(Name = "Automatic - intensity", GroupName = "Data", Order = 30)]
-	public Intensities AutomaticIntensity { get; set; } = Intensities.Low;
+	[Display(Name = "Minimum times the bar average", GroupName = "Filter", Order = 30)]
+	public decimal BarDominance { get; set; } = 2m;
 
-	[Display(Name = "Manual - filter min (lots)", GroupName = "Data", Order = 40)]
-	public decimal ManualFilterMin { get; set; } = 60m;
+	[Display(Name = "Minimum size (lots)", GroupName = "Filter", Order = 40)]
+	public decimal MinSize { get; set; } = 60m;
 
-	[Display(Name = "Manual - filter max (0 = none)", GroupName = "Data", Order = 50)]
-	public decimal ManualFilterMax { get; set; }
+	[Display(Name = "Size for the largest dot", GroupName = "Filter", Order = 50)]
+	public decimal MaxSize { get; set; } = 200m;
 
 	[Display(Name = "Show size text", GroupName = "Plot", Order = 60)]
 	public bool ShowText { get; set; } = true;
@@ -54,7 +55,7 @@ public class DeepTradesOrderFlow : Indicator
 		get => _fontSize;
 		set
 		{
-			_fontSize = Math.Clamp(value, 5f, 24f);
+			_fontSize = Math.Clamp(value, 4f, 24f);
 			_font = new RenderFont("Segoe UI", _fontSize);
 		}
 	}
@@ -62,13 +63,10 @@ public class DeepTradesOrderFlow : Indicator
 	[Display(Name = "Number of bars", GroupName = "Plot", Order = 80)]
 	public int LevelBars { get; set; } = 10;
 
-	[Display(Name = "Size for the largest dot", GroupName = "Plot", Order = 90)]
-	public decimal MaxSize { get; set; } = 200m;
-
-	[Display(Name = "Opacity", GroupName = "Color", Order = 100)]
+	[Display(Name = "Opacity", GroupName = "Color", Order = 90)]
 	public int Opacity { get; set; } = 100;
 
-	[Display(Name = "Ask (buy) color", GroupName = "Color", Order = 110)]
+	[Display(Name = "Ask (buy) color", GroupName = "Color", Order = 100)]
 	public Color AskColor
 	{
 		get => _askColor;
@@ -79,7 +77,7 @@ public class DeepTradesOrderFlow : Indicator
 		}
 	}
 
-	[Display(Name = "Bid (sell) color", GroupName = "Color", Order = 120)]
+	[Display(Name = "Bid (sell) color", GroupName = "Color", Order = 110)]
 	public Color BidColor
 	{
 		get => _bidColor;
@@ -90,7 +88,7 @@ public class DeepTradesOrderFlow : Indicator
 		}
 	}
 
-	[Display(Name = "Text color", GroupName = "Color", Order = 130)]
+	[Display(Name = "Text color", GroupName = "Color", Order = 120)]
 	public Color TextColor
 	{
 		get => _textColor;
@@ -106,12 +104,24 @@ public class DeepTradesOrderFlow : Indicator
 		SubscribeToDrawingEvents(DrawingLayouts.Historical | DrawingLayouts.LatestBar | DrawingLayouts.Final);
 	}
 
+	protected override void OnInitialize()
+	{
+		lock (_sync)
+		{
+			_marks.Clear();
+			_barStrength.Clear();
+		}
+	}
+
 	protected override void OnCalculate(int bar, decimal value)
 	{
 		if (bar == 0)
 		{
 			lock (_sync)
+			{
 				_marks.Clear();
+				_barStrength.Clear();
+			}
 		}
 
 		var candle = GetCandle(bar);
@@ -120,41 +130,40 @@ public class DeepTradesOrderFlow : Indicator
 			.OrderBy(l => l.Price)
 			.ToList();
 
+		lock (_sync)
+			_marks.Remove(bar);
+
 		if (levels.Count == 0)
 			return;
 
-		var threshold = GetThreshold(levels);
-		var max = ManualFilterMax > 0m ? ManualFilterMax : decimal.MaxValue;
+		// The two biggest levels of the bar, one per side.
+		var bestBuy = levels.MaxBy(l => l.Ask);
+		var bestSell = levels.MaxBy(l => l.Bid);
 
-		PriceVolumeInfo? bestBuy = null;
-		PriceVolumeInfo? bestSell = null;
-
-		foreach (var level in levels)
-		{
-			if (level.Ask >= threshold && level.Ask <= max && (bestBuy == null || level.Ask > bestBuy.Ask))
-				bestBuy = level;
-
-			if (level.Bid >= threshold && level.Bid <= max && (bestSell == null || level.Bid > bestSell.Bid))
-				bestSell = level;
-		}
-
-		var marks = new List<DeepTrade>(2);
-
-		if (bestSell != null)
-			marks.Add(new DeepTrade(bar, bestSell.Price, bestSell.Bid, false, threshold));
-
-		if (bestBuy != null)
-			marks.Add(new DeepTrade(bar, bestBuy.Price, bestBuy.Ask, true, threshold));
+		var strength = Math.Max(bestBuy?.Ask ?? 0m, bestSell?.Bid ?? 0m);
 
 		lock (_sync)
-		{
-			_marks.Remove(bar);
+			_barStrength[bar] = strength;
 
-			if (marks.Count > 0)
-				_marks[bar] = marks;
-		}
+		var average = levels.Average(l => l.Volume);
 
-		// Nothing else: the drawing happens in OnRender.
+		// This bar must be one of the strongest of the recent history.
+		if (strength < GetPercentileThreshold(bar))
+			return;
+
+		if (strength < MinSize || strength < average * Math.Max(1m, BarDominance))
+			return;
+
+		var isBuy = (bestBuy?.Ask ?? 0m) >= (bestSell?.Bid ?? 0m);
+		var level = isBuy ? bestBuy : bestSell;
+
+		if (level == null)
+			return;
+
+		var mark = new DeepTrade(level.Price, strength, isBuy, GetReference(bar));
+
+		lock (_sync)
+			_marks[bar] = new List<DeepTrade>(1) { mark };
 	}
 
 	protected override void OnRender(RenderContext context, DrawingLayouts layout)
@@ -211,6 +220,35 @@ public class DeepTradesOrderFlow : Indicator
 		}
 	}
 
+	/// <summary>
+	/// Value used to size the dot: the size the bar needs to reach to pass the filter.
+	/// </summary>
+	private decimal GetReference(int bar) => Math.Max(GetPercentileThreshold(bar), MinSize);
+
+	private decimal GetPercentileThreshold(int bar)
+	{
+		var values = new List<decimal>();
+		var start = Math.Max(0, bar - Math.Max(10, LookbackBars));
+
+		lock (_sync)
+		{
+			for (var i = start; i < bar; i++)
+			{
+				if (_barStrength.TryGetValue(i, out var value))
+					values.Add(value);
+			}
+		}
+
+		if (values.Count < 10)
+			return 0m;
+
+		values.Sort();
+
+		var index = (int)(values.Count * Math.Clamp(Sensitivity, 1, 99) / 100.0);
+
+		return values[Math.Min(index, values.Count - 1)];
+	}
+
 	private RenderPen GetPen(Color color)
 	{
 		if (_pens.TryGetValue(color.ToArgb(), out var pen))
@@ -224,36 +262,14 @@ public class DeepTradesOrderFlow : Indicator
 
 	private float GetRadius(DeepTrade mark)
 	{
-		var span = (double)(MaxSize - mark.Threshold);
+		var span = MaxSize - mark.Reference;
 
-		if (span <= 0)
+		if (span <= 0m)
 			return MinDotSize / 2f;
 
-		var ratio = Math.Clamp((double)((mark.Size - mark.Threshold) / (decimal)span), 0.0, 1.0);
+		var ratio = Math.Clamp((double)((mark.Size - mark.Reference) / span), 0.0, 1.0);
 
 		return (float)((MinDotSize + (MaxDotSize - MinDotSize) * ratio) / 2.0);
-	}
-
-	private decimal GetThreshold(List<PriceVolumeInfo> levels)
-	{
-		if (FilterMode == FilterModes.Manual)
-			return ManualFilterMin;
-
-		var volumes = levels.Select(l => (double)l.Volume).ToList();
-		var mean = volumes.Average();
-		var variance = volumes.Sum(v => (v - mean) * (v - mean)) / volumes.Count;
-		var std = Math.Sqrt(variance);
-
-		var multiplier = AutomaticIntensity switch
-		{
-			Intensities.Strong => 2.0,
-			Intensities.Medium => 2.5,
-			_ => 3.0
-		};
-
-		var threshold = (decimal)(mean + std * multiplier);
-
-		return Math.Max(threshold, ManualFilterMin);
 	}
 
 	private static Color WithOpacity(Color color, int opacity)
@@ -267,42 +283,19 @@ public class DeepTradesOrderFlow : Indicator
 
 	public override string ToString() => "Deep Trades";
 
-	public enum FilterModes
-	{
-		[Display(Name = "Manual")]
-		Manual,
-
-		[Display(Name = "Automatic")]
-		Automatic
-	}
-
-	public enum Intensities
-	{
-		[Display(Name = "Low")]
-		Low,
-
-		[Display(Name = "Medium")]
-		Medium,
-
-		[Display(Name = "Strong")]
-		Strong
-	}
-
 	private sealed class DeepTrade
 	{
-		public DeepTrade(int bar, decimal price, decimal size, bool isBuy, decimal threshold)
+		public DeepTrade(decimal price, decimal size, bool isBuy, decimal reference)
 		{
-			Bar = bar;
 			Price = price;
 			Size = size;
 			IsBuy = isBuy;
-			Threshold = threshold;
+			Reference = reference;
 		}
 
-		public int Bar { get; }
 		public decimal Price { get; }
 		public decimal Size { get; }
 		public bool IsBuy { get; }
-		public decimal Threshold { get; }
+		public decimal Reference { get; }
 	}
 }

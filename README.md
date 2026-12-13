@@ -44,18 +44,29 @@ Se necesita el SDK de .NET 10.
 
 | Grupo | Ajuste | Por defecto | Qué hace |
 |---|---|---|---|
-| Data | Days to load | 5 | Días de historial que se cargan. |
-| Data | Filter mode | Manual | `Manual` usa un tamaño mínimo fijo; `Automatic` usa desviación estándar. |
-| Data | Automatic - intensity | Low | Sensibilidad del modo automático: Low, Medium o Strong. |
-| Data | Manual - filter min (lots) | 60 | Volumen mínimo de una deep trade. |
-| Data | Manual - filter max | 0 | Volumen máximo; 0 = sin límite. |
+| Filter | Sensitivity (percentile) | 90 | Solo marca las velas por encima de este percentil de fuerza. 90 = el 10% más fuerte. |
+| Filter | Bars to compare | 100 | Cuántas velas entran en el cálculo del percentil. |
+| Filter | Minimum times the bar average | 2.0 | El nivel debe tener al menos este múltiplo del promedio de la vela. |
+| Filter | Minimum size (lots) | 60 | Piso absoluto de volumen. |
+| Filter | Size for the largest dot | 200 | Volumen que llega al punto más grande. |
 | Plot | Show size text | sí | Muestra el número dentro del punto. |
-| Plot | Text size | 8 | Tamaño del número. |
+| Plot | Text size | 7 | Tamaño del número. |
 | Plot | Number of bars | 10 | Largo de la cola y de la línea de nivel. |
-| Plot | Size for the largest dot | 200 | Volumen que llega al punto más grande. |
 | Color | Opacity | 100 | Opacidad del punto y de la cola (0–100). |
 | Color | Ask / Bid color | cian / magenta | Color del punto según el lado. |
 | Color | Text color | negro | Color del número. |
+
+## Cómo filtra
+
+El volumen por precio de ATAS suma todas las operaciones de ese precio, así que un umbral
+fijo deja pasar casi todas las velas. Por eso el filtro principal es un **percentil**:
+
+1. Cada vela aporta su fuerza: el mayor volumen de un solo lado (ask o bid).
+2. La vela se marca solo si su fuerza está por encima del percentil `Sensitivity` de las
+   últimas `Bars to compare` velas.
+3. Además, ese nivel debe ser al menos `Minimum times the bar average` veces el promedio
+   de la vela, y superar `Minimum size`.
+4. Se dibuja **un solo punto por vela**: el nivel más fuerte.
 
 ## Cómo dibuja
 
