@@ -1,0 +1,80 @@
+namespace SessionIntelligence.Core;
+
+/// <summary>Window the last processed bar belongs to.</summary>
+public enum SessionPhase
+{
+	Closed,
+	Overnight,
+	Rth
+}
+
+/// <summary>Size class of a session range, from the course reference metrics.</summary>
+public enum RangeSizeClass
+{
+	Unknown,
+	BelowNormal,
+	Normal,
+	AboveNormal,
+	Large
+}
+
+/// <summary>Shape of the overnight profile. Balance looks like a D.</summary>
+public enum ProfileShape
+{
+	Unknown,
+	Balance,
+	ImbalanceBullish,
+	ImbalanceBearish
+}
+
+/// <summary>Where the RTH open printed compared with the previous RTH range.</summary>
+public enum OpeningLocation
+{
+	Unknown,
+	Inside,
+	AboveRange,
+	BelowRange
+}
+
+public enum GapDirection
+{
+	None,
+	Up,
+	Down
+}
+
+/// <summary>Time base of <c>IndicatorCandle.Time</c>, used to get New York time.</summary>
+public enum TimeBaseMode
+{
+	/// <summary>Bar time is UTC, the usual case for CME futures (NQ, MNQ).</summary>
+	Utc,
+
+	/// <summary>Bar time is already New York wall clock (instrument time zone set to New York).</summary>
+	MarketTimeZoneIsNewYork
+}
+
+/// <summary>How far horizontal levels extend to the right.</summary>
+public enum LevelExtension
+{
+	SessionEnd,
+	CurrentBar,
+	LastVisibleBar
+}
+
+public enum DashboardCorner
+{
+	TopRight,
+	TopLeft,
+	BottomRight,
+	BottomLeft
+}
+
+/// <summary>Visual meaning of a dashboard value.</summary>
+public enum DashboardTone
+{
+	Normal,
+	Muted,
+	Bull,
+	Bear,
+	Warn
+}

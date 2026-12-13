@@ -1,0 +1,93 @@
+# 04 — Diseño del dashboard
+
+Tamaño **mediano**, esquina superior derecha por defecto, fondo oscuro, tipografía
+pequeña (8,5 por defecto) y un color reservado solo para estados con significado.
+
+## 1. Estructura dibujada (V1)
+
+```
+┌────────────────────────────────────────────────┐
+│ SESSION INTELLIGENCE                           │  ← título, negrita
+├────────────────────────────────────────────────┤
+│ MARKET STATUS                                  │  ← gris azulado, sección
+│ INSTRUMENT                             NQ      │
+│ PRICE                            21 345.25     │
+│ NEW YORK                             14:05     │
+│ SESSION                                 RTH    │
+│ PHASE                           UNDETERMINED    │  ← V4 todavía
+├────────────────────────────────────────────────┤
+│ SESSION RANGES                                 │
+│                                     HIGH        LOW      SIZE
+│ OVN                        21 345.25  21 180.00    165.25
+│ IB                         21 350.00  21 220.00    130.00
+│ ORB                        21 330.00  21 250.00     80.00
+│ PREV                       21 400.00  21 100.00    300.00
+│ PREV CLOSE                              21 290.00
+│ OVN POC                                 21 250.00
+│ PX vs OVN                                INSIDE
+│ PX vs IB                                 INSIDE
+│ PX vs ORB                                 ABOVE
+├────────────────────────────────────────────────┤
+│ MARKET CONTEXT                                 │
+│ OPEN LOCATION                       INSIDE PREV
+│ OVN INVENTORY                         BALANCED
+│ OVN RANGE                                NORMAL
+│ IB RANGE                                NORMAL
+│ GAP                            +55.25   FILL 40%
+│ BAR SIZE                                 1 MIN
+└────────────────────────────────────────────────┘
+```
+
+(La alineación real la calcula el renderizador midiendo el texto; aquí se muestra
+esquemática.)
+
+## 2. Bloques del prompt y estado
+
+| Bloque | V1 |
+|---|---|
+| 1. MARKET STATUS | hecho (instrumento, precio, hora NY, sesión). `PHASE` sale `UNDETERMINED` hasta V4. |
+| 2. SESSION RANGES | hecho (OVN, IB, ORB, PREV + precio frente a cada rango) |
+| 3. MARKET CONTEXT | hecho (apertura, inventario OVN, tamaño, GAP, tamaño de barra, aviso de temporalidad) |
+| 4. ACTIVE SCENARIO | V4 |
+| 5. PROBABILITY STATISTICS | V3, con el catálogo ya definido en `01-reglas-programables.md` |
+| 6. TARGETS | V2 (manuales) y V4 (automáticos) |
+| 7. CONFIRMATIONS | V4–V5 |
+
+No se muestran bloques vacíos ni datos de relleno: lo que no existe, no se pinta.
+
+## 3. Colores
+
+| Elemento | Color |
+|---|---|
+| Verde `#5FBE7D` | escenario o valor alcista |
+| Rojo `#DC6969` | escenario o valor bajista |
+| Amarillo `#E4BA5A` | aviso (temporalidad, escenario pendiente) |
+| Gris azulado `#9199A6` | información neutra o no confirmada |
+| Fondo `#14181F` (240 alfa) | panel del dashboard |
+| Borde `#3E4654` | marco y separadores |
+
+En el gráfico: OVN gris azulado, IB azul, ORB morado sin relleno, día anterior gris
+neutro. Opacidad del relleno 18 % por defecto.
+
+## 4. Ajustes del dashboard
+
+| Ajuste | Por defecto |
+|---|---|
+| Show dashboard | sí |
+| Dashboard corner | TopRight |
+| Dashboard font size | 8,5 |
+| Show status block | sí |
+| Show ranges block | sí |
+| Show context block | sí |
+
+Cada bloque se apaga sin afectar a los demás. Si el ancho del panel supera el del
+gráfico, el panel se recorta al ancho disponible.
+
+## 5. Reglas de contenido
+
+- Una cifra del curso nunca aparece sola: lleva la etiqueta del evento (V3).
+- `UNDETERMINED` es una respuesta válida y se usa mientras falte la regla.
+- `-` significa «sin datos», no «cero».
+- Los valores sin confirmar del curso llevarán `COURSE REFERENCE — NOT INDEPENDENTLY
+  VERIFIED` (V3).
+- Sin gráficos ni decoración dentro del panel.

@@ -1,0 +1,63 @@
+# 05 — Plan de pruebas
+
+Dos niveles, separados a propósito:
+
+1. **Pruebas de lógica (automáticas, sin ATAS).** `tests/SessionIntelligence.Tests` enlaza
+   `src/Core/**` y ejecuta comprobaciones con datos sintéticos. Es la única forma de
+   verificar las reglas sin depender de una sesión de mercado.
+2. **Pruebas en ATAS (manuales).** El indicador sobre un gráfico real de NQ y MNQ. No se
+   dan por buenas sin hacerlas; el registro de abajo dice qué está probado y qué no.
+
+## 1. Ejecutar las pruebas
+
+```bash
+dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
+```
+
+Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
+alguna falla. **Estado actual: 56 comprobaciones, 0 fallos.**
+
+## 2. Cobertura lógica (V1)
+
+| Criterio del prompt (§20) | Comprobación automática | Estado |
+|---|---|---|
+| 1. Cálculo correcto de rangos | OVN cruza medianoche; IB solo primera hora; ORB solo 30 min; ORB separado del IB | probado |
+| 2. Cambio de sesiones | barra 16:30 no altera rangos; día nuevo hereda PREV | probado |
+| 3. Días normales | cierre anterior como PC; clasificación de tamaño normal | probado |
+| 4. Datos históricos incompletos | día sin barras no genera rango; sin perfil la forma es UNKNOWN | probado |
+| 5. Reinicio de ATAS | estado se reconstruye desde la barra 0 | probado en lógica (la reconstrucción la manda ATAS) |
+| 6. Recarga del gráfico | misma ruta que el reinicio: recálculo completo desde barra 0 | probado en lógica |
+| 7. Horario de verano | enero 14:31 UTC = 09:31 NY; julio 13:31 UTC = 09:31 NY; control cruzado | probado |
+| 8. NQ y MNQ | el código no depende del símbolo (mismo tamaño de tick, precios con 2 decimales) | probado en lógica |
+| 9. Cambios de temporalidad | mediana de duración de barra; aviso `TF TOO LARGE` con barras de 1 h | probado |
+| 10. Actualización del dashboard | texto generado desde el snapshot; bloques ocultables | probado |
+| 11. Proyección de targets | V2 | pendiente |
+| 12. Detección de escenarios | V4 | pendiente |
+| 13. Ausencia de repintado indebido | misma barra recalculada 3 veces da los mismos valores; barra antigua reinicia el día | probado |
+| 14. Rendimiento con muchas barras | V1 no se ha medido en ATAS. La copia de estado por barra es O(entradas del perfil) | **sin medir** |
+
+## 3. Pruebas en ATAS (pendiente, checklist)
+
+Marca cada línea al hacerla sobre un gráfico real:
+
+- [ ] NQ 1 min: OVN, IB y ORB coinciden con los valores del perfil del gráfico.
+- [ ] MNQ 1 min: mismos niveles que NQ del mismo vencimiento (± tick).
+- [ ] Cambio a 5, 15 y 30 min: los rangos no cambian; el ORB se mantiene.
+- [ ] Cambio a 1 h: aparece `TF TOO LARGE` y no se dibuja un ORB falso.
+- [ ] Cambio de día (sesión de Nueva York): PREV se actualiza y el GAP aparece una vez.
+- [ ] Recargar el gráfico: los mismos rectángulos, sin duplicados.
+- [ ] Reiniciar ATAS: los mismos niveles al abrir.
+- [ ] Cambiar un horario en ajustes: se recalcula todo, sin restos del cálculo anterior.
+- [ ] Dashboard en las cuatro esquinas, con todos los bloques y con cada uno apagado.
+- [ ] Gráfico sin volumen por precio (instrumento sin datos): OVN INVENTORY = `-`, sin
+      excepción en el log.
+- [ ] Precio cerca de un extremo: etiquetas dentro del gráfico, sin cortarse.
+- [ ] Navegar hacia atrás 3 sesiones: no hay excepciones ni objetos sueltos.
+
+## 4. Qué NO está probado todavía
+
+- Rendimiento real con 100 000 barras dentro de ATAS.
+- El aspecto visual del dibujo: **no se ha visto el indicador pintado**. Compila y la
+  lógica está probada; el resultado en pantalla hay que mirarlo.
+- El guardado de ajustes al cerrar y abrir el gráfico (lo gestiona ATAS; hay que
+  confirmarlo en el checklist).

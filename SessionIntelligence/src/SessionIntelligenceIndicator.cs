@@ -1,0 +1,297 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using ATAS.Indicators;
+using OFT.Rendering.Context;
+using SessionIntelligence.Chart;
+using SessionIntelligence.Core;
+using Color = System.Drawing.Color;
+
+namespace SessionIntelligence;
+
+/// <summary>
+/// Session Intelligence: session ranges, levels and market context for NQ / MNQ.
+/// Chart drawing and dashboard live in separate modules; this class only reads
+/// the settings, feeds the session engine and calls the renderers.
+/// </summary>
+[DisplayName("Session Intelligence")]
+[Category(IndicatorCategories.ClustersProfilesLevels)]
+[Description("Session ranges (OVN, IB, ORB), previous RTH levels and market context dashboard for NQ / MNQ.")]
+public class SessionIntelligenceIndicator : Indicator
+{
+	private readonly ChartProjection _projection = new();
+	private readonly DashboardRenderer _dashboard = new();
+
+	private SessionEngine? _engine;
+	private SessionSnapshot _snapshot = new();
+
+	public SessionIntelligenceIndicator()
+	{
+		((ValueDataSeries)DataSeries[0]).VisualType = VisualMode.Hide;
+		DataSeries[0].IsHidden = true;
+
+		EnableCustomDrawing = true;
+		SubscribeToDrawingEvents(DrawingLayouts.Historical | DrawingLayouts.LatestBar | DrawingLayouts.Final);
+	}
+
+	// ---------------------------------------------------------------- general
+
+	[Display(Name = "Time base of bar time", GroupName = "General", Order = 10)]
+	public TimeBaseMode TimeBase { get; set; } = TimeBaseMode.Utc;
+
+	[Display(Name = "Show dashboard", GroupName = "General", Order = 20)]
+	public bool ShowDashboard { get; set; } = true;
+
+	[Display(Name = "Dashboard corner", GroupName = "General", Order = 30)]
+	public DashboardCorner DashboardCorner { get; set; } = DashboardCorner.TopRight;
+
+	[Display(Name = "Dashboard font size", GroupName = "General", Order = 40)]
+	public float DashboardFontSize { get; set; } = 8.5f;
+
+	// --------------------------------------------------------------- sessions
+
+	[Display(Name = "Overnight start (NY, HH:mm)", GroupName = "Sessions", Order = 10)]
+	public string OvernightStart { get; set; } = "18:00";
+
+	[Display(Name = "Overnight end (NY, HH:mm)", GroupName = "Sessions", Order = 20)]
+	public string OvernightEnd { get; set; } = "09:30";
+
+	[Display(Name = "RTH start (NY, HH:mm)", GroupName = "Sessions", Order = 30)]
+	public string RthStart { get; set; } = "09:30";
+
+	[Display(Name = "RTH end (NY, HH:mm)", GroupName = "Sessions", Order = 40)]
+	public string RthEnd { get; set; } = "16:00";
+
+	[Display(Name = "Opening range end (NY, HH:mm)", GroupName = "Sessions", Order = 50)]
+	public string OpeningRangeEnd { get; set; } = "10:00";
+
+	[Display(Name = "Initial balance end (NY, HH:mm)", GroupName = "Sessions", Order = 60)]
+	public string InitialBalanceEnd { get; set; } = "10:30";
+
+	// ---------------------------------------------------------- chart display
+
+	[Display(Name = "Show overnight", GroupName = "Chart display", Order = 10)]
+	public bool ShowOvernight { get; set; } = true;
+
+	[Display(Name = "Show initial balance", GroupName = "Chart display", Order = 20)]
+	public bool ShowInitialBalance { get; set; } = true;
+
+	[Display(Name = "Show opening range", GroupName = "Chart display", Order = 30)]
+	public bool ShowOpeningRange { get; set; } = true;
+
+	[Display(Name = "Show previous RTH levels", GroupName = "Chart display", Order = 40)]
+	public bool ShowPreviousRth { get; set; } = true;
+
+	[Display(Name = "Show midpoints", GroupName = "Chart display", Order = 50)]
+	public bool ShowMidpoints { get; set; }
+
+	[Display(Name = "Show labels", GroupName = "Chart display", Order = 60)]
+	public bool ShowLabels { get; set; } = true;
+
+	[Display(Name = "Level extension", GroupName = "Chart display", Order = 70)]
+	public LevelExtension LevelExtension { get; set; } = LevelExtension.SessionEnd;
+
+	[Display(Name = "Fill opacity (0-100)", GroupName = "Chart display", Order = 80)]
+	public int FillOpacity { get; set; } = 18;
+
+	[Display(Name = "Line width", GroupName = "Chart display", Order = 90)]
+	public float LineWidth { get; set; } = 1f;
+
+	[Display(Name = "Label font size", GroupName = "Chart display", Order = 100)]
+	public float LabelFontSize { get; set; } = 7.5f;
+
+	[Display(Name = "Overnight color", GroupName = "Chart display", Order = 110)]
+	public Color OvernightColor { get; set; } = Color.FromArgb(120, 140, 170);
+
+	[Display(Name = "Initial balance color", GroupName = "Chart display", Order = 120)]
+	public Color InitialBalanceColor { get; set; } = Color.FromArgb(70, 130, 200);
+
+	[Display(Name = "Opening range color", GroupName = "Chart display", Order = 130)]
+	public Color OpeningRangeColor { get; set; } = Color.FromArgb(150, 110, 190);
+
+	[Display(Name = "Previous day color", GroupName = "Chart display", Order = 140)]
+	public Color PreviousColor { get; set; } = Color.FromArgb(110, 115, 125);
+
+	// -------------------------------------------------------------- dashboard
+
+	[Display(Name = "Show status block", GroupName = "Dashboard", Order = 10)]
+	public bool ShowStatusBlock { get; set; } = true;
+
+	[Display(Name = "Show ranges block", GroupName = "Dashboard", Order = 20)]
+	public bool ShowRangesBlock { get; set; } = true;
+
+	[Display(Name = "Show context block", GroupName = "Dashboard", Order = 30)]
+	public bool ShowContextBlock { get; set; } = true;
+
+	// ------------------------------------------------------- reference metrics
+
+	[Display(Name = "Overnight normal min (pts)", GroupName = "Reference metrics", Order = 10)]
+	public decimal OvernightNormalMin { get; set; } = 80m;
+
+	[Display(Name = "Overnight normal max (pts)", GroupName = "Reference metrics", Order = 20)]
+	public decimal OvernightNormalMax { get; set; } = 120m;
+
+	[Display(Name = "Overnight exceptional (pts)", GroupName = "Reference metrics", Order = 30)]
+	public decimal OvernightExceptional { get; set; } = 130m;
+
+	[Display(Name = "Initial balance normal min (pts)", GroupName = "Reference metrics", Order = 40)]
+	public decimal InitialBalanceNormalMin { get; set; } = 120m;
+
+	[Display(Name = "Initial balance normal max (pts)", GroupName = "Reference metrics", Order = 50)]
+	public decimal InitialBalanceNormalMax { get; set; } = 150m;
+
+	[Display(Name = "Initial balance large (pts)", GroupName = "Reference metrics", Order = 60)]
+	public decimal InitialBalanceLarge { get; set; } = 180m;
+
+	// ----------------------------------------------------------------- profile
+
+	[Display(Name = "Value area percent", GroupName = "Profile", Order = 10)]
+	public int ProfileValueAreaPercent { get; set; } = 70;
+
+	[Display(Name = "Balance: value area / range (%)", GroupName = "Profile", Order = 20)]
+	public int BalanceValueAreaRatioPercent { get; set; } = 50;
+
+	[Display(Name = "Balance: POC band (%)", GroupName = "Profile", Order = 30)]
+	public int BalancePocBandPercent { get; set; } = 35;
+
+	protected override void OnInitialize()
+	{
+		_engine = null;
+		_snapshot = new SessionSnapshot();
+	}
+
+	protected override void OnCalculate(int bar, decimal value)
+	{
+		if (bar == 0 || _engine is null)
+		{
+			_engine = new SessionEngine(BuildSpec());
+			_snapshot = new SessionSnapshot();
+		}
+
+		var candle = GetCandle(bar);
+
+		if (candle.Time == default)
+			return;
+
+		try
+		{
+			_engine.Apply(ToSessionCandle(candle), bar);
+			_snapshot = _engine.Snapshot();
+		}
+		catch (ArgumentOutOfRangeException)
+		{
+			// The chart changed under the calculation; the next full pass rebuilds.
+			_engine = null;
+		}
+	}
+
+	protected override void OnRender(RenderContext context, DrawingLayouts layout)
+	{
+		var chart = ChartInfo;
+
+		if (chart is null || !_snapshot.HasData)
+			return;
+
+		_projection.Render(context, chart, _snapshot, BuildChartOptions(), LevelExtension);
+
+		if (!ShowDashboard)
+			return;
+
+		var options = new DashboardOptions
+		{
+			ShowStatus = ShowStatusBlock,
+			ShowRanges = ShowRangesBlock,
+			ShowContext = ShowContextBlock
+		};
+
+		var sections = DashboardBuilder.Build(options, InstrumentInfo?.Instrument ?? string.Empty, _snapshot);
+
+		_dashboard.Render(context, sections, "SESSION INTELLIGENCE", DashboardCorner, DashboardFontSize);
+	}
+
+	private SessionCandle ToSessionCandle(IndicatorCandle candle) =>
+		new(
+			candle.Time,
+			candle.Open,
+			candle.High,
+			candle.Low,
+			candle.Close,
+			candle.Volume,
+			() => MapLevels(candle));
+
+	private static IReadOnlyList<PriceLevelVolume> MapLevels(IndicatorCandle candle)
+	{
+		var levels = new List<PriceLevelVolume>();
+
+		foreach (var level in candle.GetAllPriceLevels())
+		{
+			if (level.Price <= 0m || level.Volume <= 0m)
+				continue;
+
+			levels.Add(new PriceLevelVolume(level.Price, level.Volume));
+		}
+
+		return levels;
+	}
+
+	private SessionSpec BuildSpec()
+	{
+		var defaults = SessionSpec.Default;
+
+		return new SessionSpec
+		{
+			TimeBase = TimeBase,
+			OvernightStart = ParseTime(OvernightStart, defaults.OvernightStart),
+			OvernightEnd = ParseTime(OvernightEnd, defaults.OvernightEnd),
+			RthStart = ParseTime(RthStart, defaults.RthStart),
+			RthEnd = ParseTime(RthEnd, defaults.RthEnd),
+			OpeningRangeEnd = ParseTime(OpeningRangeEnd, defaults.OpeningRangeEnd),
+			InitialBalanceEnd = ParseTime(InitialBalanceEnd, defaults.InitialBalanceEnd),
+			OvernightNormalMin = OvernightNormalMin,
+			OvernightNormalMax = OvernightNormalMax,
+			OvernightExceptional = OvernightExceptional,
+			InitialBalanceNormalMin = InitialBalanceNormalMin,
+			InitialBalanceNormalMax = InitialBalanceNormalMax,
+			InitialBalanceLarge = InitialBalanceLarge,
+			ValueAreaPercent = Math.Clamp(ProfileValueAreaPercent, 1, 100),
+			BalanceMinValueAreaRatio = Math.Clamp(BalanceValueAreaRatioPercent, 1, 100) / 100d,
+			BalancePocBand = Math.Clamp(BalancePocBandPercent, 5, 45) / 100d
+		};
+	}
+
+	private ChartOptions BuildChartOptions() => new()
+	{
+		ShowOvernight = ShowOvernight,
+		ShowInitialBalance = ShowInitialBalance,
+		ShowOpeningRange = ShowOpeningRange,
+		ShowPreviousRth = ShowPreviousRth,
+		ShowMidpoints = ShowMidpoints,
+		ShowLabels = ShowLabels,
+		OvernightColor = OvernightColor,
+		InitialBalanceColor = InitialBalanceColor,
+		OpeningRangeColor = OpeningRangeColor,
+		PreviousColor = PreviousColor,
+		FillOpacity = Math.Clamp(FillOpacity, 0, 100),
+		LineWidth = Math.Clamp(LineWidth, 0.5f, 4f),
+		LabelFontSize = Math.Clamp(LabelFontSize, 5f, 20f)
+	};
+
+	/// <summary>
+	/// A wrong time string must never move the session silently: the default is
+	/// used and the field name is kept for the log.
+	/// </summary>
+	private static TimeSpan ParseTime(string? text, TimeSpan fallback)
+	{
+		if (!string.IsNullOrWhiteSpace(text)
+			&& TimeSpan.TryParse(text.Trim(), CultureInfo.InvariantCulture, out var parsed)
+			&& parsed >= TimeSpan.Zero
+			&& parsed < TimeSpan.FromDays(1))
+		{
+			return parsed;
+		}
+
+		return fallback;
+	}
+
+	public override string ToString() => "Session Intelligence";
+}

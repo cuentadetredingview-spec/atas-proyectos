@@ -1,0 +1,98 @@
+namespace SessionIntelligence.Core;
+
+/// <summary>Overnight gap of the active RTH day.</summary>
+public readonly struct GapInfo
+{
+	public GapInfo(
+		GapDirection direction,
+		decimal previousClose,
+		decimal open,
+		decimal high,
+		decimal low,
+		decimal size,
+		double filledFraction)
+	{
+		Direction = direction;
+		PreviousClose = previousClose;
+		Open = open;
+		High = high;
+		Low = low;
+		Size = size;
+		FilledFraction = filledFraction;
+	}
+
+	public static GapInfo Empty => default;
+
+	public GapDirection Direction { get; }
+
+	/// <summary>Close of the previous RTH session.</summary>
+	public decimal PreviousClose { get; }
+
+	public decimal Open { get; }
+	public decimal High { get; }
+	public decimal Low { get; }
+	public decimal Size { get; }
+
+	public decimal HalfGap => (High + Low) / 2m;
+
+	/// <summary>0 = untouched, 1 = full gap closed. Half GAP is 0.5.</summary>
+	public double FilledFraction { get; }
+
+	public bool IsValid => Direction != GapDirection.None;
+}
+
+/// <summary>Everything the drawing and the dashboard need, at one moment.</summary>
+public sealed class SessionSnapshot
+{
+	public DateOnly? RthDate { get; init; }
+	public DateTime NewYorkTime { get; init; }
+	public SessionPhase Phase { get; init; }
+
+	public SessionRange Overnight { get; init; } = SessionRange.Create("OVN");
+	public SessionRange OpeningRange { get; init; } = SessionRange.Create("ORB");
+	public SessionRange InitialBalance { get; init; } = SessionRange.Create("IB");
+	public SessionRange Rth { get; init; } = SessionRange.Create("RTH");
+	public SessionRange PreviousRth { get; init; } = SessionRange.Create("PREV");
+
+	public decimal? PreviousClose { get; init; }
+	public decimal LastClose { get; init; }
+
+	public OpeningLocation Opening { get; init; }
+	public decimal? RthOpen { get; init; }
+
+	public ProfileShape OvernightShape { get; init; }
+	public decimal? Poc { get; init; }
+	public decimal? ValueAreaHigh { get; init; }
+	public decimal? ValueAreaLow { get; init; }
+
+	public GapInfo Gap { get; init; }
+
+	public RangeSizeClass OvernightSizeClass { get; init; }
+	public RangeSizeClass InitialBalanceSizeClass { get; init; }
+
+	/// <summary>Median length of the chart bars, in minutes. 0 = unknown.</summary>
+	public int BarMinutes { get; init; }
+
+	public bool OpeningRangeReliable { get; init; }
+	public bool InitialBalanceReliable { get; init; }
+
+	public decimal? OvernightMidpoint => Overnight.IsFormed ? Overnight.Midpoint : null;
+	public decimal? InitialBalanceMidpoint => InitialBalance.IsFormed ? InitialBalance.Midpoint : null;
+	public decimal? OpeningRangeMidpoint => OpeningRange.IsFormed ? OpeningRange.Midpoint : null;
+
+	public bool HasData => Phase != SessionPhase.Closed || Overnight.IsFormed || Rth.IsFormed;
+
+	/// <summary>Index of the last bar of the active sessions.</summary>
+	public int LastBarIndex => Rth.IsFormed
+		? Rth.EndBar
+		: Overnight.IsFormed
+			? Overnight.EndBar
+			: Math.Max(0, PreviousRth.EndBar);
+
+	public string PhaseLabel => Phase switch
+	{
+		SessionPhase.Overnight => "OVERNIGHT",
+		SessionPhase.Rth => "RTH",
+		_ => "CLOSED"
+	};
+}

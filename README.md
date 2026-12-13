@@ -3,6 +3,13 @@
 Indicador para **ATAS X** que copia el indicador **Deep Trades** del video
 *The Best Trading Indicator Ever? [Full Guide Orderflow]* (deepcharts).
 
+## Indicadores en este repositorio
+
+| Carpeta | Indicador | Estado |
+|---|---|---|
+| raíz | **Deep Trades** (order flow) | listo |
+| [`SessionIntelligence/`](SessionIntelligence/README.md) | **Session Intelligence** (sesiones, rangos y contexto para NQ / MNQ) | V1 |
+
 ## Qué hace
 
 - Busca las **deep trades** de cada vela: los niveles de precio con más volumen comprado

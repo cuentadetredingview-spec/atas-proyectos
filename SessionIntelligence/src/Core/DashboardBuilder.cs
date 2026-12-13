@@ -1,0 +1,174 @@
+using System.Globalization;
+
+namespace SessionIntelligence.Core;
+
+/// <summary>
+/// Turns a session snapshot into the text of the dashboard. No drawing here:
+/// the renderer only places these rows on the chart, so the content is testable.
+/// </summary>
+public static class DashboardBuilder
+{
+	public static List<DashboardSection> Build(DashboardOptions options, string instrument, SessionSnapshot snapshot)
+	{
+		var sections = new List<DashboardSection>();
+
+		if (options.ShowStatus)
+			sections.Add(BuildStatus(instrument, snapshot));
+
+		if (options.ShowRanges)
+			sections.Add(BuildRanges(snapshot));
+
+		if (options.ShowContext)
+			sections.Add(BuildContext(snapshot));
+
+		return sections;
+	}
+
+	private static DashboardSection BuildStatus(string instrument, SessionSnapshot snapshot)
+	{
+		var section = new DashboardSection("MARKET STATUS");
+
+		section.Add("INSTRUMENT", string.IsNullOrWhiteSpace(instrument) ? "-" : instrument);
+		section.Add("PRICE", Price(snapshot.LastClose));
+		section.Add("NEW YORK", snapshot.NewYorkTime == default ? "-" : snapshot.NewYorkTime.ToString("HH:mm", CultureInfo.InvariantCulture));
+		section.Add("SESSION", snapshot.PhaseLabel, string.Empty, PhaseTone(snapshot.Phase));
+
+		// The market phase (balance / trend) belongs to the context engine (V4).
+		section.Add("PHASE", "UNDETERMINED", string.Empty, DashboardTone.Muted);
+
+		return section;
+	}
+
+	private static DashboardSection BuildRanges(SessionSnapshot snapshot)
+	{
+		var section = new DashboardSection("SESSION RANGES");
+
+		section.Add(string.Empty, "HIGH        LOW", "SIZE", DashboardTone.Muted);
+
+		AddRange(section, "OVN", snapshot.Overnight);
+		AddRange(section, "IB", snapshot.InitialBalance);
+		AddRange(section, "ORB", snapshot.OpeningRange);
+
+		if (snapshot.PreviousRth.IsFormed)
+		{
+			AddRange(section, "PREV", snapshot.PreviousRth);
+
+			if (snapshot.PreviousClose is { } close)
+				section.Add("PREV CLOSE", Price(close));
+		}
+
+		if (snapshot.Poc is { } poc)
+			section.Add("OVN POC", Price(poc));
+
+		if (snapshot.LastClose > 0m)
+		{
+			section.Add("PX vs OVN", Location(snapshot.LastClose, snapshot.Overnight));
+			section.Add("PX vs IB", Location(snapshot.LastClose, snapshot.InitialBalance));
+			section.Add("PX vs ORB", Location(snapshot.LastClose, snapshot.OpeningRange));
+		}
+
+		return section;
+	}
+
+	private static DashboardSection BuildContext(SessionSnapshot snapshot)
+	{
+		var section = new DashboardSection("MARKET CONTEXT");
+
+		section.Add("OPEN LOCATION", OpeningLabel(snapshot.Opening), string.Empty, OpeningTone(snapshot.Opening));
+		section.Add("OVN INVENTORY", ShapeLabel(snapshot.OvernightShape), string.Empty, ShapeTone(snapshot.OvernightShape));
+
+		if (snapshot.OvernightSizeClass != RangeSizeClass.Unknown)
+			section.Add("OVN RANGE", RangeSizeClassifier.ToLabel(snapshot.OvernightSizeClass));
+
+		if (snapshot.InitialBalanceSizeClass != RangeSizeClass.Unknown)
+			section.Add("IB RANGE", RangeSizeClassifier.ToLabel(snapshot.InitialBalanceSizeClass));
+
+		if (snapshot.Gap.IsValid)
+		{
+			var sign = snapshot.Gap.Direction == GapDirection.Up ? "+" : "-";
+
+			section.Add(
+				"GAP",
+				sign + Size(snapshot.Gap.Size),
+				"FILL " + Percent(snapshot.Gap.FilledFraction),
+				snapshot.Gap.FilledFraction >= 0.999 ? DashboardTone.Muted : DashboardTone.Normal);
+		}
+
+		section.Add("BAR SIZE", snapshot.BarMinutes > 0 ? snapshot.BarMinutes + " MIN" : "-");
+
+		if (!snapshot.OpeningRangeReliable || !snapshot.InitialBalanceReliable)
+			section.Add("WARNING", "TF TOO LARGE", "RANGES", DashboardTone.Warn);
+
+		return section;
+	}
+
+	private static void AddRange(DashboardSection section, string label, SessionRange range)
+	{
+		if (!range.IsFormed)
+		{
+			section.Add(label, "-", string.Empty, DashboardTone.Muted);
+
+			return;
+		}
+
+		section.Add(
+			label,
+			Price(range.High) + "  " + Price(range.Low),
+			Size(range.Size),
+			range.IsComplete ? DashboardTone.Normal : DashboardTone.Muted);
+	}
+
+	private static string OpeningLabel(OpeningLocation location) => location switch
+	{
+		OpeningLocation.Inside => "INSIDE PREV",
+		OpeningLocation.AboveRange => "ABOVE PREV",
+		OpeningLocation.BelowRange => "BELOW PREV",
+		_ => "-"
+	};
+
+	private static string ShapeLabel(ProfileShape shape) => shape switch
+	{
+		ProfileShape.Balance => "BALANCED",
+		ProfileShape.ImbalanceBullish => "IMBALANCE UP",
+		ProfileShape.ImbalanceBearish => "IMBALANCE DOWN",
+		_ => "-"
+	};
+
+	private static DashboardTone PhaseTone(SessionPhase phase) => phase switch
+	{
+		SessionPhase.Rth => DashboardTone.Normal,
+		SessionPhase.Overnight => DashboardTone.Muted,
+		_ => DashboardTone.Muted
+	};
+
+	private static DashboardTone OpeningTone(OpeningLocation location) => location switch
+	{
+		OpeningLocation.Inside => DashboardTone.Muted,
+		OpeningLocation.AboveRange => DashboardTone.Bull,
+		OpeningLocation.BelowRange => DashboardTone.Bear,
+		_ => DashboardTone.Muted
+	};
+
+	private static DashboardTone ShapeTone(ProfileShape shape) => shape switch
+	{
+		ProfileShape.Balance => DashboardTone.Muted,
+		ProfileShape.ImbalanceBullish => DashboardTone.Bull,
+		ProfileShape.ImbalanceBearish => DashboardTone.Bear,
+		_ => DashboardTone.Muted
+	};
+
+	private static string Location(decimal price, SessionRange range) => !range.IsFormed
+		? "-"
+		: price > range.High
+			? "ABOVE"
+			: price < range.Low
+				? "BELOW"
+				: "INSIDE";
+
+	public static string Price(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+
+	public static string Size(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
+
+	public static string Percent(double fraction) =>
+		(fraction * 100d).ToString("0", CultureInfo.InvariantCulture) + "%";
+}

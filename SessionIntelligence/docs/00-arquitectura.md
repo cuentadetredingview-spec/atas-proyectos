@@ -1,0 +1,81 @@
+# 00 — Arquitectura
+
+**Proyecto:** SESSION INTELLIGENCE — ATAS
+**Versión del documento:** 1 (V1 implementado)
+**Entorno verificado:** ATAS X instalado en `C:\Program Files\ATAS X` (ensamblados del 28-oct), .NET SDK 10.0.405.
+
+## 1. Regla de oro
+
+La lógica no conoce la plataforma. Todo cálculo de sesiones, rangos, perfiles y
+texto del dashboard vive en `src/Core` y no usa ningún tipo de ATAS. Solo
+`src/Chart` y la clase del indicador tocan ATAS. Esto permite probar las reglas
+en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 56 comprobaciones).
+
+## 2. Módulos
+
+El diseño del prompt (§2) se reparte así:
+
+| Módulo del prompt | Estado | Dónde vive |
+|---|---|---|
+| A. Session Engine | **V1 hecho** | `src/Core/SessionEngine.cs`, `SessionClock.cs`, `SessionRange.cs` |
+| B. Level Engine | **V1 parcial** (OVN, IB, ORB, PH/PL/PC, POC*) | `src/Core/SessionEngine.cs` + `src/Chart/ChartProjection.cs` |
+| C. Market Context Engine | V1 mínimo (sesión, apertura dentro/fuera, inventario OVN). Fase balance/trend → V4 | `src/Core/ProfileClassifier.cs`, `DashboardBuilder.cs` |
+| D. Probability Engine | V3 (catálogo de reglas ya documentado en `01-reglas-programables.md`) | — |
+| E. Scenario Engine | V4 | — |
+| F. Target Engine | V2 (manuales) / V4 (automáticos por escenario) | — |
+| G. Chart Projection Engine | **V1 hecho** (rectángulos, líneas, etiquetas) | `src/Chart/ChartProjection.cs`, `ChartOptions.cs` |
+| H. Dashboard Engine | **V1 hecho** (3 bloques de 7; texto en Core, dibujo en Chart) | `src/Core/DashboardBuilder.cs`, `DashboardModel.cs`, `src/Chart/DashboardRenderer.cs` |
+| I. Configuration Engine | **V1 hecho** (5 grupos de ajustes) | `src/SessionIntelligenceIndicator.cs` |
+
+`*` POC/VAH/VAL del **Overnight** ya se calculan (perfil por volumen). El value area
+del RTH completo llega en V2.
+
+## 3. Flujo
+
+```
+ATAS bar (IndicatorCandle)
+   │  SessionIntelligenceIndicator.OnCalculate
+   ▼
+SessionCandle (Core, sin ATAS; niveles de volumen por precio en diferido)
+   ▼
+SessionEngine.Apply(bar)
+   ├─ SessionClock: hora de barra → hora Nueva York (DST real), día RTH del bar
+   ├─ DayState: OVN / ORB / IB / RTH / PREV + perfil OVN + gap + apertura
+   └─ copia de seguridad del estado antes de cada barra (actualización repetible)
+   ▼
+SessionSnapshot  (inmutable, todo lo que se dibuja)
+   ├─ ChartProjection.Render   → rectángulos, niveles, etiquetas
+   └─ DashboardBuilder.Build   → filas de texto
+        └─ DashboardRenderer.Render → panel oscuro
+```
+
+## 4. Clases
+
+| Clase | Responsabilidad |
+|---|---|
+| `SessionSpec` | Todos los horarios, umbrales y modos. Configurable; sin estado. |
+| `SessionClock` | Conversión a hora Nueva York con horario de verano y resolución del día RTH. |
+| `SessionRange` | High/Low/Mid/Size de una ventana, con barras de inicio y fin. |
+| `RangeSizeClassifier` | Clasifica tamaño: below normal / normal / above normal / large. |
+| `ProfileClassifier` | POC, value area al 70 % y forma del perfil (D, P, b). |
+| `SessionEngine` | Máquina de estados por barra. Es el único módulo que acumula. |
+| `SessionSnapshot` | Foto de todo lo calculado. Nadie dibuja leyendo el motor. |
+| `DashboardBuilder` | Texto del dashboard (probable y testeable). |
+| `ChartProjection` | Dibujo de rangos y niveles, con caché de pinceles y fuentes. |
+| `DashboardRenderer` | Dibujo del panel: mide, coloca y pinta. |
+| `SessionIntelligenceIndicator` | Ajustes (`[Display]`), `OnCalculate`, `OnRender`. Sin lógica de negocio. |
+
+## 5. Decisiones de ingeniería
+
+- **Repintado controlado:** `SessionEngine` guarda una copia del estado anterior a cada
+  barra. Si ATAS vuelve a calcular la barra en curso, el estado se restaura y se
+  recalcula: no se duplica volumen ni se mueven los rangos ya formados.
+- **Sin mirar el futuro:** una sola pasada en orden. Un cálculo histórico da lo mismo
+  que el cálculo en vivo del mismo momento.
+- **Una DLL:** el proyecto del indicador compila `src/**`. El proyecto de pruebas
+  compila solo `src/Core/**` enlazado. Así se distribuye un único archivo y las
+  pruebas corren sin ATAS.
+- **Nada de valores inventados:** lo que no está implementado aparece como
+  `UNDETERMINED` o simplemente no se muestra. No hay placeholders con datos falsos.
+- **Formatos fijos:** precios con `0.00` y cultura invariante, para que las columnas
+  queden alineadas y las pruebas sean estables.
