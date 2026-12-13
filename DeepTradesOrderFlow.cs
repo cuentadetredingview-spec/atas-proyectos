@@ -16,16 +16,16 @@ namespace DeepTradesOrderFlow;
 [Description("Marks only the strongest deep trade of each bar with a dot, its size and a level line.")]
 public class DeepTradesOrderFlow : Indicator
 {
-	private const float MinDotSize = 8f;
-	private const float MaxDotSize = 16f;
+	private const float MinBubbleHeight = 9f;
+	private const float MaxBubbleHeight = 15f;
 
 	private readonly object _sync = new();
 	private readonly Dictionary<int, List<DeepTrade>> _marks = new();
 	private readonly Dictionary<int, decimal> _barStrength = new();
 	private readonly Dictionary<int, RenderPen> _pens = new();
 
-	private RenderFont _font = new("Segoe UI", 7f);
-	private float _fontSize = 7f;
+	private RenderFont _font = new("Segoe UI", 6f);
+	private float _fontSize = 6f;
 
 	private Color _askColor = Color.FromArgb(0, 255, 255);
 	private Color _bidColor = Color.FromArgb(255, 0, 255);
@@ -55,10 +55,13 @@ public class DeepTradesOrderFlow : Indicator
 		get => _fontSize;
 		set
 		{
-			_fontSize = Math.Clamp(value, 4f, 24f);
+			_fontSize = Math.Clamp(value, 3f, 20f);
 			_font = new RenderFont("Segoe UI", _fontSize);
 		}
 	}
+
+	[Display(Name = "Bubble padding", GroupName = "Plot", Order = 75)]
+	public int BubblePadding { get; set; } = 3;
 
 	[Display(Name = "Number of bars", GroupName = "Plot", Order = 80)]
 	public int LevelBars { get; set; } = 10;
@@ -194,27 +197,34 @@ public class DeepTradesOrderFlow : Indicator
 					var x = ChartInfo.GetXByBar(bar, true) + barOffset;
 					var y = ChartInfo.GetYByPrice(mark.Price, false);
 
-					if (x < -50 || x > context.Size.Width + 50)
+					if (x < -80 || x > context.Size.Width + 80)
 						continue;
 
 					var color = WithOpacity(mark.IsBuy ? _askColor : _bidColor, Opacity);
 					var pen = GetPen(color);
-					var radius = GetRadius(mark);
+					var text = FormatSize(mark.Size);
+					var textSize = context.MeasureString(text, _font);
+
+					var height = GetBubbleHeight(mark);
+					var padX = Math.Max(1, BubblePadding) + height / 2f;
+					var width = ShowText
+						? textSize.Width + padX * 2
+						: height;
+
+					var left = x - width / 2f;
+					var top = y - height / 2f;
 
 					if (tailLength > 0)
-						context.DrawLine(pen, x + (int)radius, y, x + (int)radius + tailLength, y);
+						context.DrawLine(pen, (int)(left + width), y, (int)(left + width) + tailLength, y);
 
-					context.FillEllipse(color, new System.Drawing.Rectangle(
-						x - (int)radius, y - (int)radius, (int)(radius * 2), (int)(radius * 2)));
+					DrawBubble(context, color, left, top, width, height);
 
 					if (!ShowText)
 						continue;
 
-					var text = FormatSize(mark.Size);
-					var size = context.MeasureString(text, _font);
-
 					context.DrawString(text, _font, _textColor,
-						x - size.Width / 2, y - size.Height / 2);
+						(int)(left + (width - textSize.Width) / 2f),
+						(int)(top + (height - textSize.Height) / 2f));
 				}
 			}
 		}
@@ -260,16 +270,34 @@ public class DeepTradesOrderFlow : Indicator
 		return pen;
 	}
 
-	private float GetRadius(DeepTrade mark)
+	/// <summary>
+	/// Small rounded bubble: a rectangle with two round ends.
+	/// </summary>
+	private static void DrawBubble(RenderContext context, Color color, float left, float top, float width, float height)
+	{
+		var h = (int)height;
+		var w = (int)width;
+		var x = (int)left;
+		var y = (int)top;
+
+		if (w <= 0 || h <= 0)
+			return;
+
+		context.FillRectangle(color, new System.Drawing.Rectangle(x + h / 2, y, Math.Max(1, w - h), h));
+		context.FillEllipse(color, new System.Drawing.Rectangle(x, y, h, h));
+		context.FillEllipse(color, new System.Drawing.Rectangle(x + w - h, y, h, h));
+	}
+
+	private float GetBubbleHeight(DeepTrade mark)
 	{
 		var span = MaxSize - mark.Reference;
 
 		if (span <= 0m)
-			return MinDotSize / 2f;
+			return MinBubbleHeight;
 
 		var ratio = Math.Clamp((double)((mark.Size - mark.Reference) / span), 0.0, 1.0);
 
-		return (float)((MinDotSize + (MaxDotSize - MinDotSize) * ratio) / 2.0);
+		return (float)(MinBubbleHeight + (MaxBubbleHeight - MinBubbleHeight) * ratio);
 	}
 
 	private static Color WithOpacity(Color color, int opacity)

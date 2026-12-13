@@ -48,9 +48,10 @@ Se necesita el SDK de .NET 10.
 | Filter | Bars to compare | 100 | Cuántas velas entran en el cálculo del percentil. |
 | Filter | Minimum times the bar average | 2.0 | El nivel debe tener al menos este múltiplo del promedio de la vela. |
 | Filter | Minimum size (lots) | 60 | Piso absoluto de volumen. |
-| Filter | Size for the largest dot | 200 | Volumen que llega al punto más grande. |
-| Plot | Show size text | sí | Muestra el número dentro del punto. |
-| Plot | Text size | 7 | Tamaño del número. |
+| Filter | Size for the largest dot | 200 | Volumen en el que la burbuja llega a su altura máxima. |
+| Plot | Show size text | sí | Muestra el número dentro de la burbuja. |
+| Plot | Text size | 6 | Tamaño del número. |
+| Plot | Bubble padding | 3 | Espacio a los lados del número dentro de la burbuja. |
 | Plot | Number of bars | 10 | Largo de la cola y de la línea de nivel. |
 | Color | Opacity | 100 | Opacidad del punto y de la cola (0–100). |
 | Color | Ask / Bid color | cian / magenta | Color del punto según el lado. |
