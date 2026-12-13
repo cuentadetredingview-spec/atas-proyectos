@@ -1,0 +1,44 @@
+SESSION INTELLIGENCE — ATAS
+===========================
+
+Archivo: SessionIntelligence.dll
+Version: 1.0.0.0
+Tamano:  54 272 bytes
+SHA-256: 1514e3b071bbddc393556b6ea40d6caa01366a4f3422b02e0325ef96eba89b76
+Requisito: ATAS 8.0.16 o mas nuevo (compilado contra ATAS.Indicators 8.0.16.689)
+
+DONDE COPIARLO
+--------------
+ATAS X (Windows):      %APPDATA%\ATAS X\Indicators
+ATAS clasico (Windows): %APPDATA%\ATAS\Indicators
+
+%APPDATA% es C:\Users\<tu usuario>\AppData\Roaming
+La carpeta "Extensions" que esta al lado de "Indicators" tambien sirve.
+Deja una sola copia del DLL.
+
+COMO CARGARLO
+-------------
+ATAS X: copia el archivo con ATAS abierto. La plataforma lee la carpeta sola en uno o
+dos segundos y muestra un aviso con el resultado.
+
+Otra forma: en la ventana de indicadores, boton "Add custom indicator" (abajo a la
+izquierda) y elige este archivo.
+
+Luego, en el grafico de NQ o MNQ, abre la lista de indicadores y agrega
+"Session Intelligence". Esta en el grupo Clusters / Profiles / Levels.
+
+SI NO APARECE
+-------------
+1. Revisa el log de ATAS: un DLL rechazado queda anotado con el motivo.
+2. Confirma que ATAS es 8.0.16 o mas nuevo.
+3. Confirma que el archivo no esta en "Indicators" y "Extensions" a la vez.
+
+QUE HACE
+--------
+Dibuja el Overnight, el Initial Balance, el Opening Range y los niveles del dia anterior.
+Muestra un dashboard con estado del mercado, rangos, apertura, inventario del Overnight,
+ruptura y reingreso del Overnight, y GAP.
+
+No envia ordenes. Es una herramienta de lectura de mercado.
+El indicador no se ha probado en un grafico real: la logica tiene 131 comprobaciones
+automaticas, pero el dibujo en pantalla esta sin verificar.

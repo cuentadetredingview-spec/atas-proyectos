@@ -49,13 +49,47 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 131 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
 dashboard y cinco sesiones completas seguidas.
 
-## Instalar en ATAS
+## Instalar sin compilar (DLL listo)
 
-1. Cierra ATAS.
-2. Copia `bin/Release/net10.0-windows/SessionIntelligence.dll` a la carpeta de indicadores
-   de ATAS (por ejemplo `%APPDATA%\ATAS X\Indicators\`).
-3. Abre ATAS y agrega **Session Intelligence** al gráfico, en la categoría
-   *Clusters / Profiles / Levels*.
+El DLL compilado está en el repositorio: **`SessionIntelligence/dist/SessionIntelligence.dll`**.
+No hace falta compilar nada.
+
+**Carpeta donde se copia el DLL:**
+
+| Plataforma | Carpeta |
+|---|---|
+| ATAS X (Windows) | `%APPDATA%\ATAS X\Indicators` |
+| ATAS clásico (Windows) | `%APPDATA%\ATAS\Indicators` |
+
+`%APPDATA%` es `C:\Users\<tu usuario>\AppData\Roaming`. La carpeta `Extensions` que está
+al lado también sirve: las dos se leen igual. Deja **una sola copia** del DLL.
+
+Pasos:
+
+1. Descarga `SessionIntelligence.dll` de `SessionIntelligence/dist/`.
+2. Copia el archivo en la carpeta de la tabla. Si la carpeta `Indicators` no existe, créala.
+3. Abre ATAS (si estaba abierto, no hace falta cerrarlo: ATAS X carga el archivo solo en
+   uno o dos segundos, y avisa el resultado).
+4. En el gráfico de NQ o MNQ abre la lista de indicadores y agrega **Session Intelligence**.
+   Aparece en el grupo *Clusters / Profiles / Levels*.
+
+Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custom indicator**
+(abajo a la izquierda) y elige el archivo. ATAS lo copia y lo carga al instante.
+
+**Requisitos:** ATAS 8.0.16 o más nuevo (el DLL está compilado contra
+`ATAS.Indicators 8.0.16.689`) y Windows con .NET 10 (lo trae ATAS X).
+
+**Versión del archivo:** 1.0.0.0, 54 272 bytes.
+**SHA-256:** `1514e3b071bbddc393556b6ea40d6caa01366a4f3422b02e0325ef96eba89b76`
+
+Para comprobarlo en Windows:
+
+```
+certutil -hashfile SessionIntelligence.dll SHA256
+```
+
+El DLL es la compilación del código de este repositorio. Si el indicador no aparece en la
+lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 
 ## Ajustes
 
