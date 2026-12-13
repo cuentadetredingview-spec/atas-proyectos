@@ -8,16 +8,16 @@ using Color = System.Drawing.Color;
 namespace DeepTradesOrderFlow;
 
 /// <summary>
-/// Deep Trades: draws the strongest trade of a bar as a filled dot with its size
+/// Deep Trades: draws the strongest trade of a bar as a round bubble with its size
 /// inside and a short line to the right, like the original indicator.
 /// </summary>
 [DisplayName("Deep Trades")]
 [Category("Order Flow")]
-[Description("Marks only the strongest deep trade of each bar with a dot, its size and a level line.")]
+[Description("Marks only the strongest deep trade of each bar with a round bubble, its size and a level line.")]
 public class DeepTradesOrderFlow : Indicator
 {
-	private const float MinBubbleHeight = 8f;
-	private const float MaxBubbleHeight = 13f;
+	private const float MinBubbleDiameter = 9f;
+	private const float MaxBubbleDiameter = 22f;
 
 	private readonly object _sync = new();
 	private readonly Dictionary<int, List<DeepTrade>> _marks = new();
@@ -43,7 +43,7 @@ public class DeepTradesOrderFlow : Indicator
 	[Display(Name = "Minimum size (lots)", GroupName = "Filter", Order = 40)]
 	public decimal MinSize { get; set; } = 60m;
 
-	[Display(Name = "Size for the largest dot", GroupName = "Filter", Order = 50)]
+	[Display(Name = "Size for the largest bubble", GroupName = "Filter", Order = 50)]
 	public decimal MaxSize { get; set; } = 200m;
 
 	[Display(Name = "Show size text", GroupName = "Plot", Order = 60)]
@@ -207,38 +207,36 @@ public class DeepTradesOrderFlow : Indicator
 					var text = FormatSize(mark.Size);
 					var textSize = context.MeasureString(text, _font);
 
-					var height = GetBubbleHeight(mark);
+					var diameter = GetBubbleDiameter(mark);
 
-					// The bubble must be tall enough for the number, or the text spills out.
+					// The circle must hold the number, or the text spills out.
 					if (ShowText)
-						height = Math.Max(height, textSize.Height + 2f);
+					{
+						var pad = Math.Max(1, BubblePadding) * 2f;
+						var needed = Math.Max(textSize.Width, textSize.Height) + pad + 4f;
+						diameter = Math.Max(diameter, needed);
+					}
 
-					var padX = Math.Max(1, BubblePadding) + height / 2f;
-					var width = ShowText
-						? textSize.Width + padX * 2
-						: height;
-
-					var left = x - width / 2f;
-					var top = y - height / 2f;
+					var radius = diameter / 2f;
 
 					if (tailLength > 0)
-						context.DrawLine(pen, (int)(left + width), y, (int)(left + width) + tailLength, y);
+						context.DrawLine(pen, (int)(x + radius), y, (int)(x + radius) + tailLength, y);
 
-					DrawBubble(context, color, left, top, width, height);
+					DrawBubble(context, color, x, y, diameter);
 
 					if (!ShowText)
 						continue;
 
 					context.DrawString(text, _font, _textColor,
-						(int)(left + (width - textSize.Width) / 2f),
-						(int)(top + (height - textSize.Height) / 2f));
+						(int)Math.Round(x - textSize.Width / 2f),
+						(int)Math.Round(y - textSize.Height / 2f));
 				}
 			}
 		}
 	}
 
 	/// <summary>
-	/// Value used to size the dot: the size the bar needs to reach to pass the filter.
+	/// Value used to size the bubble: the size the bar needs to reach to pass the filter.
 	/// </summary>
 	private decimal GetReference(int bar) => Math.Max(GetPercentileThreshold(bar), MinSize);
 
@@ -278,33 +276,30 @@ public class DeepTradesOrderFlow : Indicator
 	}
 
 	/// <summary>
-	/// Small rounded bubble: a rectangle with two round ends.
+	/// Round bubble: a filled circle with a darker rim.
 	/// </summary>
-	private static void DrawBubble(RenderContext context, Color color, float left, float top, float width, float height)
+	private static void DrawBubble(RenderContext context, Color color, float centerX, float centerY, float diameter)
 	{
-		var h = (int)height;
-		var w = (int)width;
-		var x = (int)left;
-		var y = (int)top;
+		var d = Math.Max(4, (int)Math.Round(diameter));
+		var x = (int)Math.Round(centerX - d / 2f);
+		var y = (int)Math.Round(centerY - d / 2f);
 
-		if (w <= 0 || h <= 0)
-			return;
+		var rim = Color.FromArgb(color.A, Math.Max(0, color.R - 70), Math.Max(0, color.G - 70), Math.Max(0, color.B - 70));
 
-		context.FillRectangle(color, new System.Drawing.Rectangle(x + h / 2, y, Math.Max(1, w - h), h));
-		context.FillEllipse(color, new System.Drawing.Rectangle(x, y, h, h));
-		context.FillEllipse(color, new System.Drawing.Rectangle(x + w - h, y, h, h));
+		context.FillEllipse(rim, new System.Drawing.Rectangle(x, y, d, d));
+		context.FillEllipse(color, new System.Drawing.Rectangle(x + 1, y + 1, Math.Max(1, d - 2), Math.Max(1, d - 2)));
 	}
 
-	private float GetBubbleHeight(DeepTrade mark)
+	private float GetBubbleDiameter(DeepTrade mark)
 	{
 		var span = MaxSize - mark.Reference;
 
 		if (span <= 0m)
-			return MinBubbleHeight;
+			return MinBubbleDiameter;
 
 		var ratio = Math.Clamp((double)((mark.Size - mark.Reference) / span), 0.0, 1.0);
 
-		return (float)(MinBubbleHeight + (MaxBubbleHeight - MinBubbleHeight) * ratio);
+		return (float)(MinBubbleDiameter + (MaxBubbleDiameter - MinBubbleDiameter) * ratio);
 	}
 
 	private static Color WithOpacity(Color color, int opacity)

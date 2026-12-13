@@ -7,11 +7,11 @@ Indicador para **ATAS X** que copia el indicador **Deep Trades** del video
 
 - Busca las **deep trades** de cada vela: los niveles de precio con más volumen comprado
   (ask) y más volumen vendido (bid).
-- Dibuja un **punto relleno** en el precio de la operación, con el **tamaño dentro** del punto.
+- Dibuja una **burbuja redonda** en el precio de la operación, con el **tamaño dentro**.
 - Dibuja una **cola corta** hacia la derecha, de `Number of bars` velas, en el mismo color.
 - Color **cian** si compró el agresor (ask) y **magenta** si vendió (bid).
-- El punto crece con el tamaño: más grande = más volumen.
-- Máximo **un punto por lado y por vela**, para que el gráfico no se sature.
+- La burbuja crece con el tamaño: más grande = más volumen.
+- Máximo **una burbuja por lado y por vela**, para que el gráfico no se sature.
 
 ## Estructura
 
@@ -47,13 +47,13 @@ Se necesita el SDK de .NET 10.
 | Filter | Bars to compare | 100 | Cuántas velas entran en el cálculo del percentil. |
 | Filter | Minimum times the bar average | 2.0 | El nivel debe tener al menos este múltiplo del promedio de la vela. |
 | Filter | Minimum size (lots) | 60 | Piso absoluto de volumen. |
-| Filter | Size for the largest dot | 200 | Volumen en el que la burbuja llega a su altura máxima. |
+| Filter | Size for the largest bubble | 200 | Volumen en el que la burbuja llega a su diámetro máximo (22 px). |
 | Plot | Show size text | sí | Muestra el número dentro de la burbuja. |
 | Plot | Text size | 5 | Tamaño del número. |
-| Plot | Bubble padding | 2 | Espacio a los lados del número dentro de la burbuja. |
+| Plot | Bubble padding | 2 | Espacio alrededor del número dentro de la burbuja. |
 | Plot | Number of bars | 10 | Largo de la cola y de la línea de nivel. |
-| Color | Opacity | 100 | Opacidad del punto y de la cola (0–100). |
-| Color | Ask / Bid color | cian / magenta | Color del punto según el lado. |
+| Color | Opacity | 100 | Opacidad de la burbuja y de la cola (0–100). |
+| Color | Ask / Bid color | cian / magenta | Color de la burbuja según el lado. |
 | Color | Text color | negro | Color del número. |
 
 ## Cómo filtra
@@ -66,17 +66,19 @@ fijo deja pasar casi todas las velas. Por eso el filtro principal es un **percen
    últimas `Bars to compare` velas.
 3. Además, ese nivel debe ser al menos `Minimum times the bar average` veces el promedio
    de la vela, y superar `Minimum size`.
-4. Se dibuja **un solo punto por vela**: el nivel más fuerte.
+4. Se dibuja **una sola burbuja por vela**: el nivel más fuerte.
 
 ## Cómo dibuja
 
-El indicador usa dibujo propio (`OnRender` y `EnableCustomDrawing`): `FillEllipse` para el
-punto, `DrawString` para el número y `DrawLine` para la cola. Así el punto es redondo como
-en el video. Solo dibuja las velas visibles.
+El indicador usa dibujo propio (`OnRender` y `EnableCustomDrawing`): `FillEllipse` para la
+burbuja, `DrawString` para el número y `DrawLine` para la cola. Solo dibuja las velas
+visibles.
 
-La burbuja crece si hace falta para que el número entre: la altura mínima es
-`max(altura por tamaño, alto del texto + 2 px)`. Con `Text size` 5 el número siempre
-queda dentro del punto.
+La burbuja es un **círculo**, no un rectángulo: dos `FillEllipse` concéntricos, uno más
+oscuro como borde. El diámetro sube con el tamaño de la operación (9 a 22 px) y también
+con el número: el diámetro mínimo es
+`max(diámetro por tamaño, lado mayor del texto + relleno + 4 px)`. Así el número siempre
+queda dentro del círculo, aunque subas `Text size`.
 
 ## Limitaciones conocidas
 
