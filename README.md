@@ -3,20 +3,17 @@
 Indicador para **ATAS X** que copia el indicador **Deep Trades** del video
 *The Best Trading Indicator Ever? [Full Guide Orderflow]* (deepcharts).
 
+## Seguimiento
+
+Los avances y las comprobaciones de cada ronda se anotan en [`BITACORA.md`](BITACORA.md).
+El informe de la última revisión local está en [`VERIFICACION.md`](VERIFICACION.md).
+
 ## Indicadores en este repositorio
 
 | Carpeta | Indicador | Estado |
 |---|---|---|
 | raíz | **Deep Trades** (order flow) | listo |
-| [`SessionIntelligence/`](SessionIntelligence/README.md) | **Session Intelligence** (sesiones, rangos y contexto para NQ / MNQ) | V2 |
-
-## Canal del equipo
-
-El trabajo con el compañero se coordina dentro del repositorio, en [`EQUIPO/`](EQUIPO/CANAL.md):
-
-- [`EQUIPO/CANAL.md`](EQUIPO/CANAL.md) — mensajes por commit y respuestas.
-- [`EQUIPO/INSTALACION.md`](EQUIPO/INSTALACION.md) — instalar el DLL y primera prueba.
-- [`EQUIPO/MEJORAS.md`](EQUIPO/MEJORAS.md) — cómo trabajar aquí y qué sigue.
+| [`SessionIntelligence/`](SessionIntelligence/README.md) | **Session Intelligence** (sesiones, rangos y contexto para NQ / MNQ) | V1 |
 
 ## Qué hace
 
