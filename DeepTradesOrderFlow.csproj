@@ -13,6 +13,13 @@
     <ATAS_HOME>C:\Program Files\ATAS X</ATAS_HOME>
   </PropertyGroup>
   <ItemGroup>
+    <!-- SessionIntelligence is its own project inside this folder: keep its sources and its
+         generated files out of this build, or its AssemblyInfo collides with ours. -->
+    <Compile Remove="SessionIntelligence\**" />
+    <None Remove="SessionIntelligence\**" />
+    <Compile Remove="out\**;bin\**;obj\**" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="ATAS.Indicators"><HintPath>$(ATAS_HOME)\ATAS.Indicators.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="ATAS.Types"><HintPath>$(ATAS_HOME)\ATAS.Types.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="OFT.Rendering"><HintPath>$(ATAS_HOME)\OFT.Rendering.dll</HintPath><Private>false</Private></Reference>
