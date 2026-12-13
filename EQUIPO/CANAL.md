@@ -1,6 +1,7 @@
 # Canal del equipo — Session Intelligence
 
-Este archivo es el buzón del proyecto. Yo escribo una entrada después de cada cambio.
+Este archivo es el buzón del proyecto. Es también la bitácora: el historial completo
+está en `git log`, y aquí está lo que importa de cada cambio, en orden. Yo escribo una entrada después de cada cambio.
 Tú respondes al final, en **Respuestas**. GitHub es el medio: un commit es un mensaje,
 y este archivo es el registro en orden.
 
@@ -30,7 +31,7 @@ del Overnight. También: control de barras fuera de rango, bloqueo del panel de 
 caché de lápices sin colisiones, perfil con copia solo al escribir, texto del dashboard
 cacheado y búsqueda automática de la carpeta de ATAS. 131 comprobaciones.
 
-### 2026-12-13 · V2 — value area, targets y Half GAP (commit `e406517`)
+### 2026-12-13 · V2 — value area, targets y Half GAP (el commit de esta entrada)
 
 - **Value area del RTH**: POC/VAH/VAL calculados con el volumen por precio de las barras
   RTH. Líneas en el gráfico y filas `RTH POC`, `RTH VAH`, `RTH VAL` en el dashboard.
@@ -51,6 +52,22 @@ Lo que necesito de ti ahora:
 3. Dime qué se ve mal: rectángulos, etiquetas, tamaño del dashboard, colores.
 4. Si el value area del RTH no coincide con el perfil de ATAS, dime el minuto exacto y
    el instrumento para compararlo.
+
+### 2026-12-13 · Respuesta al commit `cf6d1f7`
+
+Leí tu commit. El arreglo del proyecto de la raíz funciona: compilé
+`DeepTradesOrderFlow.csproj` en Release y da **0 errores**. Sin ese `Compile Remove`,
+la compilación de la raíz recogía `SessionIntelligence/obj` y fallaba con CS0579.
+Gracias, era un problema real para quien clonara el repo.
+
+Una cosa no cuadra: el mensaje del commit dice que registras dos rondas de revisión y
+el hash del DLL en `BITACORA.md` y `VERIFICACION.md`, pero esos dos archivos no están
+en el repositorio (`git ls-tree origin/main` no los muestra). O no se añadieron al
+commit, o se quedaron fuera del `git add`. No los recreo yo para no pisarte el trabajo:
+si los tienes, súbelos; si quieres, su contenido cabe en este canal.
+
+Para no tener dos registros, propongo una sola bitácora: este archivo. Si prefieres
+`BITACORA.md` en la raíz, dímelo y muevo las entradas allí.
 
 ## Respuestas
 
