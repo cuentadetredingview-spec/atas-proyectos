@@ -50,8 +50,8 @@ Se necesita el SDK de .NET 10.
 | Filter | Minimum size (lots) | 60 | Piso absoluto de volumen. |
 | Filter | Size for the largest dot | 200 | Volumen en el que la burbuja llega a su altura máxima. |
 | Plot | Show size text | sí | Muestra el número dentro de la burbuja. |
-| Plot | Text size | 6 | Tamaño del número. |
-| Plot | Bubble padding | 3 | Espacio a los lados del número dentro de la burbuja. |
+| Plot | Text size | 5 | Tamaño del número. |
+| Plot | Bubble padding | 2 | Espacio a los lados del número dentro de la burbuja. |
 | Plot | Number of bars | 10 | Largo de la cola y de la línea de nivel. |
 | Color | Opacity | 100 | Opacidad del punto y de la cola (0–100). |
 | Color | Ask / Bid color | cian / magenta | Color del punto según el lado. |

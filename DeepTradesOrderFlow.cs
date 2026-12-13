@@ -16,16 +16,16 @@ namespace DeepTradesOrderFlow;
 [Description("Marks only the strongest deep trade of each bar with a dot, its size and a level line.")]
 public class DeepTradesOrderFlow : Indicator
 {
-	private const float MinBubbleHeight = 9f;
-	private const float MaxBubbleHeight = 15f;
+	private const float MinBubbleHeight = 8f;
+	private const float MaxBubbleHeight = 13f;
 
 	private readonly object _sync = new();
 	private readonly Dictionary<int, List<DeepTrade>> _marks = new();
 	private readonly Dictionary<int, decimal> _barStrength = new();
 	private readonly Dictionary<int, RenderPen> _pens = new();
 
-	private RenderFont _font = new("Segoe UI", 6f);
-	private float _fontSize = 6f;
+	private RenderFont _font = new("Segoe UI", 5f);
+	private float _fontSize = 5f;
 
 	private Color _askColor = Color.FromArgb(0, 255, 255);
 	private Color _bidColor = Color.FromArgb(255, 0, 255);
@@ -61,7 +61,7 @@ public class DeepTradesOrderFlow : Indicator
 	}
 
 	[Display(Name = "Bubble padding", GroupName = "Plot", Order = 75)]
-	public int BubblePadding { get; set; } = 3;
+	public int BubblePadding { get; set; } = 2;
 
 	[Display(Name = "Number of bars", GroupName = "Plot", Order = 80)]
 	public int LevelBars { get; set; } = 10;
