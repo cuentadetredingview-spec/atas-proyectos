@@ -28,6 +28,12 @@ internal static class Program
 		ProfileBalanceAndImbalance();
 		DashboardShowsRangesAndContext();
 		TimeframeWarning();
+		OvernightCompletesAtRthStart();
+		OvernightBreakAndReentry();
+		InvalidSessionsDoNotBuildRanges();
+		FiveDaySimulationIsStable();
+		LiveRetickOfTheLastBarIsStable();
+		LongHistoryPerformance();
 
 		Console.WriteLine();
 		Console.WriteLine($"passed: {_passed}, failed: {_failed}");
@@ -310,9 +316,265 @@ internal static class Program
 		Check("orb is flagged unreliable on hourly bars", !snapshot.OpeningRangeReliable);
 	}
 
+	private static void OvernightCompletesAtRthStart()
+	{
+		var engine = Engine();
+		var bar = 0;
+
+		Feed(engine, bar++, new DateTime(2026, 3, 10, 19, 0, 0), 20_000m, 20_010m, 19_990m);
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 8, 0, 0), 20_000m, 20_020m, 19_980m);
+
+		Check("overnight not complete while RTH has not started", !engine.Snapshot().Overnight.IsComplete);
+
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_000m, 20_015m, 19_995m);
+
+		Check("overnight complete when RTH starts", engine.Snapshot().Overnight.IsComplete);
+	}
+
+	private static void InvalidSessionsDoNotBuildRanges()
+	{
+		var spec = SessionSpec.Default;
+		spec.RthStart = new TimeSpan(10, 0, 0);
+		spec.RthEnd = new TimeSpan(9, 0, 0);
+
+		Check("invalid sessions are detected", !spec.HasValidSessions);
+
+		var engine = new SessionEngine(spec);
+		var threw = false;
+
+		try
+		{
+			Feed(engine, 0, new DateTime(2026, 3, 11, 9, 31, 0), 20_000m, 20_010m, 19_990m);
+		}
+		catch (Exception)
+		{
+			threw = true;
+		}
+
+		Check("invalid sessions do not throw", !threw);
+		Check("invalid sessions build no range", !engine.Snapshot().Rth.IsFormed);
+		Check("invalid sessions are reported to the snapshot", !engine.Snapshot().SessionsValid);
+
+		var warnings = DashboardBuilder.Build(new DashboardOptions(), "NQ", engine.Snapshot())
+			.SelectMany(section => section.Rows)
+			.Any(row => row.Value == "CHECK SESSION HOURS");
+
+		Check("invalid sessions warn on the dashboard", warnings);
+	}
+
+	private static void OvernightBreakAndReentry()
+	{
+		var engine = Engine();
+		var bar = 0;
+
+		Feed(engine, bar++, new DateTime(2026, 3, 10, 19, 0, 0), 20_000m, 20_010m, 19_990m);
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 8, 0, 0), 20_000m, 20_005m, 19_995m);
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_000m, 20_005m, 19_995m);
+
+		var inside = engine.Snapshot();
+
+		Check("no break while price stays inside", !inside.BrokeAboveOvernight && !inside.BrokeBelowOvernight);
+
+		// Close above the overnight high.
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_040m, 20_045m, 20_035m);
+
+		var broken = engine.Snapshot();
+
+		Check("break above the overnight high", broken.BrokeAboveOvernight);
+		Check("break has no re-entry yet", !broken.ReenteredOvernight);
+		Check("no break below the overnight low", !broken.BrokeBelowOvernight);
+
+		// Close back inside the range.
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 10, 5, 0), 19_998m, 20_002m, 19_994m);
+
+		var reentered = engine.Snapshot();
+
+		Check("re-entry after the break", reentered.ReenteredOvernight);
+		Check("the break stays recorded", reentered.BrokeAboveOvernight);
+
+		var rows = DashboardBuilder.Build(new DashboardOptions(), "NQ", reentered)
+			.SelectMany(section => section.Rows)
+			.Select(row => row.Label)
+			.ToList();
+
+		Check("dashboard shows the overnight break", rows.Contains("OVN BREAK"));
+		Check("dashboard shows the overnight re-entry", rows.Contains("OVN REENTRY"));
+	}
+
+	/// <summary>
+	/// Five full session days of one-minute bars. Checks the invariants that a
+	/// wrong state reset would break: previous day, gap, ranges and phase.
+	/// </summary>
+	private static void FiveDaySimulationIsStable()
+	{
+		var engine = Engine();
+		var bar = 0;
+		var price = 20_000m;
+		var previousHigh = 0m;
+		var previousLow = 0m;
+
+		for (var day = 9; day <= 13; day++)
+		{
+			var date = new DateTime(2026, 3, day, 0, 0, 0);
+			var overnightHigh = decimal.MinValue;
+			var overnightLow = decimal.MaxValue;
+			var firstOvernight = true;
+
+			foreach (var time in SessionMinutes(date, overnight: true))
+			{
+				price = NextPrice(price, bar);
+				var high = price + 5m;
+				var low = price - 5m;
+
+				overnightHigh = Math.Max(overnightHigh, high);
+				overnightLow = Math.Min(overnightLow, low);
+				Feed(engine, bar++, time, price, high, low);
+
+				if (firstOvernight && day > 9)
+				{
+					var flipped = engine.Snapshot();
+
+					Check($"day {day}: previous day closed its rth", flipped.PreviousRth.IsComplete);
+					Check($"day {day}: previous close is set", flipped.PreviousClose > 0m);
+				}
+
+				firstOvernight = false;
+			}
+
+			var firstRth = true;
+
+			foreach (var time in SessionMinutes(date, overnight: false))
+			{
+				price = NextPrice(price, bar);
+				Feed(engine, bar++, time, price, price + 5m, price - 5m);
+
+				if (!firstRth)
+					continue;
+
+				firstRth = false;
+				var start = engine.Snapshot();
+
+				Check($"day {day}: overnight high from the bars",
+					Math.Abs(start.Overnight.High - overnightHigh) < 0.0001m);
+				Check($"day {day}: overnight low from the bars",
+					Math.Abs(start.Overnight.Low - overnightLow) < 0.0001m);
+				Check($"day {day}: overnight complete at the open", start.Overnight.IsComplete);
+
+				if (day > 9)
+				{
+					Check($"day {day}: previous high is yesterday's high",
+						Math.Abs(start.PreviousRth.High - previousHigh) < 0.0001m);
+					Check($"day {day}: previous low is yesterday's low",
+						Math.Abs(start.PreviousRth.Low - previousLow) < 0.0001m);
+					Check($"day {day}: gap points to the open side",
+						start.Gap.Direction == (start.RthOpen > start.PreviousClose
+							? GapDirection.Up
+							: start.RthOpen < start.PreviousClose ? GapDirection.Down : GapDirection.None));
+				}
+			}
+
+			var end = engine.Snapshot();
+
+			previousHigh = end.Rth.High;
+			previousLow = end.Rth.Low;
+
+			Check($"day {day}: ib is complete at the close", end.InitialBalance.IsComplete);
+			Check($"day {day}: overnight has breaks tracked", end.Overnight.IsComplete);
+			Check($"day {day}: phase at 15:59 is rth", end.Phase == SessionPhase.Rth);
+			Check($"day {day}: rth high is above the low", end.Rth.High >= end.Rth.Low);
+		}
+	}
+
+	/// <summary>A live chart recalculates the unfinished bar many times.</summary>
+	private static void LiveRetickOfTheLastBarIsStable()
+	{
+		var engine = Engine();
+		var bar = 0;
+
+		foreach (var time in SessionMinutes(new DateTime(2026, 3, 11, 0, 0, 0), overnight: true))
+			Feed(engine, bar++, time, 20_000m, 20_005m, 19_995m);
+
+		Feed(engine, bar, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_040m, 19_960m);
+		var first = engine.Snapshot();
+
+		// Same bar, growing high and low, like a live tick stream.
+		engine.Apply(Bar(ToBarTime(new DateTime(2026, 3, 11, 9, 30, 0)), 20_000m, 20_050m, 19_950m), bar);
+		var second = engine.Snapshot();
+
+		Check("live retick grows the high", second.Rth.High == 20_050m);
+		Check("live retick keeps the ib open", !second.InitialBalance.IsComplete);
+		Check("live retick does not change the opening bar", second.Rth.StartBar == first.Rth.StartBar);
+		Check("live retick keeps the overnight high", second.Overnight.High == first.Overnight.High);
+	}
+
+	private static void LongHistoryPerformance()
+	{
+		var engine = Engine();
+		var bar = 0;
+		var price = 20_000m;
+		var watch = System.Diagnostics.Stopwatch.StartNew();
+
+		for (var day = 0; day < 15; day++)
+		{
+			var date = new DateTime(2026, 3, 2, 0, 0, 0).AddDays(day);
+
+			if (date.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+				continue;
+
+			foreach (var time in SessionMinutes(date, overnight: true))
+			{
+				price = NextPrice(price, bar);
+				Feed(engine, bar++, time, price, price + 5m, price - 5m);
+			}
+
+			foreach (var time in SessionMinutes(date, overnight: false))
+			{
+				price = NextPrice(price, bar);
+				Feed(engine, bar++, time, price, price + 5m, price - 5m);
+			}
+		}
+
+		watch.Stop();
+
+		Console.WriteLine($"     {bar} bars in {watch.ElapsedMilliseconds} ms");
+		Check("20k bars under 3 s", watch.ElapsedMilliseconds < 3000);
+	}
+
 	// ----------------------------------------------------------------- helpers
 
 	private static SessionEngine Engine() => new(SessionSpec.Default);
+
+	/// <summary>
+	/// The one-minute bars of a session day: overnight 18:00 → 09:29 and RTH 09:30 → 15:59.
+	/// </summary>
+	private static IEnumerable<DateTime> SessionMinutes(DateTime date, bool overnight)
+	{
+		var start = overnight
+			? date.AddDays(-1).AddHours(18)
+			: date.AddHours(9).AddMinutes(30);
+
+		var count = overnight ? 930 : 390;
+
+		for (var i = 0; i < count; i++)
+			yield return start.AddMinutes(i);
+	}
+
+	/// <summary>Deterministic price walk, so a failure can be reproduced.</summary>
+	private static decimal NextPrice(decimal price, int bar)
+	{
+		var step = bar % 7 switch
+		{
+			0 => 2.5m,
+			1 => -1.5m,
+			2 => 0.5m,
+			3 => -3m,
+			4 => 1m,
+			5 => 4m,
+			_ => -0.5m
+		};
+
+		return Math.Max(1_000m, price + step);
+	}
 
 	private static SessionSnapshot FeedTwoDays(decimal secondDayOpen)
 	{

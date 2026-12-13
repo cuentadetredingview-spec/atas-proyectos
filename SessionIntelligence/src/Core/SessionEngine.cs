@@ -58,6 +58,11 @@ public sealed class SessionEngine
 		}
 
 		_committed = _state.Clone();
+
+		// The committed copy reads the same profile dictionary, so this state must
+		// copy it before it writes (see EnsureProfileOwnership).
+		_state.ProfileShared = true;
+
 		_lastBar = bar;
 
 		TrackSpacing(candle.Time);
@@ -67,6 +72,7 @@ public sealed class SessionEngine
 	public SessionSnapshot Snapshot()
 	{
 		var state = _state;
+		var spacing = MedianSpacingMinutes();
 
 		return new SessionSnapshot
 		{
@@ -82,6 +88,9 @@ public sealed class SessionEngine
 			LastClose = state.LastClose,
 			Opening = state.Opening,
 			RthOpen = state.RthOpen,
+			BrokeAboveOvernight = state.BrokeAbove,
+			BrokeBelowOvernight = state.BrokeBelow,
+			ReenteredOvernight = state.ReenteredAbove || state.ReenteredBelow,
 			OvernightShape = state.OvernightShape,
 			Poc = state.Poc,
 			ValueAreaHigh = state.ValueAreaHigh,
@@ -89,9 +98,10 @@ public sealed class SessionEngine
 			Gap = BuildGap(),
 			OvernightSizeClass = RangeSizeClassifier.Overnight(state.Overnight.Size, _spec),
 			InitialBalanceSizeClass = RangeSizeClassifier.InitialBalance(state.InitialBalance.Size, _spec),
-			BarMinutes = MedianSpacingMinutes(),
-			OpeningRangeReliable = MedianSpacingMinutes() <= Minutes(_spec.OpeningRangeEnd - _spec.RthStart),
-			InitialBalanceReliable = MedianSpacingMinutes() <= Minutes(_spec.InitialBalanceEnd - _spec.RthStart)
+			BarMinutes = spacing,
+			OpeningRangeReliable = spacing <= Minutes(_spec.OpeningRangeEnd - _spec.RthStart),
+			InitialBalanceReliable = spacing <= Minutes(_spec.InitialBalanceEnd - _spec.RthStart),
+			SessionsValid = _spec.HasValidSessions
 		};
 	}
 
@@ -165,6 +175,8 @@ public sealed class SessionEngine
 		if (levels is null || levels.Count == 0)
 			return;
 
+		_state.EnsureProfileOwnership();
+
 		foreach (var level in levels)
 		{
 			if (level.Volume <= 0m)
@@ -183,6 +195,11 @@ public sealed class SessionEngine
 			_state.RthExtremeHigh = candle.High;
 			_state.RthExtremeLow = candle.Low;
 			_state.Opening = ResolveOpening(candle.Open);
+
+			// The overnight window closes when the RTH opens.
+			if (_state.Overnight.IsFormed)
+				_state.Overnight.IsComplete = true;
+
 			ClassifyOvernight();
 		}
 
@@ -203,6 +220,32 @@ public sealed class SessionEngine
 
 		if (candle.Low < _state.RthExtremeLow)
 			_state.RthExtremeLow = candle.Low;
+
+		UpdateOvernightBreaks(candle);
+	}
+
+	/// <summary>
+	/// A break counts when a bar closes outside the overnight range; a re-entry
+	/// counts when a bar closes back inside after that break. Both stay true for
+	/// the rest of the day, so the dashboard can show what happened.
+	/// </summary>
+	private void UpdateOvernightBreaks(SessionCandle candle)
+	{
+		if (!_state.Overnight.IsFormed || !_state.Overnight.IsComplete)
+			return;
+
+		var high = _state.Overnight.High;
+		var low = _state.Overnight.Low;
+
+		if (candle.Close > high)
+			_state.BrokeAbove = true;
+		else if (_state.BrokeAbove && candle.Close < high)
+			_state.ReenteredAbove = true;
+
+		if (candle.Close < low)
+			_state.BrokeBelow = true;
+		else if (_state.BrokeBelow && candle.Close > low)
+			_state.ReenteredBelow = true;
 	}
 
 	private void UpdateCompletion(DateTime newYork)
@@ -342,11 +385,29 @@ public sealed class SessionEngine
 		public decimal RthExtremeHigh = decimal.MinValue;
 		public decimal RthExtremeLow = decimal.MaxValue;
 		public OpeningLocation Opening = OpeningLocation.Unknown;
+		public bool BrokeAbove;
+		public bool BrokeBelow;
+		public bool ReenteredAbove;
+		public bool ReenteredBelow;
 		public ProfileShape OvernightShape = ProfileShape.Unknown;
 		public decimal? Poc;
 		public decimal? ValueAreaHigh;
 		public decimal? ValueAreaLow;
 		public Dictionary<decimal, decimal> Profile = new();
+		public bool ProfileShared;
+
+		/// <summary>
+		/// Copy the profile only when this state is about to write into a dictionary
+		/// that a committed copy still reads.
+		/// </summary>
+		public void EnsureProfileOwnership()
+		{
+			if (!ProfileShared)
+				return;
+
+			Profile = new Dictionary<decimal, decimal>(Profile);
+			ProfileShared = false;
+		}
 
 		public DayState Clone() => new()
 		{
@@ -365,11 +426,16 @@ public sealed class SessionEngine
 			RthExtremeHigh = RthExtremeHigh,
 			RthExtremeLow = RthExtremeLow,
 			Opening = Opening,
+			BrokeAbove = BrokeAbove,
+			BrokeBelow = BrokeBelow,
+			ReenteredAbove = ReenteredAbove,
+			ReenteredBelow = ReenteredBelow,
 			OvernightShape = OvernightShape,
 			Poc = Poc,
 			ValueAreaHigh = ValueAreaHigh,
 			ValueAreaLow = ValueAreaLow,
-			Profile = new Dictionary<decimal, decimal>(Profile)
+			Profile = Profile,
+			ProfileShared = true
 		};
 	}
 }

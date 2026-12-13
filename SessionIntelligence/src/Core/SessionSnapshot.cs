@@ -60,6 +60,15 @@ public sealed class SessionSnapshot
 	public OpeningLocation Opening { get; init; }
 	public decimal? RthOpen { get; init; }
 
+	/// <summary>RTH bars closed above the overnight high.</summary>
+	public bool BrokeAboveOvernight { get; init; }
+
+	/// <summary>RTH bars closed below the overnight low.</summary>
+	public bool BrokeBelowOvernight { get; init; }
+
+	/// <summary>The price closed back inside the overnight range after a break.</summary>
+	public bool ReenteredOvernight { get; init; }
+
 	public ProfileShape OvernightShape { get; init; }
 	public decimal? Poc { get; init; }
 	public decimal? ValueAreaHigh { get; init; }
@@ -75,6 +84,9 @@ public sealed class SessionSnapshot
 
 	public bool OpeningRangeReliable { get; init; }
 	public bool InitialBalanceReliable { get; init; }
+
+	/// <summary>False when the configured windows contradict each other.</summary>
+	public bool SessionsValid { get; init; } = true;
 
 	public decimal? OvernightMidpoint => Overnight.IsFormed ? Overnight.Midpoint : null;
 	public decimal? InitialBalanceMidpoint => InitialBalance.IsFormed ? InitialBalance.Midpoint : null;

@@ -77,6 +77,14 @@ public static class DashboardBuilder
 		section.Add("OPEN LOCATION", OpeningLabel(snapshot.Opening), string.Empty, OpeningTone(snapshot.Opening));
 		section.Add("OVN INVENTORY", ShapeLabel(snapshot.OvernightShape), string.Empty, ShapeTone(snapshot.OvernightShape));
 
+		if (snapshot.Overnight.IsFormed && snapshot.Overnight.IsComplete)
+		{
+			section.Add("OVN BREAK", BreakLabel(snapshot), string.Empty, BreakTone(snapshot));
+
+			if (snapshot.ReenteredOvernight)
+				section.Add("OVN REENTRY", "YES", string.Empty, DashboardTone.Warn);
+		}
+
 		if (snapshot.OvernightSizeClass != RangeSizeClass.Unknown)
 			section.Add("OVN RANGE", RangeSizeClassifier.ToLabel(snapshot.OvernightSizeClass));
 
@@ -98,6 +106,9 @@ public static class DashboardBuilder
 
 		if (!snapshot.OpeningRangeReliable || !snapshot.InitialBalanceReliable)
 			section.Add("WARNING", "TF TOO LARGE", "RANGES", DashboardTone.Warn);
+
+		if (!snapshot.SessionsValid)
+			section.Add("WARNING", "CHECK SESSION HOURS", string.Empty, DashboardTone.Warn);
 
 		return section;
 	}
@@ -124,6 +135,22 @@ public static class DashboardBuilder
 		OpeningLocation.AboveRange => "ABOVE PREV",
 		OpeningLocation.BelowRange => "BELOW PREV",
 		_ => "-"
+	};
+
+	private static string BreakLabel(SessionSnapshot snapshot) => (snapshot.BrokeAboveOvernight, snapshot.BrokeBelowOvernight) switch
+	{
+		(true, true) => "BOTH SIDES",
+		(true, false) => "ABOVE ONH",
+		(false, true) => "BELOW ONL",
+		_ => "NONE"
+	};
+
+	private static DashboardTone BreakTone(SessionSnapshot snapshot) => (snapshot.BrokeAboveOvernight, snapshot.BrokeBelowOvernight) switch
+	{
+		(true, true) => DashboardTone.Normal,
+		(true, false) => DashboardTone.Bull,
+		(false, true) => DashboardTone.Bear,
+		_ => DashboardTone.Muted
 	};
 
 	private static string ShapeLabel(ProfileShape shape) => shape switch

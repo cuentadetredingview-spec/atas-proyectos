@@ -17,7 +17,9 @@ public sealed class DashboardRenderer
 	private const int ColumnGap = 10;
 
 	private readonly Dictionary<int, RenderFont> _fonts = new();
-	private readonly Dictionary<int, RenderPen> _pens = new();
+	private readonly Dictionary<PenKey, RenderPen> _pens = new();
+
+	private readonly record struct PenKey(int Argb, int Thickness);
 
 	public void Render(
 		RenderContext context,
@@ -145,7 +147,7 @@ public sealed class DashboardRenderer
 
 	private RenderPen GetPen(Color color, float width)
 	{
-		var key = color.ToArgb() ^ (int)(width * 100f) << 1;
+		var key = new PenKey(color.ToArgb(), (int)Math.Round(width * 100f));
 
 		if (_pens.TryGetValue(key, out var pen))
 			return pen;

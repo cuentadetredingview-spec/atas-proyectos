@@ -31,6 +31,8 @@ pequeña (8,5 por defecto) y un color reservado solo para estados con significad
 │ MARKET CONTEXT                                 │
 │ OPEN LOCATION                       INSIDE PREV
 │ OVN INVENTORY                         BALANCED
+│ OVN BREAK                           ABOVE ONH
+│ OVN REENTRY                                 YES
 │ OVN RANGE                                NORMAL
 │ IB RANGE                                NORMAL
 │ GAP                            +55.25   FILL 40%
@@ -47,7 +49,7 @@ esquemática.)
 |---|---|
 | 1. MARKET STATUS | hecho (instrumento, precio, hora NY, sesión). `PHASE` sale `UNDETERMINED` hasta V4. |
 | 2. SESSION RANGES | hecho (OVN, IB, ORB, PREV + precio frente a cada rango) |
-| 3. MARKET CONTEXT | hecho (apertura, inventario OVN, tamaño, GAP, tamaño de barra, aviso de temporalidad) |
+| 3. MARKET CONTEXT | hecho (apertura, inventario OVN, ruptura y reingreso del OVN, tamaño, GAP, tamaño de barra, avisos) |
 | 4. ACTIVE SCENARIO | V4 |
 | 5. PROBABILITY STATISTICS | V3, con el catálogo ya definido en `01-reglas-programables.md` |
 | 6. TARGETS | V2 (manuales) y V4 (automáticos) |
@@ -88,6 +90,8 @@ gráfico, el panel se recorta al ancho disponible.
 - Una cifra del curso nunca aparece sola: lleva la etiqueta del evento (V3).
 - `UNDETERMINED` es una respuesta válida y se usa mientras falte la regla.
 - `-` significa «sin datos», no «cero».
+- Configuración imposible (por ejemplo, inicio del RTH después de su fin): el dashboard
+  muestra `CHECK SESSION HOURS` y no se calcula ningún rango.
 - Los valores sin confirmar del curso llevarán `COURSE REFERENCE — NOT INDEPENDENTLY
   VERIFIED` (V3).
 - Sin gráficos ni decoración dentro del panel.

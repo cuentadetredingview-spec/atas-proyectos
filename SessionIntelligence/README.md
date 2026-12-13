@@ -30,11 +30,14 @@ documentados, todavía no programados.
 
 ## Compilar
 
-Necesita el SDK de .NET 10. El proyecto toma las DLL de ATAS de `ATAS_HOME`
-(por defecto `C:\Program Files\ATAS X`):
+Necesita el SDK de .NET 10. El proyecto busca ATAS solo en las carpetas habituales
+(`Program Files\ATAS X`, `Program Files\ATAS`, `%LOCALAPPDATA%\Programs\ATAS X`). Si no
+la encuentra, se para con un mensaje claro. Para otra ruta:
 
 ```bash
 dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release
+# o
+dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --property:ATAS_HOME="D:\ATAS X"
 ```
 
 ## Probar la lógica (sin ATAS)
@@ -43,7 +46,8 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-56 comprobaciones sobre sesiones, rangos, GAP, DST, perfil y dashboard.
+131 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+dashboard y cinco sesiones completas seguidas.
 
 ## Instalar en ATAS
 
@@ -69,6 +73,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 | Chart display | Colors OVN / IB / ORB / previous | gris azul / azul / morado / gris |
 | Dashboard | Show status / ranges / context block | sí / sí / sí |
 | Reference metrics | OVN normal 80–120, máximo citado 130 | configurable |
+| Behavioral notes | Ruptura del OVN = cierre fuera de ONH/ONL; reingreso = cierre de vuelta dentro | fijo, ver AMB-11 |
 | Reference metrics | IB normal 120–150, grande 180 | configurable |
 | Profile | Value area % / balance VA-ratio % / POC band % | 70 / 50 / 35 |
 

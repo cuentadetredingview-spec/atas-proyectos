@@ -25,11 +25,20 @@ public class SessionIntelligenceIndicator : Indicator
 	private SessionEngine? _engine;
 	private SessionSnapshot _snapshot = new();
 
+	// Built once per calculation, not once per render: OnRender runs on every
+	// scroll and every tick, and the text does not change until the data does.
+	private SessionSnapshot? _renderedSnapshot;
+	private List<DashboardSection> _dashboardSections = new();
+	private ChartOptions _chartOptions = new();
+
 	public SessionIntelligenceIndicator()
 	{
 		((ValueDataSeries)DataSeries[0]).VisualType = VisualMode.Hide;
 		DataSeries[0].IsHidden = true;
 
+		// A price-panel overlay: never let it move to its own panel, where the
+		// price container does not exist and nothing would be drawn.
+		DenyToChangePanel = true;
 		EnableCustomDrawing = true;
 		SubscribeToDrawingEvents(DrawingLayouts.Historical | DrawingLayouts.LatestBar | DrawingLayouts.Final);
 	}
@@ -158,19 +167,37 @@ public class SessionIntelligenceIndicator : Indicator
 	{
 		_engine = null;
 		_snapshot = new SessionSnapshot();
+		_renderedSnapshot = null;
+		_dashboardSections = new List<DashboardSection>();
 	}
 
 	protected override void OnCalculate(int bar, decimal value)
 	{
+		// ATAS throws when a bar index is outside the loaded range, which happens
+		// while the chart switches instrument or time frame.
+		if (bar < 0 || bar >= CurrentBar)
+			return;
+
 		if (bar == 0 || _engine is null)
 		{
 			_engine = new SessionEngine(BuildSpec());
 			_snapshot = new SessionSnapshot();
 		}
 
-		var candle = GetCandle(bar);
+		IndicatorCandle candle;
 
-		if (candle.Time == default)
+		try
+		{
+			candle = GetCandle(bar);
+		}
+		catch (Exception)
+		{
+			_engine = null;
+
+			return;
+		}
+
+		if (candle is null || candle.Time == default)
 			return;
 
 		try
@@ -192,22 +219,29 @@ public class SessionIntelligenceIndicator : Indicator
 		if (chart is null || !_snapshot.HasData)
 			return;
 
-		_projection.Render(context, chart, _snapshot, BuildChartOptions(), LevelExtension);
+		if (!ReferenceEquals(_renderedSnapshot, _snapshot))
+		{
+			_chartOptions = BuildChartOptions();
+			_dashboardSections = ShowDashboard
+				? DashboardBuilder.Build(BuildDashboardOptions(), InstrumentInfo?.Instrument ?? string.Empty, _snapshot)
+				: new List<DashboardSection>();
+			_renderedSnapshot = _snapshot;
+		}
 
-		if (!ShowDashboard)
+		_projection.Render(context, chart, _snapshot, _chartOptions, LevelExtension);
+
+		if (_dashboardSections.Count == 0)
 			return;
 
-		var options = new DashboardOptions
-		{
-			ShowStatus = ShowStatusBlock,
-			ShowRanges = ShowRangesBlock,
-			ShowContext = ShowContextBlock
-		};
-
-		var sections = DashboardBuilder.Build(options, InstrumentInfo?.Instrument ?? string.Empty, _snapshot);
-
-		_dashboard.Render(context, sections, "SESSION INTELLIGENCE", DashboardCorner, DashboardFontSize);
+		_dashboard.Render(context, _dashboardSections, "SESSION INTELLIGENCE", DashboardCorner, DashboardFontSize);
 	}
+
+	private DashboardOptions BuildDashboardOptions() => new()
+	{
+		ShowStatus = ShowStatusBlock,
+		ShowRanges = ShowRangesBlock,
+		ShowContext = ShowContextBlock
+	};
 
 	private SessionCandle ToSessionCandle(IndicatorCandle candle) =>
 		new(

@@ -59,13 +59,6 @@ public sealed class SessionClock
 	public bool IsRth(DateTime newYorkTime) =>
 		newYorkTime.TimeOfDay >= _spec.RthStart && newYorkTime.TimeOfDay < _spec.RthEnd;
 
-	public bool IsOvernight(DateTime newYorkTime)
-	{
-		var tod = newYorkTime.TimeOfDay;
-
-		return tod >= _spec.OvernightStart || tod < _spec.OvernightEnd;
-	}
-
 	public bool IsInOpeningRange(DateTime newYorkTime, DateOnly rthDate) =>
 		DateOnly.FromDateTime(newYorkTime) == rthDate
 		&& newYorkTime.TimeOfDay < _spec.OpeningRangeEnd;

@@ -35,6 +35,8 @@ ver `02-ambiguedades.md`.
 | R-10 | Rupturas, reingresos y aceptación fuera de rango | V4 |
 | R-11 | Extensiones IB / OVN / ORB / measured move | V4 |
 | R-12 | Poor high/low, weak high/low, excess | V5 |
+| R-13 | Ruptura del OVN: una barra RTH cierra fuera de ONH/ONL. Queda marcada hasta el final del día | V1 |
+| R-14 | Reingreso al OVN: después de una ruptura, una barra cierra de vuelta dentro del rango | V1 |
 
 ## C. GAP clásico
 

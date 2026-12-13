@@ -36,8 +36,6 @@ public sealed class SessionSpec
 
 	public static SessionSpec Default => new();
 
-	public SessionSpec Clone() => (SessionSpec)MemberwiseClone();
-
 	/// <summary>True when the session clock that uses this spec is coherent.</summary>
 	public bool HasValidSessions =>
 		OvernightStart != OvernightEnd

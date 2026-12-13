@@ -90,6 +90,16 @@ No definido en los apuntes. **Decisión:** el motor no rellena días vacíos. Si
 barras para un día RTH, no hay rango y no hay GAP. Un contrato con hueco no genera
 rangos falsos porque todo se deriva de las barras presentes.
 
+## AMB-11 — Qué cuenta como ruptura del Overnight
+
+Los apuntes hablan de ruptura y de reingreso, sin decir si basta una mecha o hace falta
+cierre.
+
+**Decisión.** Ruptura = **cierre de una barra RTH fuera de ONH/ONL**. Reingreso = cierre
+de vuelta dentro del rango después de esa ruptura. Una mecha que toca el nivel no cuenta:
+si contara, casi todos los días marcarían ruptura en los dos lados. Las dos marcas duran
+hasta el final del día y el dashboard las muestra como `OVN BREAK` y `OVN REENTRY`.
+
 ## AMB-10 — Temporalidad mayor que la sesión
 
 Con barras de 1 hora el ORB de 30 minutos no se puede medir. **Decisión:** el motor

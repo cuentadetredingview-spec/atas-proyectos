@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 56 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 131 comprobaciones, 0 fallos.**
 
 ## 2. Cobertura lógica (V1)
 
@@ -34,9 +34,18 @@ alguna falla. **Estado actual: 56 comprobaciones, 0 fallos.**
 | 11. Proyección de targets | V2 | pendiente |
 | 12. Detección de escenarios | V4 | pendiente |
 | 13. Ausencia de repintado indebido | misma barra recalculada 3 veces da los mismos valores; barra antigua reinicia el día | probado |
-| 14. Rendimiento con muchas barras | V1 no se ha medido en ATAS. La copia de estado por barra es O(entradas del perfil) | **sin medir** |
+| 14. Rendimiento con muchas barras | 14 520 barras de 1 min en 46 ms, sin ATAS (medido en esta máquina; antes de la mejora del perfil: 68 ms) | medido fuera de ATAS |
 
-## 3. Pruebas en ATAS (pendiente, checklist)
+## 3. Pruebas de integración (automáticas)
+
+| Prueba | Qué cubre | Estado |
+|---|---|---|
+| Cinco sesiones completas de 1 min (6 600 barras) | OVN se reinicia cada día, PREV sale del día anterior, GAP apunta al lado correcto, IB se completa, el OVN queda cerrado | probado |
+| Retick de la última barra | un gráfico en vivo recalcula la barra abierta: el máximo crece, el OVN no se mueve, el inicio del rango no cambia | probado |
+| Horarios imposibles | no lanza excepción, no crea rangos y avisa en el dashboard | probado |
+| Historial largo | 14 520 barras sin excepción, tiempo medido | probado |
+
+## 4. Pruebas en ATAS (pendiente, checklist)
 
 Marca cada línea al hacerla sobre un gráfico real:
 
@@ -54,7 +63,7 @@ Marca cada línea al hacerla sobre un gráfico real:
 - [ ] Precio cerca de un extremo: etiquetas dentro del gráfico, sin cortarse.
 - [ ] Navegar hacia atrás 3 sesiones: no hay excepciones ni objetos sueltos.
 
-## 4. Qué NO está probado todavía
+## 5. Qué NO está probado todavía
 
 - Rendimiento real con 100 000 barras dentro de ATAS.
 - El aspecto visual del dibujo: **no se ha visto el indicador pintado**. Compila y la
