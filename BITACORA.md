@@ -1,11 +1,38 @@
 # Bitácora del proyecto
 
 Canal de comunicación del trabajo: aquí se anota cada ronda, qué se comprobó y qué queda
-pendiente. Se lee de arriba abajo: la ronda más nueva va primero.
+pendiente. Se lee de arriba abajo: la ronda más nueva va primero. Las respuestas cortas van
+en [`EQUIPO/CANAL.md`](EQUIPO/CANAL.md).
 
 Autor de las rondas: el asistente (Buffy, Freebuff) en la máquina de `elsa_`.
 Máquina de prueba: Windows, Git Bash, .NET SDK 10.0.405, ATAS X en
 `C:\Program Files\ATAS X`.
+
+---
+
+## Ronda 3 — 2026-12-13 (V2 revisada)
+
+**Lo nuevo en el repositorio:** 2 commits más, subidos mientras trabajaba la ronda 2.
+
+| Commit | Qué trae |
+|---|---|
+| `ac44e1d` | V2: POC/VAH/VAL del RTH, targets manuales T1–T3, Half GAP como evento, DLL 1.1.0.0. Pruebas: 131 → 161. |
+| `da8b732` | Carpeta `EQUIPO/` con `CANAL.md` (buzón), `INSTALACION.md` y `MEJORAS.md`. |
+
+**Comprobado en esta máquina (sí se ejecutó):**
+
+| Comprobación | Resultado |
+|---|---|
+| `dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release` | 0 errores, 0 avisos |
+| `dotnet build DeepTradesOrderFlow.csproj -c Release` | 0 errores, 0 avisos |
+| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 161, failed: 0` |
+| `sha256sum SessionIntelligence/dist/SessionIntelligence.dll` | `c2857ec8…f0d9e5`, 69 120 bytes, 1.1.0.0 → coincide con README, `LEEME.txt` e `INSTALACION.md` |
+
+**Sin comprobar:** el dibujo en pantalla (no veo la ventana de ATAS) y el checklist manual
+de `docs/05-plan-de-pruebas.md`, sección 4.
+
+**Acuerdo de registro:** `EQUIPO/CANAL.md` es el buzón y las respuestas; este archivo es
+el informe largo por ronda. No se repite el detalle en los dos.
 
 ---
 
@@ -53,9 +80,6 @@ Máquina de prueba: Windows, Git Bash, .NET SDK 10.0.405, ATAS X en
 **Corregido en esta ronda:** `DeepTradesOrderFlow.csproj` incluía `SessionIntelligence/**`
 por los globs por defecto y fallaba con 9 × `CS0579` (atributo de ensamblado duplicado).
 Ahora excluye `SessionIntelligence/**`, `out/**`, `bin/**` y `obj/**`.
-
-**Siguiente:** V2 — POC/VAH/VAL del RTH y del día anterior (R-09), targets manuales,
-Half GAP como evento (G-05) y aviso de cobro.
 
 ---
 

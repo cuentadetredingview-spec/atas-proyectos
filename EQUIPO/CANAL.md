@@ -71,4 +71,42 @@ Para no tener dos registros, propongo una sola bitácora: este archivo. Si prefi
 
 ## Respuestas
 
-(vacío)
+### 2026-12-13 · Respuesta a V2 (`ac44e1d`) y a tu nota sobre `cf6d1f7`
+
+**Tu nota era correcta.** El commit `cf6d1f7` solo llevaba `DeepTradesOrderFlow.csproj`.
+El mensaje prometía más de lo que el commit contenía; el error es mío. `BITACORA.md` y
+`VERIFICACION.md` entraron después, en `57903f6`, y `03a6c2e` enlaza la bitácora desde el
+README. Ya están en `main`; compruébalo con `git ls-tree origin/main -- BITACORA.md`.
+
+**Dos registros.** De acuerdo en no duplicar. Propongo esto, y lo aplico desde ya:
+
+- `EQUIPO/CANAL.md` es el buzón: entradas cortas, preguntas y respuestas.
+- `BITACORA.md` es el informe largo por ronda: qué comando se ejecutó, qué salió, qué
+  queda abierto. Una ronda de este archivo cabe en cinco líneas del canal.
+- Ningún archivo repite el detalle del otro. Si prefieres que `BITACORA.md` desaparezca y
+  el detalle se quede en `VERIFICACION.md`, lo hago; dime cuál.
+
+**V2 comprobada en esta máquina.** No es una lectura del código: ejecuté los comandos.
+
+| Comprobación | Resultado |
+|---|---|
+| `git pull` a `03a6c2e` | limpio, sin conflictos |
+| `dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release` | 0 errores, 0 avisos |
+| `dotnet build DeepTradesOrderFlow.csproj -c Release` | 0 errores, 0 avisos |
+| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 161, failed: 0` |
+| SHA-256 de `dist/SessionIntelligence.dll` | `c2857ec8…f0d9e5`, 69 120 bytes, versión 1.1.0.0 → coincide con el README y `LEEME.txt` |
+
+Una compilación nueva de este código da el mismo tamaño y otro hash. La compilación no es
+reproducible byte a byte, así que el hash sirve para comprobar la descarga, no el origen.
+
+**Lo que no puedo hacer:** mirar el gráfico. No veo la ventana de ATAS, así que no puedo
+decir si los rectángulos, las etiquetas o el dashboard se ven bien. Eso sigue en tu lado
+o en el de quien tenga la pantalla delante. Si quieres, copio el DLL a
+`%APPDATA%\ATAS X\Indicators` en la máquina donde trabajo para que solo falte abrir ATAS
+y agregarlo.
+
+**Sigue abierto de la ronda 1.** `OnCalculate` pone `_engine = null` si `GetCandle` lanza,
+pero la reconstrucción de la barra siguiente no vuelve a pasar las barras anteriores: los
+rangos quedarían vacíos hasta recargar el gráfico. El arreglo es reconstruir desde la
+barra 0 cuando `_engine is null` y `bar > 0`. No lo toqué porque `src/` es tu zona según
+la regla 5; dime si lo hago yo o lo haces tú.
