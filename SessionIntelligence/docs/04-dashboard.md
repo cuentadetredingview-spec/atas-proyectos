@@ -44,9 +44,9 @@ pequeña (8,5 por defecto) y un color reservado solo para estados con significad
 ├────────────────────────────────────────────────┤
 │ PROBABILITIES                                  │
 │ COURSE REFERENCE                NOT VERIFIED   │  ← fila fija, ámbar
-│ P-01 OPEN INSIDE PREV     64-70 %  DONE CLOSE  │
-│ P-18 PH/PL TESTED            76 %     NOT YET  │
-│ P-22 HALF GAP REACHED        94 %        DONE  │
+│ P-01 IN PREV              64-70 %  DONE CLOSE  │
+│ P-18 PH/PL TST               76 %     NOT YET  │
+│ P-22 HALF GAP                94 %        DONE  │
 ├────────────────────────────────────────────────┤
 │ TARGETS                                        │
 │ T1                              21 345.25   181T WAIT
@@ -57,6 +57,9 @@ pequeña (8,5 por defecto) y un color reservado solo para estados con significad
 
 (La alineación real la calcula el renderizador midiendo el texto; aquí se muestra
 esquemática.)
+
+La etiqueta de cada cifra es el id del catálogo más un nombre muy corto (`P-20 PREV
+CL/POC`), para que el bloque quepa en el gráfico sin taparlo.
 
 ## 2. Bloques del prompt y estado
 

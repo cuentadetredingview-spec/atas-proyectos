@@ -773,6 +773,7 @@ internal static class Program
 		Check("figures that need a day type stay hidden", waiting.All(id => !Has(shown, id)));
 		Check("every figure shows a percent value", shown.All(stat => stat.Value.Contains('%')));
 		Check("every figure names its catalog id", shown.All(stat => stat.Label.StartsWith("P-")));
+		Check("every label stays short for the panel", shown.All(stat => stat.Label.Length <= 16));
 		Check("figures come out in catalog order",
 			shown.Select(stat => stat.Order).SequenceEqual(shown.Select(stat => stat.Order).OrderBy(order => order)));
 

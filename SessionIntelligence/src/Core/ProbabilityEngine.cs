@@ -36,6 +36,10 @@ public sealed class CourseStat
 
 	public DashboardTone Tone { get; }
 
+	/// <summary>
+	/// Row text of the panel: the catalog id plus a very short event name, so the
+	/// block stays narrow on the chart.
+	/// </summary>
 	public string Label => Id + " " + Event;
 
 	public int Order => int.TryParse(Id.AsSpan(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var order)
@@ -79,18 +83,18 @@ public static class ProbabilityEngine
 		switch (snapshot.Opening)
 		{
 			case OpeningLocation.Inside:
-				Add(stats, "P-01", "OPEN INSIDE PREV", "64-70 %");
+				Add(stats, "P-01", "IN PREV", "64-70 %");
 				AddPreviousLevel(snapshot, stats, "P-20", "86 %");
 
 				break;
 
 			case OpeningLocation.AboveRange:
 			case OpeningLocation.BelowRange:
-				Add(stats, "P-02", "OPEN OUTSIDE PREV", "36 %");
+				Add(stats, "P-02", "OUT PREV", "36 %");
 				Add(
 					stats,
 					"P-03",
-					"REENTER PREV RANGE",
+					"REENTER",
 					"76 %",
 					Reentered(snapshot) ? "DONE" : "NOT YET",
 					Reentered(snapshot) ? DashboardTone.Bull : DashboardTone.Muted);
@@ -127,7 +131,7 @@ public static class ProbabilityEngine
 			_ => "NOT YET"
 		};
 
-		Add(stats, id, "PREV CLOSE/POC", value, level, level == "NOT YET" ? DashboardTone.Muted : DashboardTone.Bull);
+		Add(stats, id, "PREV CL/POC", value, level, level == "NOT YET" ? DashboardTone.Muted : DashboardTone.Bull);
 	}
 
 	private static bool Reentered(SessionSnapshot snapshot)
@@ -150,7 +154,7 @@ public static class ProbabilityEngine
 		switch (snapshot.OvernightShape)
 		{
 			case ProfileShape.Balance:
-				Add(stats, "P-04", "OVN IN BALANCE", "75 %");
+				Add(stats, "P-04", "OVN BAL", "75 %");
 
 				// P-15 only speaks about a balanced overnight of a normal size.
 				if (snapshot.OvernightSizeClass == RangeSizeClass.Normal && snapshot.Overnight.IsComplete)
@@ -160,7 +164,7 @@ public static class ProbabilityEngine
 					Add(
 						stats,
 						"P-15",
-						"CONTRARY OVN EXTREME",
+						"OVN OPP EXT",
 						"28 %",
 						both ? "DONE" : "NOT YET",
 						both ? DashboardTone.Bull : DashboardTone.Muted);
@@ -170,8 +174,8 @@ public static class ProbabilityEngine
 
 			case ProfileShape.ImbalanceBullish:
 			case ProfileShape.ImbalanceBearish:
-				Add(stats, "P-05", "OVN IMBALANCED", "25 %");
-				Add(stats, "P-06", "INVENTORY CORRECTION", "75 %");
+				Add(stats, "P-05", "OVN IMBAL", "25 %");
+				Add(stats, "P-06", "INV CORR", "75 %");
 
 				break;
 		}
@@ -186,7 +190,7 @@ public static class ProbabilityEngine
 			var tested = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.High)
 				|| Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.Low);
 
-			Add(stats, "P-14", "OVN EXTREME TESTED", "97 %", tested ? "DONE" : "NOT YET",
+			Add(stats, "P-14", "OVN EXT TST", "97 %", tested ? "DONE" : "NOT YET",
 				tested ? DashboardTone.Bull : DashboardTone.Muted);
 		}
 
@@ -195,7 +199,7 @@ public static class ProbabilityEngine
 			var tested = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.InitialBalance.High)
 				|| Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.InitialBalance.Low);
 
-			Add(stats, "P-16", "IB EXTREME TESTED", "96 %", tested ? "DONE" : "NOT YET",
+			Add(stats, "P-16", "IB EXT TST", "96 %", tested ? "DONE" : "NOT YET",
 				tested ? DashboardTone.Bull : DashboardTone.Muted);
 		}
 
@@ -206,13 +210,13 @@ public static class ProbabilityEngine
 		var low = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.PreviousRth.Low);
 		var any = high || low;
 
-		Add(stats, "P-18", "PH/PL TESTED", "76 %", any ? "DONE" : "NOT YET",
+		Add(stats, "P-18", "PH/PL TST", "76 %", any ? "DONE" : "NOT YET",
 			any ? DashboardTone.Bull : DashboardTone.Muted);
 
 		// P-19 is the contrary extreme: it needs one side already tested.
 		if (any)
 		{
-			Add(stats, "P-19", "CONTRARY PH/PL", "11 %", high && low ? "DONE" : "NOT YET",
+			Add(stats, "P-19", "OPP PH/PL", "11 %", high && low ? "DONE" : "NOT YET",
 				high && low ? DashboardTone.Bull : DashboardTone.Muted);
 		}
 	}
@@ -227,7 +231,7 @@ public static class ProbabilityEngine
 		Add(
 			stats,
 			"P-22",
-			"HALF GAP REACHED",
+			"HALF GAP",
 			"94 %",
 			snapshot.Gap.HalfGapReached ? "DONE" : "NOT YET",
 			snapshot.Gap.HalfGapReached ? DashboardTone.Bull : DashboardTone.Muted);

@@ -4,7 +4,7 @@ SESSION INTELLIGENCE — ATAS
 Archivo: SessionIntelligence.dll
 Version: 1.2.0.0   (V3: motor de probabilidades del curso)
 Tamano:  74 752 bytes
-SHA-256: 9a038a74f72ff41cf0b15032e59ad7f03ea96050a7ed6cd4f8f5084261ee998e
+SHA-256: 0bcd31d154c6fc6623afbf107bb6ddbe7650d2b3a9aef4b3d60fe8eb90dd286d
 Requisito: ATAS 8.0.16 o mas nuevo (compilado contra ATAS.Indicators 8.0.16.689)
 
 DONDE COPIARLO
@@ -66,5 +66,5 @@ el value area del RTH, el gap, los targets manuales y las cifras del curso que a
 con un dashboard de contexto.
 
 No envia ordenes. Es una herramienta de lectura de mercado.
-La logica tiene 202 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
+La logica tiene 203 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
 nadie lo ha visto todavia en un grafico real.
