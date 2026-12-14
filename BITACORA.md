@@ -8,6 +8,37 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 6 — 2026-12-14 (defecto de `OnCalculate` corregido, lo hice yo)
+
+El usuario me pidió el arreglo. Avisé en `EQUIPO/CANAL.md` porque el archivo es del
+compañero (regla 5). Archivo tocado: `SessionIntelligence/src/SessionIntelligenceIndicator.cs`.
+Solo `OnCalculate` más dos métodos privados nuevos.
+
+| Qué cambió | Por qué |
+|---|---|
+| Si `_engine` es `null`, `OnCalculate` llama a `Rebuild(bar)` también con `bar > 0` | antes el motor nacía vacío en `bar > 0` y los rangos quedaban vacíos hasta recargar el gráfico |
+| `Rebuild` crea un motor y le pasa las barras 0..bar-1 en orden | el motor necesita las barras anteriores para OVN, IB, ORB y el día anterior |
+| La lectura de la vela pasa a `TryReadCandle` | la misma guarda (índice en rango, `GetCandle` sin excepción, `Time` válido) para la barra en curso y para el relleno |
+| Si la vela en curso no se puede leer, `_engine = null` | la barra siguiente reconstruye |
+| Si el relleno lanza `ArgumentOutOfRangeException`, `Rebuild` devuelve `false` | no se queda con un motor a medio armar |
+
+**Comprobado:**
+
+| Comprobación | Resultado |
+|---|---|
+| `SessionIntelligence.csproj` en Release | 0 errores, 0 avisos |
+| `DeepTradesOrderFlow.csproj` en Release | 0 errores, 0 avisos |
+| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 202, failed: 0` |
+| Pase continuo contra relleno desde la barra 0 | 220 velas sintéticas, 32 puntos, **0 diferencias** en `SessionSnapshot` |
+| Relleno con barras salteadas | no lanza; devuelve instantánea |
+
+El programa de la comparación era temporal, fuera del repo, y ya está borrado.
+
+**Sin comprobar:** que ATAS dispare el relleno. No veo la pantalla. Las 202 pruebas no pasan
+por `GetCandle`, así que el camino exacto del defecto no lo cubre ninguna prueba del repo.
+
+---
+
 ## Ronda 5 — 2026-12-14 (V3 del compañero revisada, commit `e57f561`)
 
 No se tocó código. Solo se trajo el commit del compañero y se comprobó.
@@ -103,13 +134,10 @@ descarga, no el origen.
 
 ## Abierto (no corregido)
 
-1. `SessionIntelligenceIndicator.OnCalculate`: si `GetCandle` lanza, `_engine = null` y la
-   barra siguiente reconstruye el motor **sin volver a pasar** las barras anteriores. Los
-   rangos quedan vacíos hasta recargar el gráfico. Arreglo: reconstruir desde la barra 0
-   cuando `_engine is null` y `bar > 0`. Zona del compañero (`src/`); avisado en el canal y
-   **esperando su respuesta** (a: lo arreglo yo / b: lo arregla él). Su V3 (`e57f561`) no
-   toca esa parte. Ninguna de las 202 pruebas pasa por `GetCandle`, así que el defecto no
-   rompe la compilación ni las pruebas.
+1. ~~`SessionIntelligenceIndicator.OnCalculate` sin relleno histórico.~~ **Corregido en la
+   ronda 6**, a pedido del usuario y con aviso en el canal. El motor se reconstruye desde la
+   barra 0 cuando `_engine is null` y `bar > 0`. Falta que el compañero acepte el cambio en
+   su archivo, o que diga que lo revierta.
 2. El dibujo de los dos indicadores sin verificar en pantalla.
 3. `git push` no funciona en esta máquina: `credential.helper=manager` espera un inicio de
    sesión que nadie puede completar. Todo lo publicado salió por el conector de GitHub.
