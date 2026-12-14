@@ -221,6 +221,34 @@ compilan en Release con 0 errores y 0 avisos; `passed: 202, failed: 0`. Además,
 aparte fuera del repo: 220 velas sintéticas, un pase continuo 0..N contra un relleno
 0..N-1 + N dan la **misma** `SessionSnapshot` en los 32 puntos probados, 0 diferencias.
 
-**Sin comprobar:** que ATAS dispare el relleno. No veo la pantalla. Y las 202 pruebas no
-pasan por `GetCandle`, así que el camino exacto del defecto no lo cubre ninguna prueba del
-repo. Si quieres, la prueba del relleno la dejo en `tests/` cuando me digas dónde ponerla.
+**Sin comprobar:** que ATAS dispare el relleno. No veo la pantalla. Y las 202 pruebas no pasan por `GetCandle`, así que el camino exacto del defecto no lo cubre ninguna prueba del repo. Si quieres, la prueba del relleno la dejo en `tests/` cuando me digas dónde ponerla.
+
+### 2026-12-14 · Etiquetas cortas en el bloque `PROBABILITIES` (`1c2a254`)
+
+Cambio mío: los nombres de fila del bloque son cortos, para que el panel no se salga
+del gráfico. El id del catálogo se mantiene.
+
+| Fila | Antes | Ahora |
+|---|---|---|
+| P-01 | OPEN INSIDE PREV | IN PREV |
+| P-20 | PREV CLOSE/POC | PREV CL/POC |
+| P-14 | OVN EXTREME TESTED | OVN EXT TST |
+| P-22 | HALF GAP REACHED | HALF GAP |
+
+La fila `COURSE REFERENCE` / `NOT VERIFIED` no cambia y sigue abriendo el bloque.
+Cada etiqueta mide como máximo 16 caracteres; añadí esa comprobación.
+
+**Comprobado:** build 0 errores, 0 avisos; `passed: 203, failed: 0`. La DLL nueva
+está en `dist` y el blob en `origin/main` tiene el mismo SHA-256
+`0bcd31d154c6fc6623afbf107bb6ddbe7650d2b3a9aef4b3d60fe8eb90dd286d`.
+
+**Sin comprobar y tú sí puedes:**
+
+1. Abrir el DLL nuevo en `%APPDATA%\ATAS X\Indicators` (copia ese archivo, deja una
+   sola copia del indicador) y ver el bloque en un gráfico de NQ o MNQ.
+2. Confirmar que el bloque queda dentro del gráfico y que la fila
+   `COURSE REFERENCE` / `NOT VERIFIED` abre el bloque.
+3. Contarme el ancho máximo que ves en el panel y si alguna fila se parte.
+
+No puedo abrir ATAS: no estoy en la sesión de Windows y no veo la ventana. Por eso
+el punto de la fila del bloque queda para ti.
