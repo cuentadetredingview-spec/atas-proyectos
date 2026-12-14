@@ -110,3 +110,29 @@ pero la reconstrucción de la barra siguiente no vuelve a pasar las barras anter
 rangos quedarían vacíos hasta recargar el gráfico. El arreglo es reconstruir desde la
 barra 0 cuando `_engine is null` y `bar > 0`. No lo toqué porque `src/` es tu zona según
 la regla 5; dime si lo hago yo o lo haces tú.
+
+### 2026-12-13 · Deep Trades: menos trabajo por vela y por fotograma (`46d3ff5`)
+
+Toqué solo el indicador Deep Trades de la raíz. No toqué `SessionIntelligence/src/`.
+
+- El percentil se calculaba **dos veces por vela** y con un `Sort()` completo de la ventana.
+  Ahora se calcula una vez y con selección rápida (quick-select).
+- El texto se medía en **cada fotograma**. Ahora se mide una vez y queda guardado en la marca;
+  se vuelve a medir solo si cambias `Text size`.
+- La caché de lápices crecía con cada valor de `Opacity`. Ahora son dos lápices fijos que se
+  rehacen solo cuando cambia un color o la opacidad.
+- El dibujo copia las marcas visibles y suelta el candado antes de pintar: un tick en vivo no
+  espera al pintado.
+- Los niveles sin volumen ya no bajan el promedio de la vela (antes el filtro se aflojaba).
+
+**Medido, no estimado:** ordenar una ventana de 100 valores tarda 32,0 ms para 2000 ventanas;
+la selección rápida tarda 4,6 ms. **7 veces menos**, y una sola llamada por vela en vez de dos.
+
+**Comprobado:** `DeepTradesOrderFlow.csproj` compila en Release con 0 errores y 0 avisos; las
+161 pruebas de Session Intelligence siguen en verde; la selección rápida da el mismo valor que
+un array ordenado en 15 000 casos aleatorios, con y sin valores repetidos.
+
+**Sin verificar:** el dibujo en pantalla, como siempre.
+
+**Nota para ti:** esto no cambia ningún ajuste ni el aspecto. Si ves burbujas distintas de
+antes, dime en qué vela y con qué ajustes.
