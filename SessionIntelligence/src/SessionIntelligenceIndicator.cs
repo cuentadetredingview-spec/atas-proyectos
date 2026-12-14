@@ -232,39 +232,88 @@ public class SessionIntelligenceIndicator : Indicator
 		if (bar < 0 || bar >= CurrentBar)
 			return;
 
-		if (bar == 0 || _engine is null)
-		{
-			_engine = new SessionEngine(BuildSpec());
-			_snapshot = new SessionSnapshot();
-		}
+		// No engine means first bar, a settings change, or a failed read on an
+		// earlier bar. Replay the history from bar 0, otherwise the ranges stay
+		// empty until the chart is reloaded.
+		if (_engine is null && !Rebuild(bar))
+			return;
 
-		IndicatorCandle candle;
+		var engine = _engine;
 
-		try
-		{
-			candle = GetCandle(bar);
-		}
-		catch (Exception)
+		if (engine is null)
+			return;
+
+		if (!TryReadCandle(bar, out var candle) || candle is null)
 		{
 			_engine = null;
 
 			return;
 		}
 
-		if (candle is null || candle.Time == default)
-			return;
-
 		try
 		{
-			_engine.Apply(ToSessionCandle(candle), bar);
-			_snapshot = _engine.Snapshot();
+			engine.Apply(ToSessionCandle(candle), bar);
+			_snapshot = engine.Snapshot();
 			_targets = BuildTargets();
 		}
 		catch (ArgumentOutOfRangeException)
 		{
-			// The chart changed under the calculation; the next full pass rebuilds.
+			// The chart changed under the calculation; the next bar rebuilds.
 			_engine = null;
 		}
+	}
+
+	/// <summary>
+	/// Builds a new engine and feeds it bars 0..bar-1 in order, so a bar that
+	/// could not be read does not leave the session without history. Returns
+	/// false when the history cannot be replayed; the next bar tries again.
+	/// </summary>
+	private bool Rebuild(int bar)
+	{
+		_engine = null;
+		_snapshot = new SessionSnapshot();
+		_targets = new List<TargetLevel>();
+
+		var engine = new SessionEngine(BuildSpec());
+
+		for (var index = 0; index < bar; index++)
+		{
+			if (!TryReadCandle(index, out var previous) || previous is null)
+				continue;
+
+			try
+			{
+				engine.Apply(ToSessionCandle(previous), index);
+			}
+			catch (ArgumentOutOfRangeException)
+			{
+				return false;
+			}
+		}
+
+		_engine = engine;
+
+		return true;
+	}
+
+	/// <summary>A bar that is missing, empty or outside the chart is skipped.</summary>
+	private bool TryReadCandle(int index, out IndicatorCandle? candle)
+	{
+		candle = null;
+
+		if (index < 0 || index >= CurrentBar)
+			return false;
+
+		try
+		{
+			candle = GetCandle(index);
+		}
+		catch (Exception)
+		{
+			return false;
+		}
+
+		return candle is not null && candle.Time != default;
 	}
 
 	protected override void OnRender(RenderContext context, DrawingLayouts layout)
