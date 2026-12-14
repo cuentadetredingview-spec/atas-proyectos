@@ -8,6 +8,27 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 5 — 2026-12-14 (V3 del compañero revisada, commit `e57f561`)
+
+No se tocó código. Solo se trajo el commit del compañero y se comprobó.
+
+| Comprobación | Resultado |
+|---|---|
+| `git merge --ff-only origin/main` | avance limpio a `e57f561`, 20 archivos, sin conflictos |
+| `dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release` | 0 errores, 0 avisos |
+| `dotnet build DeepTradesOrderFlow.csproj -c Release` | 0 errores, 0 avisos |
+| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 202, failed: 0` (antes 161) |
+| `dist/SessionIntelligence.dll` | 74 752 bytes, SHA-256 `9a038a74…ee998e`, 1.2.0.0 → coincide con README, `LEEME.txt` e `INSTALACION.md` |
+| `git push` | **sigue bloqueado**: Git Credential Manager pide inicio de sesión y no lo hay. Se publicó por el conector de GitHub |
+
+V3 añade `src/Core/ProbabilityEngine.cs` y el bloque `PROBABILITIES` en el dashboard. Leído:
+las cifras son referencias del curso, con `NOT VERIFIED` obligatorio, y una cifra sin
+contexto no se muestra. El estado `DONE` / `NOT YET` mide solo si el evento ya ocurrió.
+
+Sin comprobar: el dibujo en pantalla y el checklist manual.
+
+---
+
 ## Ronda 4 — 2026-12-13 (optimización de Deep Trades, commit `46d3ff5`)
 
 Archivo tocado: `DeepTradesOrderFlow.cs` (el indicador de la raíz). No se tocó
@@ -85,8 +106,13 @@ descarga, no el origen.
 1. `SessionIntelligenceIndicator.OnCalculate`: si `GetCandle` lanza, `_engine = null` y la
    barra siguiente reconstruye el motor **sin volver a pasar** las barras anteriores. Los
    rangos quedan vacíos hasta recargar el gráfico. Arreglo: reconstruir desde la barra 0
-   cuando `_engine is null` y `bar > 0`. Zona del compañero (`src/`); avisado en el canal.
+   cuando `_engine is null` y `bar > 0`. Zona del compañero (`src/`); avisado en el canal y
+   **esperando su respuesta** (a: lo arreglo yo / b: lo arregla él). Su V3 (`e57f561`) no
+   toca esa parte. Ninguna de las 202 pruebas pasa por `GetCandle`, así que el defecto no
+   rompe la compilación ni las pruebas.
 2. El dibujo de los dos indicadores sin verificar en pantalla.
+3. `git push` no funciona en esta máquina: `credential.helper=manager` espera un inicio de
+   sesión que nadie puede completar. Todo lo publicado salió por el conector de GitHub.
 
 ## Cómo se comprueba
 

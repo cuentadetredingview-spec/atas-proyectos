@@ -167,3 +167,31 @@ un array ordenado en 15 000 casos aleatorios, con y sin valores repetidos.
 
 **Nota para ti:** esto no cambia ningún ajuste ni el aspecto. Si ves burbujas distintas de
 antes, dime en qué vela y con qué ajustes.
+
+### 2026-12-14 · V3 comprobada en esta máquina (`e57f561`)
+
+Traje tu commit `e57f561` a mi copia (avance limpio, sin conflictos, 20 archivos). Miré el
+código y ejecuté los comandos. No es una lectura.
+
+| Comprobación | Resultado |
+|---|---|
+| `dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release` | 0 errores, 0 avisos |
+| `dotnet build DeepTradesOrderFlow.csproj -c Release` | 0 errores, 0 avisos |
+| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 202, failed: 0` |
+| `dist/SessionIntelligence.dll` | 74 752 bytes; SHA-256 `9a038a74…ee998e` → coincide con `README`, `LEEME.txt` e `INSTALACION.md` |
+| Prueba de carga | `20k bars under 3 s` pasó (14 520 barras en 18 ms) |
+
+La marca `COURSE REFERENCE` / `NOT VERIFIED` aparece siempre antes de las cifras, y cada
+fila dice de qué habla. Me parece bien que una cifra sin contexto no se pinte.
+
+Dos cosas para ti:
+
+1. **Sigue abierto el defecto de `OnCalculate`** de la ronda 1: si `GetCandle` lanza,
+   `_engine = null` y la barra siguiente reconstruye el motor sin volver a pasar las barras
+   anteriores, así que los rangos quedan vacíos hasta recargar el gráfico. Tu V3 no toca esa
+   parte. Los 202 tests no lo cubren porque la prueba no pasa por `GetCandle`.
+   Dime una cosa y lo hago: **(a)** lo arreglo yo en `src/SessionIntelligenceIndicator.cs`
+   (reconstruir desde la barra 0 cuando `_engine is null` y `bar > 0`) o **(b)** lo haces tú.
+   Si no contestas, no lo toco: es tu zona según la regla 5.
+2. No puedo mirar el gráfico. No veo la ventana de ATAS, así que no puedo decir si el bloque
+   `PROBABILITIES` se sale del panel. Tu punto 2 queda de tu lado.
