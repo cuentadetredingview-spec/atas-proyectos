@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using ATAS.Indicators;
 using OFT.Rendering.Context;
 using OFT.Rendering.Tools;
@@ -18,14 +19,28 @@ public class DeepTradesOrderFlow : Indicator
 {
 	private const float MinBubbleDiameter = 13f;
 	private const float MaxBubbleDiameter = 17f;
+	private const int MinSamples = 10;
 
 	private readonly object _sync = new();
-	private readonly Dictionary<int, List<DeepTrade>> _marks = new();
+	private readonly Dictionary<int, DeepTrade> _marks = new();
 	private readonly Dictionary<int, decimal> _barStrength = new();
-	private readonly Dictionary<int, RenderPen> _pens = new();
+
+	// Marks inside the visible range, copied under the lock so that drawing does
+	// not hold it while it measures and paints.
+	private readonly List<RenderItem> _visible = new();
+
+	// Two pens at most: one for the buy line and one for the sell line. They are
+	// rebuilt only when a color or the opacity changes.
+	private RenderPen? _penBuy;
+	private RenderPen? _penSell;
+	private int _penBuyArgb = int.MinValue;
+	private int _penSellArgb = int.MinValue;
+
+	private decimal[] _scratch = Array.Empty<decimal>();
 
 	private RenderFont _font = new("Segoe UI", 6f);
 	private float _fontSize = 6f;
+	private int _opacity = 100;
 
 	// Colors taken from the Deep Trades chart: green bubble for the buy side and
 	// violet bubble for the sell side. The level line has its own color.
@@ -60,6 +75,7 @@ public class DeepTradesOrderFlow : Indicator
 		{
 			_fontSize = Math.Clamp(value, 3f, 20f);
 			_font = new RenderFont("Segoe UI", _fontSize);
+			InvalidateMeasuredText();
 		}
 	}
 
@@ -70,7 +86,20 @@ public class DeepTradesOrderFlow : Indicator
 	public int LevelBars { get; set; } = 6;
 
 	[Display(Name = "Opacity", GroupName = "Color", Order = 90)]
-	public int Opacity { get; set; } = 100;
+	public int Opacity
+	{
+		get => _opacity;
+		set
+		{
+			var clamped = Math.Clamp(value, 0, 100);
+
+			if (clamped == _opacity)
+				return;
+
+			_opacity = clamped;
+			InvalidatePens();
+		}
+	}
 
 	[Display(Name = "Buy bubble color", GroupName = "Color", Order = 100)]
 	public Color AskColor
@@ -79,7 +108,7 @@ public class DeepTradesOrderFlow : Indicator
 		set
 		{
 			_askColor = value;
-			_pens.Clear();
+			InvalidatePens();
 		}
 	}
 
@@ -90,7 +119,7 @@ public class DeepTradesOrderFlow : Indicator
 		set
 		{
 			_bidColor = value;
-			_pens.Clear();
+			InvalidatePens();
 		}
 	}
 
@@ -101,7 +130,7 @@ public class DeepTradesOrderFlow : Indicator
 		set
 		{
 			_lineColorBuy = value;
-			_pens.Clear();
+			InvalidatePens();
 		}
 	}
 
@@ -112,7 +141,7 @@ public class DeepTradesOrderFlow : Indicator
 		set
 		{
 			_lineColorSell = value;
-			_pens.Clear();
+			InvalidatePens();
 		}
 	}
 
@@ -132,10 +161,18 @@ public class DeepTradesOrderFlow : Indicator
 			_marks.Clear();
 			_barStrength.Clear();
 		}
+
+		InvalidatePens();
+		InvalidateMeasuredText();
 	}
 
 	protected override void OnCalculate(int bar, decimal value)
 	{
+		// ATAS throws when the index is outside the loaded range, which happens
+		// while the chart switches instrument or time frame.
+		if (bar < 0 || bar >= CurrentBar)
+			return;
+
 		if (bar == 0)
 		{
 			lock (_sync)
@@ -145,46 +182,92 @@ public class DeepTradesOrderFlow : Indicator
 			}
 		}
 
-		var candle = GetCandle(bar);
-		var levels = candle.GetAllPriceLevels()
-			.Where(l => l.Volume > 0 && l.Price > 0)
-			.OrderBy(l => l.Price)
-			.ToList();
+		IndicatorCandle candle;
+
+		try
+		{
+			candle = GetCandle(bar);
+		}
+		catch (Exception)
+		{
+			lock (_sync)
+				_marks.Remove(bar);
+
+			return;
+		}
+
+		if (candle is null)
+			return;
+
+		var levels = candle.GetAllPriceLevels();
 
 		lock (_sync)
 			_marks.Remove(bar);
 
-		if (levels.Count == 0)
+		if (levels is null)
 			return;
 
-		// The two biggest levels of the bar, one per side.
-		var bestBuy = levels.MaxBy(l => l.Ask);
-		var bestSell = levels.MaxBy(l => l.Bid);
+		// One pass over the bar: the two strongest sides, the total volume and the
+		// level count. No sort, no second pass for the average.
+		PriceVolumeInfo? bestBuy = null;
+		PriceVolumeInfo? bestSell = null;
+		var ask = 0m;
+		var bid = 0m;
+		var volume = 0m;
+		var counted = 0;
 
-		var strength = Math.Max(bestBuy?.Ask ?? 0m, bestSell?.Bid ?? 0m);
+		foreach (var priceLevel in levels)
+		{
+			if (priceLevel.Volume <= 0m || priceLevel.Price <= 0m)
+				continue;
+
+			counted++;
+			volume += priceLevel.Volume;
+
+			if (priceLevel.Ask > ask)
+			{
+				ask = priceLevel.Ask;
+				bestBuy = priceLevel;
+			}
+
+			if (priceLevel.Bid > bid)
+			{
+				bid = priceLevel.Bid;
+				bestSell = priceLevel;
+			}
+		}
+
+		if (counted == 0)
+			return;
+
+		var strength = Math.Max(ask, bid);
 
 		lock (_sync)
 			_barStrength[bar] = strength;
 
-		var average = levels.Average(l => l.Volume);
+		// This bar must be one of the strongest of the recent history. The
+		// threshold is computed once and reused to size the bubble.
+		var threshold = GetPercentileThreshold(bar);
 
-		// This bar must be one of the strongest of the recent history.
-		if (strength < GetPercentileThreshold(bar))
+		if (strength < threshold)
 			return;
+
+		var average = volume / counted;
 
 		if (strength < MinSize || strength < average * Math.Max(1m, BarDominance))
 			return;
 
-		var isBuy = (bestBuy?.Ask ?? 0m) >= (bestSell?.Bid ?? 0m);
-		var level = isBuy ? bestBuy : bestSell;
+		var isBuy = ask >= bid;
+		var chosen = isBuy ? bestBuy : bestSell;
 
-		if (level == null)
+		if (chosen is null)
 			return;
 
-		var mark = new DeepTrade(level.Price, strength, isBuy, GetReference(bar));
+		var reference = Math.Max(threshold, MinSize);
+		var mark = new DeepTrade(chosen.Price, strength, isBuy, reference, FormatSize(strength));
 
 		lock (_sync)
-			_marks[bar] = new List<DeepTrade>(1) { mark };
+			_marks[bar] = mark;
 	}
 
 	protected override void OnRender(RenderContext context, DrawingLayouts layout)
@@ -195,103 +278,208 @@ public class DeepTradesOrderFlow : Indicator
 		if (chart == null || container == null)
 			return;
 
-		var first = container.FirstVisibleBarNumber;
+		var first = Math.Max(0, container.FirstVisibleBarNumber);
 		var last = container.LastVisibleBarNumber;
 
-		if (first < 0 || last < first)
+		if (last < first)
 			return;
+
+		CopyVisible(first, last);
 
 		var barsWidth = (float)container.BarsWidth;
 		var barOffset = (int)(barsWidth / 2f);
 		var tailLength = (int)(barsWidth * Math.Max(0, LevelBars));
+		var limit = context.Size.Width + 80;
+
+		foreach (var item in _visible)
+		{
+			var mark = item.Mark;
+			var x = chart.GetXByBar(item.Bar, true) + barOffset;
+
+			if (x < -80 || x > limit)
+				continue;
+
+			var y = chart.GetYByPrice(mark.Price, false);
+
+			var bubbleColor = WithOpacity(mark.IsBuy ? _askColor : _bidColor, _opacity);
+			var pen = GetPen(mark.IsBuy);
+			var diameter = GetBubbleDiameter(mark);
+
+			if (ShowText)
+				diameter = Math.Max(diameter, NeededDiameter(context, mark, diameter));
+
+			var radius = diameter / 2f;
+
+			if (tailLength > 0)
+				context.DrawLine(pen, (int)(x + radius), y, (int)(x + radius) + tailLength, y);
+
+			DrawBubble(context, bubbleColor, x, y, diameter);
+
+			if (!ShowText)
+				continue;
+
+			var textSize = mark.Measured;
+
+			context.DrawString(mark.Text, _font, GetTextColor(mark.IsBuy ? _askColor : _bidColor),
+				(int)Math.Round(x - textSize.Width / 2f),
+				(int)Math.Round(y - textSize.Height / 2f));
+		}
+	}
+
+	/// <summary>
+	/// Copies the marks of the visible bars. Drawing then runs without the lock,
+	/// so a live tick never waits for the paint.
+	/// </summary>
+	private void CopyVisible(int first, int last)
+	{
+		_visible.Clear();
 
 		lock (_sync)
 		{
-			for (var bar = Math.Max(0, first); bar <= last; bar++)
+			for (var bar = first; bar <= last; bar++)
 			{
-				if (!_marks.TryGetValue(bar, out var marks))
-					continue;
-
-				foreach (var mark in marks)
-				{
-					var x = chart.GetXByBar(bar, true) + barOffset;
-					var y = chart.GetYByPrice(mark.Price, false);
-
-					if (x < -80 || x > context.Size.Width + 80)
-						continue;
-
-					var color = WithOpacity(mark.IsBuy ? _askColor : _bidColor, Opacity);
-					var lineColor = WithOpacity(mark.IsBuy ? _lineColorBuy : _lineColorSell, Opacity);
-					var pen = GetPen(lineColor);
-					var text = FormatSize(mark.Size);
-					var textSize = context.MeasureString(text, _font);
-
-					var diameter = GetBubbleDiameter(mark);
-
-					// The circle must hold the number, or the text spills out.
-					if (ShowText)
-					{
-						var pad = Math.Max(1, BubblePadding) * 2f;
-						var needed = Math.Max(textSize.Width, textSize.Height) + pad + 4f;
-						diameter = Math.Max(diameter, needed);
-					}
-
-					var radius = diameter / 2f;
-
-					if (tailLength > 0)
-						context.DrawLine(pen, (int)(x + radius), y, (int)(x + radius) + tailLength, y);
-
-					DrawBubble(context, color, x, y, diameter);
-
-					if (!ShowText)
-						continue;
-
-					context.DrawString(text, _font, GetTextColor(mark.IsBuy ? _askColor : _bidColor),
-						(int)Math.Round(x - textSize.Width / 2f),
-						(int)Math.Round(y - textSize.Height / 2f));
-				}
+				if (_marks.TryGetValue(bar, out var mark))
+					_visible.Add(new RenderItem(bar, mark));
 			}
 		}
 	}
 
 	/// <summary>
-	/// Value used to size the bubble: the size the bar needs to reach to pass the filter.
+	/// The circle must hold the number, or the text spills out. The measured size
+	/// is kept on the mark so a scroll does not measure the same text again.
 	/// </summary>
-	private decimal GetReference(int bar) => Math.Max(GetPercentileThreshold(bar), MinSize);
+	private float NeededDiameter(RenderContext context, DeepTrade mark, float current)
+	{
+		if (!mark.HasMeasured)
+		{
+			try
+			{
+				mark.Measured = context.MeasureString(mark.Text, _font);
+				mark.HasMeasured = true;
+			}
+			catch (Exception)
+			{
+				return current;
+			}
+		}
 
+		var pad = Math.Max(1, BubblePadding) * 2f;
+		var needed = Math.Max(mark.Measured.Width, mark.Measured.Height) + pad + 4f;
+
+		return Math.Max(current, needed);
+	}
+
+	/// <summary>
+	/// Percentile of the bar strengths already stored, without sorting the whole
+	/// window: a quick-select visits the array once on average.
+	/// </summary>
 	private decimal GetPercentileThreshold(int bar)
 	{
-		var values = new List<decimal>();
-		var start = Math.Max(0, bar - Math.Max(10, LookbackBars));
+		var lookback = Math.Max(MinSamples, LookbackBars);
+		var start = Math.Max(0, bar - lookback);
+		var count = 0;
+
+		if (_scratch.Length < lookback)
+			_scratch = new decimal[lookback];
 
 		lock (_sync)
 		{
 			for (var i = start; i < bar; i++)
 			{
 				if (_barStrength.TryGetValue(i, out var value))
-					values.Add(value);
+					_scratch[count++] = value;
 			}
 		}
 
-		if (values.Count < 10)
+		if (count < MinSamples)
 			return 0m;
 
-		values.Sort();
+		var index = (int)(count * Math.Clamp(Sensitivity, 1, 99) / 100.0);
 
-		var index = (int)(values.Count * Math.Clamp(Sensitivity, 1, 99) / 100.0);
-
-		return values[Math.Min(index, values.Count - 1)];
+		return SelectNth(_scratch, count, Math.Clamp(index, 0, count - 1));
 	}
 
-	private RenderPen GetPen(Color color)
+	/// <summary>
+	/// Returns the value that would sit at <paramref name="n"/> in a sorted array.
+	/// </summary>
+	private static decimal SelectNth(decimal[] values, int count, int n)
 	{
-		if (_pens.TryGetValue(color.ToArgb(), out var pen))
-			return pen;
+		var left = 0;
+		var right = count - 1;
 
-		pen = new RenderPen(color, 2f);
-		_pens[color.ToArgb()] = pen;
+		while (left < right)
+		{
+			var pivot = values[left + ((right - left) >> 1)];
+			var i = left;
+			var j = right;
 
-		return pen;
+			while (i <= j)
+			{
+				while (values[i] < pivot)
+					i++;
+
+				while (values[j] > pivot)
+					j--;
+
+				if (i > j)
+					continue;
+
+				(values[i], values[j]) = (values[j], values[i]);
+				i++;
+				j--;
+			}
+
+			if (n <= j)
+				right = j;
+			else if (n >= i)
+				left = i;
+			else
+				break;
+		}
+
+		return values[Math.Clamp(n, 0, count - 1)];
+	}
+
+	private RenderPen GetPen(bool isBuy)
+	{
+		var color = WithOpacity(isBuy ? _lineColorBuy : _lineColorSell, _opacity);
+		var argb = color.ToArgb();
+
+		if (isBuy)
+		{
+			if (_penBuy is not null && _penBuyArgb == argb)
+				return _penBuy;
+
+			_penBuy = new RenderPen(color, 2f);
+			_penBuyArgb = argb;
+
+			return _penBuy;
+		}
+
+		if (_penSell is not null && _penSellArgb == argb)
+			return _penSell;
+
+		_penSell = new RenderPen(color, 2f);
+		_penSellArgb = argb;
+
+		return _penSell;
+	}
+
+	private void InvalidatePens()
+	{
+		_penBuy = null;
+		_penSell = null;
+		_penBuyArgb = int.MinValue;
+		_penSellArgb = int.MinValue;
+	}
+
+	private void InvalidateMeasuredText()
+	{
+		lock (_sync)
+		{
+			foreach (var mark in _marks.Values)
+				mark.HasMeasured = false;
+		}
 	}
 
 	/// <summary>
@@ -335,23 +523,44 @@ public class DeepTradesOrderFlow : Indicator
 		return Color.FromArgb(alpha, color);
 	}
 
-	private static string FormatSize(decimal volume) => Math.Round(volume).ToString("0");
+	private static string FormatSize(decimal volume) =>
+		Math.Round(volume).ToString("0", CultureInfo.InvariantCulture);
 
 	public override string ToString() => "Deep Trades";
 
+	private readonly struct RenderItem
+	{
+		public RenderItem(int bar, DeepTrade mark)
+		{
+			Bar = bar;
+			Mark = mark;
+		}
+
+		public int Bar { get; }
+		public DeepTrade Mark { get; }
+	}
+
 	private sealed class DeepTrade
 	{
-		public DeepTrade(decimal price, decimal size, bool isBuy, decimal reference)
+		public DeepTrade(decimal price, decimal size, bool isBuy, decimal reference, string text)
 		{
 			Price = price;
 			Size = size;
 			IsBuy = isBuy;
 			Reference = reference;
+			Text = text;
 		}
 
 		public decimal Price { get; }
 		public decimal Size { get; }
 		public bool IsBuy { get; }
 		public decimal Reference { get; }
+		public string Text { get; }
+
+		/// <summary>Text size in pixels, kept after the first measure.</summary>
+		public System.Drawing.Size Measured { get; set; }
+
+		/// <summary>True when <see cref="Measured"/> holds a real measurement.</summary>
+		public bool HasMeasured { get; set; }
 	}
 }
