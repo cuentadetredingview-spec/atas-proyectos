@@ -38,6 +38,7 @@ internal static class Program
 		ManualTargets();
 		HalfGapEvent();
 		DashboardShowsV2Blocks();
+		ProbabilityStatistics();
 		LongHistoryPerformance();
 
 		Console.WriteLine();
@@ -293,7 +294,11 @@ internal static class Program
 		var labels = sections.SelectMany(s => s.Rows).Select(r => r.Label).ToList();
 		var values = sections.SelectMany(s => s.Rows).Select(r => r.Value).ToList();
 
-		Check("dashboard has three blocks", sections.Count == 3);
+		var titles = sections.Select(section => section.Title).ToList();
+
+		Check(
+			"dashboard has the three v1 blocks",
+			titles.Contains("MARKET STATUS") && titles.Contains("SESSION RANGES") && titles.Contains("MARKET CONTEXT"));
 		Check("dashboard shows the overnight row", labels.Contains("OVN"));
 		Check("dashboard shows the instrument", values.Contains("NQ"));
 		Check("dashboard shows the opening location", labels.Contains("OPEN LOCATION"));
@@ -655,6 +660,162 @@ internal static class Program
 		Check("no targets block without targets",
 			DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot, []).All(section => section.Title != "TARGETS"));
 	}
+
+	/// <summary>
+	/// V3: the course catalog. Only the figures whose context exists are shown,
+	/// and each one says whether the event already happened.
+	/// </summary>
+	private static void ProbabilityStatistics()
+	{
+		// Before the RTH opens there is no context to talk about.
+		var preOpen = Engine();
+		preOpen.Apply(OvernightProfile(20_000m, 10m, 100m, 110m, 120m, 130m), 0);
+
+		Check("no course figures before the rth opens", ProbabilityEngine.Build(preOpen.Snapshot()).Count == 0);
+
+		// --- opening location
+		var inside = ProbabilityEngine.Build(FeedTwoDays(20_000m));
+
+		Check("inside open shows P-01", Has(inside, "P-01"));
+		Check("inside open hides P-02", !Has(inside, "P-02"));
+		Check("inside open shows P-20", Has(inside, "P-20"));
+		Check("inside open hides P-21", !Has(inside, "P-21"));
+		Check("previous close counts as tested", Stat(inside, "P-20").State == "DONE CLOSE");
+
+		var outside = ProbabilityEngine.Build(FeedTwoDays(20_150m));
+
+		Check("outside open shows P-02", Has(outside, "P-02"));
+		Check("outside open hides P-01", !Has(outside, "P-01"));
+		Check("outside open shows the re-entry figure", Has(outside, "P-03"));
+		Check("re-entry is not done while the price stays outside", Stat(outside, "P-03").State == "NOT YET");
+		Check("outside open shows P-21", Has(outside, "P-21"));
+		Check("outside open hides P-20", !Has(outside, "P-20"));
+
+		// --- overnight inventory
+		var balanced = Engine();
+		balanced.Apply(
+			OvernightProfile(20_000m, 10m, 100m, 110m, 120m, 130m, 140m, 140m, 130m, 120m, 110m, 100m),
+			0);
+		Feed(balanced, 1, new DateTime(2026, 3, 11, 9, 31, 0), 20_050m, 20_060m, 20_040m);
+
+		var balanceStats = ProbabilityEngine.Build(balanced.Snapshot());
+
+		Check("balanced overnight shows P-04", Has(balanceStats, "P-04"));
+		Check("balanced overnight hides P-05", !Has(balanceStats, "P-05"));
+		Check("balanced overnight of a normal size shows P-15", Has(balanceStats, "P-15"));
+
+		var bullish = Engine();
+		bullish.Apply(
+			OvernightProfile(20_000m, 10m, 20m, 20m, 20m, 20m, 20m, 20m, 20m, 800m, 800m, 800m),
+			0);
+		Feed(bullish, 1, new DateTime(2026, 3, 11, 9, 31, 0), 20_090m, 20_100m, 20_080m);
+
+		var bullStats = ProbabilityEngine.Build(bullish.Snapshot());
+
+		Check("imbalanced overnight shows P-05", Has(bullStats, "P-05"));
+		Check("imbalanced overnight shows the correction figure", Has(bullStats, "P-06"));
+		Check("imbalanced overnight hides P-04", !Has(bullStats, "P-04"));
+		Check("P-15 stays hidden without a balanced overnight", !Has(bullStats, "P-15"));
+
+		// --- events that already happened
+		var engine = Engine();
+		var bar = 0;
+
+		Feed(engine, bar++, new DateTime(2026, 3, 10, 9, 31, 0), 20_000m, 20_100m, 19_900m);
+		Feed(engine, bar++, new DateTime(2026, 3, 10, 15, 59, 0), 20_000m, 20_050m, 19_950m);
+		Feed(engine, bar++, new DateTime(2026, 3, 10, 19, 0, 0), 20_000m, 20_010m, 19_990m);
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_000m, 20_050m, 19_950m);
+
+		var openStats = ProbabilityEngine.Build(engine.Snapshot());
+
+		Check("overnight extreme already tested", Stat(openStats, "P-14").State == "DONE");
+		Check("ib figure waits for the end of the first hour", !Has(openStats, "P-16"));
+
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 10, 35, 0), 20_000m, 20_060m, 19_940m);
+
+		var afterIb = ProbabilityEngine.Build(engine.Snapshot());
+
+		Check("ib extreme already tested", Stat(afterIb, "P-16").State == "DONE");
+		Check("ph figure is waiting", Stat(afterIb, "P-18").State == "NOT YET");
+		Check("contrary ph/pl needs one side first", !Has(afterIb, "P-19"));
+		Check("no gap, no half gap figure", !Has(afterIb, "P-22"));
+
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 12, 0, 0), 20_000m, 20_105m, 19_995m);
+
+		var afterPh = ProbabilityEngine.Build(engine.Snapshot());
+
+		Check("ph tested", Stat(afterPh, "P-18").State == "DONE");
+		Check("contrary ph/pl appears after one side", Stat(afterPh, "P-19").State == "NOT YET");
+
+		Feed(engine, bar++, new DateTime(2026, 3, 11, 13, 0, 0), 19_950m, 19_960m, 19_895m);
+
+		Check("both previous extremes tested", Stat(ProbabilityEngine.Build(engine.Snapshot()), "P-19").State == "DONE");
+
+		// --- half gap figure
+		var gapEngine = Engine();
+		var gapBar = 0;
+
+		Feed(gapEngine, gapBar++, new DateTime(2026, 3, 10, 9, 31, 0), 20_000m, 20_050m, 19_950m);
+		Feed(gapEngine, gapBar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_060m, 20_062m, 20_059m);
+
+		Check("half gap figure waits at the open",
+			Stat(ProbabilityEngine.Build(gapEngine.Snapshot()), "P-22").State == "NOT YET");
+
+		Feed(gapEngine, gapBar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_045m, 20_046m, 20_030m);
+
+		Check("half gap figure records the event",
+			Stat(ProbabilityEngine.Build(gapEngine.Snapshot()), "P-22").State == "DONE");
+
+		// --- the whole catalog is not usable yet: those rows wait for V4 / V5
+		var shown = ProbabilityEngine.Build(engine.Snapshot());
+		var waiting = new[] { "P-07", "P-08", "P-09", "P-10", "P-11", "P-12", "P-13", "P-17", "P-23" };
+
+		Check("figures that need a day type stay hidden", waiting.All(id => !Has(shown, id)));
+		Check("every figure shows a percent value", shown.All(stat => stat.Value.Contains('%')));
+		Check("every figure names its catalog id", shown.All(stat => stat.Label.StartsWith("P-")));
+		Check("figures come out in catalog order",
+			shown.Select(stat => stat.Order).SequenceEqual(shown.Select(stat => stat.Order).OrderBy(order => order)));
+
+		// --- dashboard block
+		var sections = DashboardBuilder.Build(new DashboardOptions(), "NQ", engine.Snapshot(), null, shown);
+		var block = sections.FirstOrDefault(section => section.Title == "PROBABILITIES");
+
+		Check("dashboard shows the probabilities block", block is not null);
+		Check("the block carries the not-verified marker",
+			block!.Rows.Any(row => row.Extra == ProbabilityEngine.NotVerified));
+		Check("the block lists the shown figures",
+			block.Rows.Count(row => row.Label.StartsWith("P-")) == shown.Count);
+		Check("probabilities block can be hidden",
+			DashboardBuilder.Build(new DashboardOptions { ShowProbabilities = false }, "NQ", engine.Snapshot(), null, shown)
+				.All(section => section.Title != "PROBABILITIES"));
+
+		// --- previous day POC (R-09b) feeds P-20
+		var pocEngine = Engine();
+		var pocBar = 0;
+
+		pocEngine.Apply(
+			ProfileBar(
+				new DateTime(2026, 3, 10, 9, 31, 0),
+				20_000m,
+				10m,
+				100m, 110m, 120m, 130m, 140m, 140m, 130m, 120m, 110m, 100m),
+			pocBar++);
+		Feed(pocEngine, pocBar++, new DateTime(2026, 3, 10, 19, 0, 0), 20_040m, 20_045m, 20_035m);
+		Feed(pocEngine, pocBar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_030m, 20_040m, 20_020m);
+
+		var pocSnapshot = pocEngine.Snapshot();
+		var pocStats = ProbabilityEngine.Build(pocSnapshot);
+
+		Check("previous value area is available", pocSnapshot.PreviousValueAreaAvailable);
+		Check("previous poc comes from the previous day", pocSnapshot.PreviousPoc == 20_040m);
+		Check("the previous poc counts as tested", Stat(pocStats, "P-20").State == "DONE POC");
+	}
+
+	private static bool Has(IReadOnlyList<CourseStat> stats, string id) =>
+		stats.Any(stat => stat.Id == id);
+
+	private static CourseStat Stat(IReadOnlyList<CourseStat> stats, string id) =>
+		stats.First(stat => stat.Id == id);
 
 	private static void LongHistoryPerformance()
 	{

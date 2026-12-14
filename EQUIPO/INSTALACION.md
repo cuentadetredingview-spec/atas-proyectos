@@ -2,7 +2,7 @@
 
 ## 1. Descarga
 
-Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.1.0.0).
+Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.2.0.0).
 
 ## 2. Desbloquea el archivo
 
@@ -35,7 +35,7 @@ Get-FileHash .\SessionIntelligence.dll -Algorithm SHA256
 Debe decir:
 
 ```
-C2857EC8CD1066BFF555249457ECD885E8FACA660B95A1027E18BBA8C7F0D9E5
+517F6D455B0E75A4AB8E93299AB5C064115BD3988C9CAAA3FF9EAFFBA224EA68
 ```
 
 ## 5. Cárgalo en el gráfico
@@ -52,6 +52,9 @@ C2857EC8CD1066BFF555249457ECD885E8FACA660B95A1027E18BBA8C7F0D9E5
 - [ ] `RTH POC`, `RTH VAH`, `RTH VAL` tienen valores después de las 10:30.
 - [ ] `HALF GAP` muestra `REACHED` o `WAITING` con un precio.
 - [ ] Con un target configurado aparece la línea `T1` y la fila `TARGETS`.
+- [ ] El bloque `PROBABILITIES` abre con `COURSE REFERENCE` / `NOT VERIFIED`.
+- [ ] Cada fila del bloque se entiende sola y dice `DONE` o `NOT YET`.
+- [ ] El panel no tapa las velas ni se sale del gráfico.
 
 ## 7. Si algo falla
 

@@ -109,6 +109,31 @@ tick. Dentro de la barra en curso el value area puede quedar un tick atrás; la 
 siguiente lo corrige. El value area de una sesión abierta es provisional por naturaleza:
 cambia mientras llega volumen.
 
+## AMB-14 — Qué estadísticas del catálogo se muestran y cuáles no
+
+El catálogo tiene 23 cifras. Mostrar todas a la vez sería ruido: una cifra de Open
+Drive no dice nada si no se sabe el tipo de apertura.
+
+**Decisión.** Se muestra una cifra solo cuando su condición existe en los datos:
+
+- P-01 / P-20 solo con apertura dentro del rango anterior; P-02, P-03 y P-21 solo con
+apertura fuera.
+- P-04 con inventario en balance; P-05 y P-06 con desequilibrio.
+- P-15 solo con OVN en balance **y** tamaño normal (80–120).
+- P-19 solo cuando un PH/PL ya se testeó.
+- P-14, P-16, P-18 y P-22 solo cuando el rango que comparan ya está formado.
+- P-07 a P-13, P-17 y P-23 necesitan el tipo de apertura, la fase del día o el exceso
+  (V4 y V5). No se muestran y el catálogo dice por qué.
+
+Ninguna cifra se inventa para rellenar un bloque.
+
+## AMB-15 — P-23 no tiene fila propia
+
+P-23 (6 %) es el complemento de P-22. Pintar las dos en el mismo panel es la misma
+información dos veces, y la regla del catálogo prohíbe sumar o multiplicar
+probabilidades condicionales. **Decisión:** se muestra P-22 con su estado; P-23 queda
+en la documentación, sin fila en el dashboard.
+
 ## AMB-11 — Qué cuenta como ruptura del Overnight
 
 Los apuntes hablan de ruptura y de reingreso, sin decir si basta una mecha o hace falta

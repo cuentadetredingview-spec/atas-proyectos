@@ -31,6 +31,7 @@ public class SessionIntelligenceIndicator : Indicator
 	private List<DashboardSection> _dashboardSections = new();
 	private ChartOptions _chartOptions = new();
 	private List<TargetLevel> _targets = new();
+	private List<CourseStat> _stats = new();
 
 	public SessionIntelligenceIndicator()
 	{
@@ -157,6 +158,9 @@ public class SessionIntelligenceIndicator : Indicator
 	[Display(Name = "Show targets block", GroupName = "Dashboard", Order = 40)]
 	public bool ShowTargetsBlock { get; set; } = true;
 
+	[Display(Name = "Show probabilities block", GroupName = "Dashboard", Order = 50)]
+	public bool ShowProbabilitiesBlock { get; set; } = true;
+
 	// ------------------------------------------------------------------ targets
 
 	[Display(Name = "Target 1 price (0 = off)", GroupName = "Targets", Order = 10)]
@@ -218,6 +222,7 @@ public class SessionIntelligenceIndicator : Indicator
 		_renderedSnapshot = null;
 		_dashboardSections = new List<DashboardSection>();
 		_targets = new List<TargetLevel>();
+		_stats = new List<CourseStat>();
 	}
 
 	protected override void OnCalculate(int bar, decimal value)
@@ -272,8 +277,14 @@ public class SessionIntelligenceIndicator : Indicator
 		if (!ReferenceEquals(_renderedSnapshot, _snapshot))
 		{
 			_chartOptions = BuildChartOptions();
+			_stats = ProbabilityEngine.Build(_snapshot);
 			_dashboardSections = ShowDashboard
-				? DashboardBuilder.Build(BuildDashboardOptions(), InstrumentInfo?.Instrument ?? string.Empty, _snapshot, _targets)
+				? DashboardBuilder.Build(
+					BuildDashboardOptions(),
+					InstrumentInfo?.Instrument ?? string.Empty,
+					_snapshot,
+					_targets,
+					_stats)
 				: new List<DashboardSection>();
 			_renderedSnapshot = _snapshot;
 		}
@@ -291,6 +302,7 @@ public class SessionIntelligenceIndicator : Indicator
 		ShowStatus = ShowStatusBlock,
 		ShowRanges = ShowRangesBlock,
 		ShowContext = ShowContextBlock,
+		ShowProbabilities = ShowProbabilitiesBlock,
 		ShowTargets = ShowTargetsBlock
 	};
 

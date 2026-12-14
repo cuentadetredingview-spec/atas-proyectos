@@ -3,9 +3,9 @@
 Indicador para **ATAS X** (NQ / MNQ) que dibuja las sesiones de la metodología y muestra
 un dashboard de contexto de mercado.
 
-Proyecto en curso, por versiones. **Esta entrega es la V1**: sesiones, rangos, niveles,
-dibujo y dashboard. Las probabilidades, escenarios y targets están diseñados y
-documentados, todavía no programados.
+Proyecto en curso, por versiones. **Esta entrega es la V3**: sesiones, rangos, niveles,
+dibujo, value area del RTH, targets manuales, Half GAP y el motor de probabilidades del
+curso. Los escenarios (fase, tipos de apertura, tipos de día) llegan en V4.
 
 ## Estado por versiones
 
@@ -13,7 +13,7 @@ documentados, todavía no programados.
 |---|---|---|
 | **V1** | OVN, IB, ORB, PH/PL/PC, GAP, inventario OVN (por volumen), POC del OVN, ruptura y reingreso del OVN, rectángulos, líneas, etiquetas, dashboard (3 bloques), ajustes de horarios | **hecho** |
 | **V2** | POC/VAH/VAL del RTH en gráfico y dashboard, targets manuales T1–T3 por precio o distancia, Half GAP como evento propio | **hecho** |
-| V3 | Motor de probabilidades: catálogo del curso + estadísticas empíricas con N real | pendiente |
+| **V3** | Motor de probabilidades: las cifras del catálogo que aplican al contexto, con marca `COURSE REFERENCE — NOT VERIFIED` y estado `DONE` / `NOT YET`; POC/VAH/VAL del día anterior | **hecho** |
 | V4 | Escenarios (fase, tipos de apertura, Normal Variation, Normal Day, Neutral Day), targets automáticos | pendiente |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
 
@@ -54,8 +54,9 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-161 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
-value area del RTH, targets manuales, Half GAP, dashboard y cinco sesiones completas.
+202 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+value area del RTH, targets manuales, Half GAP, motor de probabilidades, POC del día
+anterior, dashboard y cinco sesiones completas.
 
 ## Instalar sin compilar (DLL listo)
 
@@ -87,8 +88,11 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.16 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.16.689`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.1.0.0, 69 120 bytes.
-**SHA-256:** `c2857ec8cd1066bff555249457ecd885e8faca660b95a1027e18bba8c7f0d9e5`
+**Versión del archivo:** 1.2.0.0, 74 752 bytes.
+**SHA-256:** `9a038a74f72ff41cf0b15032e59ad7f03ea96050a7ed6cd4f8f5084261ee998e`
+
+La compilación es reproducible: dos compilaciones limpias del mismo código dan el
+mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).
 
 Si el archivo se descargó del navegador, Windows puede marcarlo: botón derecho →
 Propiedades → **Desbloquear**. Un DLL marcado no carga en ATAS.
@@ -123,6 +127,7 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 | Targets | Target 1–3 distance in points (0 = off) | 0 |
 | Targets | Distance anchor | RthOpen (o CurrentPrice) |
 | Dashboard | Show targets block | sí |
+| Dashboard | Show probabilities block | sí |
 | Reference metrics | OVN normal 80–120, máximo citado 130 | configurable |
 | Behavioral notes | Ruptura del OVN = cierre fuera de ONH/ONL; reingreso = cierre de vuelta dentro | fijo, ver AMB-11 |
 | Reference metrics | IB normal 120–150, grande 180 | configurable |
@@ -136,8 +141,11 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 - **RTH:** el cierre por defecto es 16:00 NY. Los apuntes también describen la
   liquidación 15:30–16:10; ver `docs/02-ambiguedades.md` (AMB-01).
 - **Estadísticas del curso:** ninguna cifra de los apuntes está verificada con datos.
-  Cuando se muestren (V3) llevarán la etiqueta `COURSE REFERENCE — NOT INDEPENDENTLY
-  VERIFIED`.
+  El bloque `PROBABILITIES` abre siempre con `COURSE REFERENCE` / `NOT VERIFIED`. Una
+  cifra solo se pinta si su condición existe (ver AMB-14), y el estado `DONE` / `NOT YET`
+  describe el día, no cambia la cifra.
+- **POC del día anterior:** sale del perfil del RTH cerrado. Si el gráfico no trae
+  volumen por precio, no hay POC del día anterior y P-20/P-21 usan solo el cierre.
 - **No envía órdenes.** Es una herramienta de lectura de mercado.
 - El indicador dibuja la sesión activa y los niveles del día anterior. No dibuja
   sesiones antiguas al navegar hacia atrás.

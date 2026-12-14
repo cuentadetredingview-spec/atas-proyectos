@@ -1,0 +1,254 @@
+using System.Globalization;
+
+namespace SessionIntelligence.Core;
+
+/// <summary>
+/// One figure of the course catalog. The value is a reference from the course,
+/// never a measured result and never a chance of winning.
+/// </summary>
+public sealed class CourseStat
+{
+	public CourseStat(
+		string id,
+		string eventName,
+		string value,
+		string state = "",
+		DashboardTone tone = DashboardTone.Normal)
+	{
+		Id = id;
+		Event = eventName;
+		Value = value;
+		State = state;
+		Tone = tone;
+	}
+
+	/// <summary>Catalog identifier, for example <c>P-14</c>.</summary>
+	public string Id { get; }
+
+	/// <summary>The event the figure talks about, in a few words.</summary>
+	public string Event { get; }
+
+	/// <summary>Figure from the course, with its unit, for example <c>76 %</c>.</summary>
+	public string Value { get; }
+
+	/// <summary>What the market already did, when it can be measured: DONE / NOT YET.</summary>
+	public string State { get; }
+
+	public DashboardTone Tone { get; }
+
+	public string Label => Id + " " + Event;
+
+	public int Order => int.TryParse(Id.AsSpan(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var order)
+		? order
+		: int.MaxValue;
+}
+
+/// <summary>
+/// Selects the course statistics that apply to the current context and marks
+/// whether the event already happened. A statistic whose condition is missing is
+/// not shown at all: an unconditional figure would claim a context the market
+/// does not have.
+/// </summary>
+public static class ProbabilityEngine
+{
+	/// <summary>Marker required by the course rules for every figure.</summary>
+	public const string NotVerified = "NOT VERIFIED";
+
+	public static List<CourseStat> Build(SessionSnapshot snapshot)
+	{
+		var stats = new List<CourseStat>();
+
+		// The catalog speaks about the RTH session: nothing to show before it opens.
+		if (snapshot is null || !snapshot.SessionsValid || snapshot.RthOpen is null)
+			return stats;
+
+		AddOpening(snapshot, stats);
+		AddInventory(snapshot, stats);
+		AddExtremes(snapshot, stats);
+		AddGap(snapshot, stats);
+
+		stats.Sort((left, right) => left.Order.CompareTo(right.Order));
+
+		return stats;
+	}
+
+	// ------------------------------------------------------------------ opening
+
+	private static void AddOpening(SessionSnapshot snapshot, List<CourseStat> stats)
+	{
+		switch (snapshot.Opening)
+		{
+			case OpeningLocation.Inside:
+				Add(stats, "P-01", "OPEN INSIDE PREV", "64-70 %");
+				AddPreviousLevel(snapshot, stats, "P-20", "86 %");
+
+				break;
+
+			case OpeningLocation.AboveRange:
+			case OpeningLocation.BelowRange:
+				Add(stats, "P-02", "OPEN OUTSIDE PREV", "36 %");
+				Add(
+					stats,
+					"P-03",
+					"REENTER PREV RANGE",
+					"76 %",
+					Reentered(snapshot) ? "DONE" : "NOT YET",
+					Reentered(snapshot) ? DashboardTone.Bull : DashboardTone.Muted);
+				AddPreviousLevel(snapshot, stats, "P-21", "55 %");
+
+				break;
+		}
+	}
+
+	/// <summary>
+	/// P-20 and P-21: the previous close and the previous day POC. When the
+	/// profile of the previous day is not available, only the close is checked
+	/// and the label says so.
+	/// </summary>
+	private static void AddPreviousLevel(
+		SessionSnapshot snapshot,
+		List<CourseStat> stats,
+		string id,
+		string value)
+	{
+		if (!snapshot.PreviousRth.IsFormed)
+			return;
+
+		var high = snapshot.Rth.High;
+		var low = snapshot.Rth.Low;
+		var close = snapshot.PreviousClose is { } previousClose && Touched(high, low, previousClose);
+		var poc = snapshot.PreviousPoc is { } previousPoc && Touched(high, low, previousPoc);
+
+		var level = (close, poc) switch
+		{
+			(true, true) => "DONE BOTH",
+			(true, false) => "DONE CLOSE",
+			(false, true) => "DONE POC",
+			_ => "NOT YET"
+		};
+
+		Add(stats, id, "PREV CLOSE/POC", value, level, level == "NOT YET" ? DashboardTone.Muted : DashboardTone.Bull);
+	}
+
+	private static bool Reentered(SessionSnapshot snapshot)
+	{
+		if (!snapshot.PreviousRth.IsFormed)
+			return false;
+
+		return snapshot.Opening switch
+		{
+			OpeningLocation.AboveRange => snapshot.Rth.Low <= snapshot.PreviousRth.High,
+			OpeningLocation.BelowRange => snapshot.Rth.High >= snapshot.PreviousRth.Low,
+			_ => false
+		};
+	}
+
+	// ---------------------------------------------------------------- inventory
+
+	private static void AddInventory(SessionSnapshot snapshot, List<CourseStat> stats)
+	{
+		switch (snapshot.OvernightShape)
+		{
+			case ProfileShape.Balance:
+				Add(stats, "P-04", "OVN IN BALANCE", "75 %");
+
+				// P-15 only speaks about a balanced overnight of a normal size.
+				if (snapshot.OvernightSizeClass == RangeSizeClass.Normal && snapshot.Overnight.IsComplete)
+				{
+					var both = BothOvernightExtremesTested(snapshot);
+
+					Add(
+						stats,
+						"P-15",
+						"CONTRARY OVN EXTREME",
+						"28 %",
+						both ? "DONE" : "NOT YET",
+						both ? DashboardTone.Bull : DashboardTone.Muted);
+				}
+
+				break;
+
+			case ProfileShape.ImbalanceBullish:
+			case ProfileShape.ImbalanceBearish:
+				Add(stats, "P-05", "OVN IMBALANCED", "25 %");
+				Add(stats, "P-06", "INVENTORY CORRECTION", "75 %");
+
+				break;
+		}
+	}
+
+	// ----------------------------------------------------------------- extremes
+
+	private static void AddExtremes(SessionSnapshot snapshot, List<CourseStat> stats)
+	{
+		if (snapshot.Overnight.IsFormed && snapshot.Overnight.IsComplete)
+		{
+			var tested = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.High)
+				|| Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.Low);
+
+			Add(stats, "P-14", "OVN EXTREME TESTED", "97 %", tested ? "DONE" : "NOT YET",
+				tested ? DashboardTone.Bull : DashboardTone.Muted);
+		}
+
+		if (snapshot.InitialBalance.IsFormed && snapshot.InitialBalance.IsComplete)
+		{
+			var tested = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.InitialBalance.High)
+				|| Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.InitialBalance.Low);
+
+			Add(stats, "P-16", "IB EXTREME TESTED", "96 %", tested ? "DONE" : "NOT YET",
+				tested ? DashboardTone.Bull : DashboardTone.Muted);
+		}
+
+		if (!snapshot.PreviousRth.IsFormed)
+			return;
+
+		var high = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.PreviousRth.High);
+		var low = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.PreviousRth.Low);
+		var any = high || low;
+
+		Add(stats, "P-18", "PH/PL TESTED", "76 %", any ? "DONE" : "NOT YET",
+			any ? DashboardTone.Bull : DashboardTone.Muted);
+
+		// P-19 is the contrary extreme: it needs one side already tested.
+		if (any)
+		{
+			Add(stats, "P-19", "CONTRARY PH/PL", "11 %", high && low ? "DONE" : "NOT YET",
+				high && low ? DashboardTone.Bull : DashboardTone.Muted);
+		}
+	}
+
+	// ---------------------------------------------------------------------- gap
+
+	private static void AddGap(SessionSnapshot snapshot, List<CourseStat> stats)
+	{
+		if (!snapshot.Gap.IsValid)
+			return;
+
+		Add(
+			stats,
+			"P-22",
+			"HALF GAP REACHED",
+			"94 %",
+			snapshot.Gap.HalfGapReached ? "DONE" : "NOT YET",
+			snapshot.Gap.HalfGapReached ? DashboardTone.Bull : DashboardTone.Muted);
+	}
+
+	// ------------------------------------------------------------------ helpers
+
+	private static bool BothOvernightExtremesTested(SessionSnapshot snapshot) =>
+		Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.High)
+		&& Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.Low);
+
+	/// <summary>The RTH range reached the level at some point.</summary>
+	private static bool Touched(decimal high, decimal low, decimal level) =>
+		level <= high && level >= low;
+
+	private static void Add(
+		List<CourseStat> stats,
+		string id,
+		string eventName,
+		string value,
+		string state = "",
+		DashboardTone tone = DashboardTone.Normal) =>
+		stats.Add(new CourseStat(id, eventName, value, state, tone));
+}

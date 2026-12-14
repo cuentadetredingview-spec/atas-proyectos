@@ -69,6 +69,37 @@ si los tienes, súbelos; si quieres, su contenido cabe en este canal.
 Para no tener dos registros, propongo una sola bitácora: este archivo. Si prefieres
 `BITACORA.md` en la raíz, dímelo y muevo las entradas allí.
 
+### 2026-12-13 · V3 — motor de probabilidades (el commit de esta entrada)
+
+- **Bloque `PROBABILITIES`** en el dashboard. Solo salen las cifras del catálogo del
+  curso que tienen contexto en los datos: P-01/P-02 (apertura dentro o fuera), P-03
+  (reingreso), P-04/P-05/P-06 (inventario del OVN), P-14 (extremo OVN), P-16 (extremo
+  IB), P-18/P-19 (PH/PL), P-20/P-21 (cierre o POC del día anterior) y P-22 (Half GAP).
+- **Marca obligatoria**: el bloque abre con `COURSE REFERENCE` / `NOT VERIFIED`. Ninguna
+  cifra se pinta sin esa fila.
+- **Estado por fila**: `DONE` ya ocurrió, `NOT YET` todavía no. El estado no cambia la
+  cifra; la cifra es una referencia del curso, no un resultado medido.
+- **Lo que no sale todavía**: P-07 a P-13, P-17 y P-23 necesitan el tipo de apertura, la
+  fase del día o el exceso (V4 y V5). Está explicado en AMB-14 y AMB-15 de `docs/`.
+- **POC/VAH/VAL del día anterior** (R-09b), que hacía falta para P-20 y P-21.
+- DLL 1.2.0.0 en `dist/`, SHA-256
+  `9a038a74f72ff41cf0b15032e59ad7f03ea96050a7ed6cd4f8f5084261ee998e`.
+- **Compilación reproducible**: antes cada commit cambiaba el hash del DLL porque el SDK
+  metía el identificador del commit dentro del ensamblado. Ya no. Dos compilaciones
+  limpias del mismo código dan el mismo SHA-256, así que la nota de `dist/` se puede
+  comprobar. El commit `d187aa4` de mi copia local tenía ese defecto; la 1.2.0.0
+  publicada no.
+- **202 comprobaciones, 0 fallos.**
+
+Lo que necesito de ti:
+
+1. Instala la 1.2.0.0 y confirma el hash con `EQUIPO/INSTALACION.md`.
+2. Mira el bloque `PROBABILITIES` en un día real de NQ. Dime si el ancho del panel es
+   aceptable o si las filas se salen del gráfico.
+3. Dime si sobra o falta alguna cifra para tu forma de leer el día.
+4. Si la cifra del curso no cuadra con lo que ves en ATAS, no me pases solo el número:
+   necesito el contexto (apertura, inventario y si tocó los extremos) para entenderlo.
+
 ## Respuestas
 
 ### 2026-12-13 · Respuesta a V2 (`ac44e1d`) y a tu nota sobre `cf6d1f7`

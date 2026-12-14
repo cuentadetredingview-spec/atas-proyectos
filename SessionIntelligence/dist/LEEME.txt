@@ -2,9 +2,9 @@ SESSION INTELLIGENCE — ATAS
 ===========================
 
 Archivo: SessionIntelligence.dll
-Version: 1.1.0.0   (V2: value area del RTH, targets manuales, Half GAP)
-Tamano:  69 120 bytes
-SHA-256: c2857ec8cd1066bff555249457ecd885e8faca660b95a1027e18bba8c7f0d9e5
+Version: 1.2.0.0   (V3: motor de probabilidades del curso)
+Tamano:  74 752 bytes
+SHA-256: 9a038a74f72ff41cf0b15032e59ad7f03ea96050a7ed6cd4f8f5084261ee998e
 Requisito: ATAS 8.0.16 o mas nuevo (compilado contra ATAS.Indicators 8.0.16.689)
 
 DONDE COPIARLO
@@ -33,13 +33,24 @@ izquierda) y elige este archivo.
 Luego, en el grafico de NQ o MNQ, abre la lista de indicadores y agrega
 "Session Intelligence". Esta en el grupo Clusters / Profiles / Levels.
 
+NOVEDADES DE LA V3
+------------------
+- Bloque PROBABILITIES en el dashboard. Solo salen las cifras del curso que
+  corresponden al contexto del dia: apertura dentro o fuera del rango anterior,
+  inventario del Overnight, extremos OVN / IB / PH / PL ya testeados y Half GAP.
+- El bloque abre siempre con COURSE REFERENCE / NOT VERIFIED. Son referencias del
+  curso, no resultados medidos en ATAS.
+- Cada fila dice que hizo el mercado: DONE (ya ocurrio), NOT YET (todavia no).
+- POC, VAH y VAL del dia anterior, usados por las cifras P-20 y P-21.
+- Compilacion reproducible: dos compilaciones limpias del mismo codigo dan el mismo
+  hash. Puedes comprobarlo tu mismo con el comando de arriba.
+- Ajuste nuevo: "Show probabilities block", en el grupo Dashboard.
+
 NOVEDADES DE LA V2
 ------------------
 - POC, VAH y VAL del RTH dibujados en el grafico y en el dashboard.
-- POC del Overnight como linea aparte.
 - Tres targets manuales, por precio o por distancia en puntos (ancla configurable).
-- Half GAP como evento propio: linea "HG" en el grafico y fila "HALF GAP" en el dashboard.
-  El asterisco en "HG*" significa que el precio ya alcanzo el 50 % del gap.
+- Half GAP como evento propio: linea "HG" en el grafico y fila "HALF GAP".
 
 SI NO APARECE
 -------------
@@ -51,8 +62,9 @@ SI NO APARECE
 QUE HACE Y QUE NO
 -----------------
 Muestra el Overnight, el Initial Balance, el Opening Range, los niveles del dia anterior,
-el value area del RTH, el gap y los targets manuales, con un dashboard de contexto.
+el value area del RTH, el gap, los targets manuales y las cifras del curso que aplican,
+con un dashboard de contexto.
 
 No envia ordenes. Es una herramienta de lectura de mercado.
-La logica tiene 161 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
+La logica tiene 202 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
 nadie lo ha visto todavia en un grafico real.

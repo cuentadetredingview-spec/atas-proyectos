@@ -88,6 +88,9 @@ public sealed class SessionEngine
 			Rth = state.Rth,
 			PreviousRth = state.PreviousRth,
 			PreviousClose = state.PreviousClose,
+			PreviousPoc = state.PreviousPoc,
+			PreviousValueAreaHigh = state.PreviousValueAreaHigh,
+			PreviousValueAreaLow = state.PreviousValueAreaLow,
 			LastClose = state.LastClose,
 			Opening = state.Opening,
 			RthOpen = state.RthOpen,
@@ -155,6 +158,9 @@ public sealed class SessionEngine
 	{
 		var previousRange = _state.PreviousRth;
 		var previousClose = _state.PreviousClose;
+		var previousPoc = _state.PreviousPoc;
+		var previousValueAreaHigh = _state.PreviousValueAreaHigh;
+		var previousValueAreaLow = _state.PreviousValueAreaLow;
 
 		if (_state.Rth.IsFormed)
 		{
@@ -162,13 +168,26 @@ public sealed class SessionEngine
 			finished.IsComplete = true;
 			previousRange = finished;
 			previousClose = _state.LastRthClose;
+
+			// The profile of the finished day, for the previous POC / value area.
+			var previousProfile = _classifier.Analyze(_state.ProfileRth, _state.Rth.High, _state.Rth.Low);
+
+			if (previousProfile.HasValue)
+			{
+				previousPoc = previousProfile.Poc;
+				previousValueAreaHigh = previousProfile.ValueAreaHigh;
+				previousValueAreaLow = previousProfile.ValueAreaLow;
+			}
 		}
 
 		_state = new DayState
 		{
 			RthDate = date,
 			PreviousRth = previousRange,
-			PreviousClose = previousClose
+			PreviousClose = previousClose,
+			PreviousPoc = previousPoc,
+			PreviousValueAreaHigh = previousValueAreaHigh,
+			PreviousValueAreaLow = previousValueAreaLow
 		};
 	}
 
@@ -423,6 +442,9 @@ public sealed class SessionEngine
 		public decimal LastRthClose;
 		public decimal LastClose;
 		public decimal? PreviousClose;
+		public decimal? PreviousPoc;
+		public decimal? PreviousValueAreaHigh;
+		public decimal? PreviousValueAreaLow;
 		public decimal? RthOpen;
 		public decimal RthExtremeHigh = decimal.MinValue;
 		public decimal RthExtremeLow = decimal.MaxValue;
@@ -478,6 +500,9 @@ public sealed class SessionEngine
 			LastRthClose = LastRthClose,
 			LastClose = LastClose,
 			PreviousClose = PreviousClose,
+			PreviousPoc = PreviousPoc,
+			PreviousValueAreaHigh = PreviousValueAreaHigh,
+			PreviousValueAreaLow = PreviousValueAreaLow,
 			RthOpen = RthOpen,
 			RthExtremeHigh = RthExtremeHigh,
 			RthExtremeLow = RthExtremeLow,

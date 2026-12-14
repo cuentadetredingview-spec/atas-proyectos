@@ -12,7 +12,8 @@ public static class DashboardBuilder
 		DashboardOptions options,
 		string instrument,
 		SessionSnapshot snapshot,
-		IReadOnlyList<TargetLevel>? targets = null)
+		IReadOnlyList<TargetLevel>? targets = null,
+		IReadOnlyList<CourseStat>? stats = null)
 	{
 		var sections = new List<DashboardSection>();
 
@@ -25,10 +26,29 @@ public static class DashboardBuilder
 		if (options.ShowContext)
 			sections.Add(BuildContext(snapshot));
 
+		if (options.ShowProbabilities && stats is { Count: > 0 } course)
+			sections.Add(BuildProbabilities(course));
+
 		if (options.ShowTargets && targets is { Count: > 0 } defined)
 			sections.Add(BuildTargets(defined));
 
 		return sections;
+	}
+
+	/// <summary>
+	/// Course figures, always under the not-verified marker. Each row is the event
+	/// plus its number, never "chance to win".
+	/// </summary>
+	private static DashboardSection BuildProbabilities(IReadOnlyList<CourseStat> stats)
+	{
+		var section = new DashboardSection("PROBABILITIES");
+
+		section.Add("COURSE REFERENCE", string.Empty, ProbabilityEngine.NotVerified, DashboardTone.Warn);
+
+		foreach (var stat in stats)
+			section.Add(stat.Label, stat.Value, stat.State, stat.Tone);
+
+		return section;
 	}
 
 	private static DashboardSection BuildTargets(IReadOnlyList<TargetLevel> targets)

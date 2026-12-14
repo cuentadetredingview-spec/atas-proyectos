@@ -42,6 +42,12 @@ pequeña (8,5 por defecto) y un color reservado solo para estados con significad
 │ HALF GAP                     REACHED  21 330.00
 │ BAR SIZE                                 1 MIN
 ├────────────────────────────────────────────────┤
+│ PROBABILITIES                                  │
+│ COURSE REFERENCE                NOT VERIFIED   │  ← fila fija, ámbar
+│ P-01 OPEN INSIDE PREV     64-70 %  DONE CLOSE  │
+│ P-18 PH/PL TESTED            76 %     NOT YET  │
+│ P-22 HALF GAP REACHED        94 %        DONE  │
+├────────────────────────────────────────────────┤
 │ TARGETS                                        │
 │ T1                              21 345.25   181T WAIT
 │ T2                              21 400.00   364T WAIT
@@ -60,7 +66,7 @@ esquemática.)
 | 2. SESSION RANGES | hecho (OVN, IB, ORB, PREV + precio frente a cada rango + POC/VAH/VAL del RTH) |
 | 3. MARKET CONTEXT | hecho (apertura, inventario OVN, ruptura y reingreso del OVN, tamaño, GAP y mitad del GAP, tamaño de barra, avisos) |
 | 4. ACTIVE SCENARIO | V4 |
-| 5. PROBABILITY STATISTICS | V3, con el catálogo ya definido en `01-reglas-programables.md` |
+| 5. PROBABILITY STATISTICS | hecho: bloque `PROBABILITIES` con las cifras del catálogo que aplican al contexto, siempre bajo `COURSE REFERENCE — NOT VERIFIED` |
 | 6. TARGETS | hecho para manuales (T1–T3, precio o distancia, estado pendiente/alcanzado). Automáticos en V4. |
 | 7. CONFIRMATIONS | V4–V5 |
 
@@ -90,6 +96,7 @@ neutro. Opacidad del relleno 18 % por defecto.
 | Show status block | sí |
 | Show ranges block | sí |
 | Show context block | sí |
+| Show probabilities block | sí |
 | Show targets block | sí |
 
 Cada bloque se apaga sin afectar a los demás. Si el ancho del panel supera el del
@@ -97,11 +104,17 @@ gráfico, el panel se recorta al ancho disponible.
 
 ## 5. Reglas de contenido
 
-- Una cifra del curso nunca aparece sola: lleva la etiqueta del evento (V3).
+- Una cifra del curso nunca aparece sola: lleva la etiqueta del evento y el bloque
+  empieza con `COURSE REFERENCE` / `NOT VERIFIED`.
+- Una cifra solo se pinta si su condición existe. P-07…P-13, P-17 y P-23 esperan a V4
+  y V5 (ver AMB-14 y AMB-15).
+- El estado de cada fila (`DONE`, `NOT YET`) describe el día en curso. No cambia la cifra:
+  la cifra es una referencia del curso, no un resultado medido en ATAS.
 - `UNDETERMINED` es una respuesta válida y se usa mientras falte la regla.
 - `-` significa «sin datos», no «cero».
 - Configuración imposible (por ejemplo, inicio del RTH después de su fin): el dashboard
   muestra `CHECK SESSION HOURS` y no se calcula ningún rango.
-- Los valores sin confirmar del curso llevarán `COURSE REFERENCE — NOT INDEPENDENTLY
-  VERIFIED` (V3).
+- Los valores sin confirmar del curso llevan `COURSE REFERENCE — NOT INDEPENDENTLY
+  VERIFIED`. En el panel se abrevia a `COURSE REFERENCE` + `NOT VERIFIED` para no
+  romper el ancho; el texto completo está en el log y en esta documentación.
 - Sin gráficos ni decoración dentro del panel.

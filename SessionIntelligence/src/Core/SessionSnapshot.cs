@@ -61,6 +61,15 @@ public sealed class SessionSnapshot
 	public SessionRange PreviousRth { get; init; } = SessionRange.Create("PREV");
 
 	public decimal? PreviousClose { get; init; }
+
+	/// <summary>POC of the previous RTH session, when its profile was built.</summary>
+	public decimal? PreviousPoc { get; init; }
+
+	public decimal? PreviousValueAreaHigh { get; init; }
+
+	public decimal? PreviousValueAreaLow { get; init; }
+
+	public bool PreviousValueAreaAvailable => PreviousPoc is not null;
 	public decimal LastClose { get; init; }
 
 	public OpeningLocation Opening { get; init; }

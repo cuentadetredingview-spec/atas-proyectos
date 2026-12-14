@@ -6,6 +6,7 @@ public sealed class DashboardOptions
 	public bool ShowStatus { get; set; } = true;
 	public bool ShowRanges { get; set; } = true;
 	public bool ShowContext { get; set; } = true;
+	public bool ShowProbabilities { get; set; } = true;
 	public bool ShowTargets { get; set; } = true;
 }
 

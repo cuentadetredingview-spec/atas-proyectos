@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 161 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 202 comprobaciones, 0 fallos.**
 
 > En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
 > aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde
@@ -37,6 +37,8 @@ alguna falla. **Estado actual: 161 comprobaciones, 0 fallos.**
 | 9. Cambios de temporalidad | mediana de duración de barra; aviso `TF TOO LARGE` con barras de 1 h | probado |
 | 10. Actualización del dashboard | texto generado desde el snapshot; bloques ocultables | probado |
 | 11. Proyección de targets | target por precio, por distancia con dos anclas, distancia en puntos y ticks, estado alcanzado, target vacío ignorado | probado (V2) |
+| 12. Motor de probabilidades | sin RTH no hay cifras; P-01/P-20 dentro y P-02/P-03/P-21 fuera; P-04 con balance y P-05/P-06 con desequilibrio; P-15 solo con balance normal; P-14/P-16/P-18/P-19/P-22 con estado DONE/NOT YET; cifras que necesitan V4 fuera del panel; orden por catálogo; marca `NOT VERIFIED` presente; bloque ocultable | probado (V3) |
+| 13. POC del día anterior | POC/VAH/VAL del perfil del RTH cerrado, estado `DONE POC` en P-20 | probado (V3) |
 | 12. Detección de escenarios | V4 | pendiente |
 | 13. Ausencia de repintado indebido | misma barra recalculada 3 veces da los mismos valores; barra antigua reinicia el día | probado |
 | 14. Rendimiento con muchas barras | 14 520 barras de 1 min en 46 ms, sin ATAS (medido en esta máquina; antes de la mejora del perfil: 68 ms) | medido fuera de ATAS |

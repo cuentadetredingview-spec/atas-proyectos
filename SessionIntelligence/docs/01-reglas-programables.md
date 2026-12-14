@@ -32,7 +32,7 @@ ver `02-ambiguedades.md`.
 | R-07 | Posición del precio respecto a ONH/ONL, IBH/IBL, ORH/ORL | V1 |
 | R-08 | POC y value area (70 %) del Overnight, con volumen por precio | V1 |
 | R-09 | POC / VAH / VAL del RTH (se rehace en cada barra nueva) | **V2** |
-| R-09b | POC / VAH / VAL del día anterior | V3 |
+| R-09b | POC / VAH / VAL del día anterior (perfil del día RTH cerrado) | **V3** |
 | R-10 | Rupturas, reingresos y aceptación fuera de rango | V4 |
 | R-11 | Extensiones IB / OVN / ORB / measured move | V4 |
 | R-12 | Poor high/low, weak high/low, excess | V5 |
@@ -73,29 +73,29 @@ empírico (V3) tenga muestras, se mostrarán por separado y nunca se mezclarán.
 
 | ID | Evento | Condición / contexto | Valor | Estado |
 |---|---|---|---:|---|
-| P-01 | Abrir dentro del rango RTH anterior | — | 64–70 % | V3 |
-| P-02 | Abrir fuera del rango RTH anterior | — | 36 % | V3 |
-| P-03 | Reingresar al rango tras abrir fuera | condicional al escenario | 76 % | V3 |
-| P-04 | Overnight en balance | inventario D | 75 % | V3 |
-| P-05 | Overnight en desequilibrio | inventario P o b | 25 % | V3 |
-| P-06 | Corrección del inventario | tras OVN desequilibrado | 75 % | V3 |
-| P-07 | Open Drive | sesión RTH | 33 % | V3 |
-| P-08 | Open Rejection Reverse | sesión RTH | 22 % | V3 |
-| P-09 | Open Auction | sesión RTH | *pendiente en los apuntes* | V3 + AMB-05 |
-| P-10 | Trend Day | sesión completa | 4 % | V3 |
-| P-11 | Estructuras rotacionales | sesión completa | 96 % | V3 |
-| P-12 | Normal Variation Day | 3 filtros | 42 % promedio | V3 |
-| P-13 | Confianza del exceso de apertura para techo/suelo | — | 79 % | V3 |
-| P-14 | Al menos un extremo OVN testeado en RTH | — | 97 % | V3 |
-| P-15 | Extremo OVN contrario testeado | OVN en balance, 80–120 pts (máx. 130) | 28 % | V3 |
-| P-16 | Al menos un extremo IB testeado | tras la primera hora | 96 % | V3 |
-| P-17 | Extremo IB contrario testeado | Open Auction + poor high/low contrario | 21 % | V3 |
-| P-18 | Al menos un PH/PL testeado | — | 76 % | V3 |
-| P-19 | PH/PL contrario testeado | — | 11 % | V3 |
-| P-20 | Testear cierre RTH anterior o POC | dentro del rango | 86 % | V3 |
-| P-21 | Testear cierre RTH anterior o POC | fuera del rango | 55 % | V3 |
-| P-22 | Alcanzar Half GAP al intentar cerrar el gap | desde fuera | 94 % | V3 |
-| P-23 | Fallo de Half GAP por pocos ticks | complemento de P-22 | 6 % | V3 |
+| P-01 | Abrir dentro del rango RTH anterior | — | 64–70 % | **V3** |
+| P-02 | Abrir fuera del rango RTH anterior | — | 36 % | **V3** |
+| P-03 | Reingresar al rango tras abrir fuera | condicional al escenario | 76 % | **V3** |
+| P-04 | Overnight en balance | inventario D | 75 % | **V3** |
+| P-05 | Overnight en desequilibrio | inventario P o b | 25 % | **V3** |
+| P-06 | Corrección del inventario | tras OVN desequilibrado | 75 % | **V3** |
+| P-07 | Open Drive | sesión RTH | 33 % | V4 (necesita el tipo de apertura, C-03) |
+| P-08 | Open Rejection Reverse | sesión RTH | 22 % | V4 (necesita C-03) |
+| P-09 | Open Auction | sesión RTH | *pendiente en los apuntes* | V4 + AMB-05 |
+| P-10 | Trend Day | sesión completa | 4 % | V4 (necesita la fase, C-04) |
+| P-11 | Estructuras rotacionales | sesión completa | 96 % | V4 (necesita C-04) |
+| P-12 | Normal Variation Day | 3 filtros | 42 % promedio | V4 (necesita C-08) |
+| P-13 | Confianza del exceso de apertura para techo/suelo | — | 79 % | V5 (necesita el exceso, R-12) |
+| P-14 | Al menos un extremo OVN testeado en RTH | — | 97 % | **V3** |
+| P-15 | Extremo OVN contrario testeado | OVN en balance, 80–120 pts (máx. 130) | 28 % | **V3** |
+| P-16 | Al menos un extremo IB testeado | tras la primera hora | 96 % | **V3** |
+| P-17 | Extremo IB contrario testeado | Open Auction + poor high/low contrario | 21 % | V4 + V5 (necesita C-03 y R-12) |
+| P-18 | Al menos un PH/PL testeado | — | 76 % | **V3** |
+| P-19 | PH/PL contrario testeado | — | 11 % | **V3** |
+| P-20 | Testear cierre RTH anterior o POC | dentro del rango | 86 % | **V3** |
+| P-21 | Testear cierre RTH anterior o POC | fuera del rango | 55 % | **V3** |
+| P-22 | Alcanzar Half GAP al intentar cerrar el gap | desde fuera | 94 % | **V3** |
+| P-23 | Fallo de Half GAP por pocos ticks | complemento de P-22 | 6 % | documentado, sin fila propia (AMB-15) |
 
 Reglas de presentación obligatorias para P-01…P-23:
 
@@ -104,6 +104,11 @@ Reglas de presentación obligatorias para P-01…P-23:
 2. P-15, P-17 y P-19 son **condicionales**: si falta la condición, no se muestran.
 3. No se multiplican probabilidades condicionales.
 4. Una frecuencia histórica no es una garantía de movimiento futuro.
+5. El bloque `PROBABILITIES` lleva siempre la fila `COURSE REFERENCE` con el valor
+   `NOT VERIFIED`. La cifra nunca se pinta sin esa marca.
+6. Cada fila dice qué hizo el mercado hasta ahora: `DONE` (el evento ya ocurrió),
+   `NOT YET` (todavía no) o vacío (el evento todavía no se puede medir). `DONE` no
+   cambia la cifra: la cifra es una referencia, no un resultado del día.
 
 ## F. Targets
 

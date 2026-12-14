@@ -20,7 +20,7 @@ El diseño del prompt (§2) se reparte así:
 | A. Session Engine | **V1 hecho** | `src/Core/SessionEngine.cs`, `SessionClock.cs`, `SessionRange.cs` |
 | B. Level Engine | **V1 parcial** (OVN, IB, ORB, PH/PL/PC, POC*) | `src/Core/SessionEngine.cs` + `src/Chart/ChartProjection.cs` |
 | C. Market Context Engine | V1 mínimo (sesión, apertura dentro/fuera, inventario OVN). Fase balance/trend → V4 | `src/Core/ProfileClassifier.cs`, `DashboardBuilder.cs` |
-| D. Probability Engine | V3 (catálogo de reglas ya documentado en `01-reglas-programables.md`) | — |
+| D. Probability Engine | V3: `ProbabilityEngine` lee el snapshot y devuelve las cifras del catálogo que aplican. Sin ATAS, sin estado | hecho |
 | E. Scenario Engine | V4 | — |
 | F. Target Engine | V2 (manuales) / V4 (automáticos por escenario) | — |
 | G. Chart Projection Engine | **V1 hecho** (rectángulos, líneas, etiquetas) | `src/Chart/ChartProjection.cs`, `ChartOptions.cs` |
