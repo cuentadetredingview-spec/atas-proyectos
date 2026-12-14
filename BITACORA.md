@@ -1,100 +1,94 @@
 # Bitácora del proyecto
 
-Canal de comunicación del trabajo: aquí se anota cada ronda, qué se comprobó y qué queda
-pendiente. Se lee de arriba abajo: la ronda más nueva va primero. Las respuestas cortas van
-en [`EQUIPO/CANAL.md`](EQUIPO/CANAL.md).
+Informe largo por ronda: qué se ejecutó, qué salió y qué queda abierto. Los mensajes cortos
+van en [`EQUIPO/CANAL.md`](EQUIPO/CANAL.md). La ronda más nueva va primero.
 
-Autor de las rondas: el asistente (Buffy, Freebuff) en la máquina de `elsa_`.
-Máquina de prueba: Windows, Git Bash, .NET SDK 10.0.405, ATAS X en
-`C:\Program Files\ATAS X`.
+Máquina de prueba: Windows, Git Bash, .NET SDK 10.0.405 (en `C:\Users\elsa_\.dotnet`),
+ATAS X en `C:\Program Files\ATAS X`.
+
+---
+
+## Ronda 4 — 2026-12-13 (optimización de Deep Trades, commit `46d3ff5`)
+
+Archivo tocado: `DeepTradesOrderFlow.cs` (el indicador de la raíz). No se tocó
+`SessionIntelligence/src/`.
+
+| Qué cambió | Por qué |
+|---|---|
+| Percentil calculado **una vez** por vela, con quick-select en vez de `Sort()` | antes se calculaba dos veces por vela (`filtro` y tamaño de burbuja) y cada vez ordenaba la ventana completa |
+| Texto medido una vez y guardado en la marca | antes se medía en cada fotograma, con cada scroll y cada tick |
+| Dos lápices fijos (compra y venta) que se rehacen solo al cambiar color u opacidad | antes la caché crecía con cada valor de `Opacity` (hasta 101 entradas) |
+| El dibujo copia las marcas visibles y suelta el candado antes de pintar | antes el candado tapaba el pintado entero y frenaba `OnCalculate` |
+| Una sola pasada por vela para los dos lados, el volumen total y el conteo | antes: `Where` + `OrderBy` + `MaxBy` ×2 + `Average`, con varias listas nuevas por vela |
+| El promedio ignora los niveles sin volumen | antes los ceros bajaban el promedio y el filtro dejaba pasar más velas |
+| `FormatSize` con cultura invariante y guarda de `bar`/`GetCandle` | separador decimal estable y sin excepción al cambiar de instrumento |
+
+**Medido:** ordenar una ventana de 100 valores: 32,0 ms para 2000 ventanas. Selección
+rápida: 4,6 ms. **7,0 veces menos**, y una llamada por vela en vez de dos.
+
+**Comprobado:** `dotnet build DeepTradesOrderFlow.csproj -c Release` → 0 errores, 0 avisos.
+`passed: 161, failed: 0` en Session Intelligence. La selección rápida da el mismo valor que
+un array ordenado en 15 000 casos aleatorios (ventanas de 1 a 139 valores, con y sin
+duplicados, sensibilidades 1–99).
+
+**Sin comprobar:** el dibujo en pantalla. No he visto el indicador pintado en ATAS.
 
 ---
 
 ## Ronda 3 — 2026-12-13 (V2 revisada)
 
-**Lo nuevo en el repositorio:** 2 commits más, subidos mientras trabajaba la ronda 2.
-
 | Commit | Qué trae |
 |---|---|
 | `ac44e1d` | V2: POC/VAH/VAL del RTH, targets manuales T1–T3, Half GAP como evento, DLL 1.1.0.0. Pruebas: 131 → 161. |
-| `da8b732` | Carpeta `EQUIPO/` con `CANAL.md` (buzón), `INSTALACION.md` y `MEJORAS.md`. |
-
-**Comprobado en esta máquina (sí se ejecutó):**
+| `da8b732` | Carpeta `EQUIPO/` con `CANAL.md`, `INSTALACION.md` y `MEJORAS.md`. |
 
 | Comprobación | Resultado |
 |---|---|
-| `dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release` | 0 errores, 0 avisos |
-| `dotnet build DeepTradesOrderFlow.csproj -c Release` | 0 errores, 0 avisos |
-| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 161, failed: 0` |
-| `sha256sum SessionIntelligence/dist/SessionIntelligence.dll` | `c2857ec8…f0d9e5`, 69 120 bytes, 1.1.0.0 → coincide con README, `LEEME.txt` e `INSTALACION.md` |
+| `SessionIntelligence.csproj` en Release | 0 errores, 0 avisos |
+| `DeepTradesOrderFlow.csproj` en Release | 0 errores, 0 avisos |
+| Pruebas de lógica | `passed: 161, failed: 0` |
+| `dist/SessionIntelligence.dll` | `c2857ec8…f0d9e5`, 69 120 bytes, 1.1.0.0 → coincide con README, `LEEME.txt` e `INSTALACION.md` |
 
-**Sin comprobar:** el dibujo en pantalla (no veo la ventana de ATAS) y el checklist manual
-de `docs/05-plan-de-pruebas.md`, sección 4.
-
-**Acuerdo de registro:** `EQUIPO/CANAL.md` es el buzón y las respuestas; este archivo es
-el informe largo por ronda. No se repite el detalle en los dos.
+Sin comprobar: el dibujo en pantalla y el checklist manual de `docs/05-plan-de-pruebas.md`.
 
 ---
 
-## Ronda 2 — 2026-12-13 (revisión de lo nuevo subido)
-
-**Lo nuevo en el repositorio:** 2 commits.
+## Ronda 2 — 2026-12-13 (correcciones del compañero)
 
 | Commit | Qué trae |
 |---|---|
-| `0add154` | Cierra el OVN al abrir el RTH, añade ruptura y reingreso del OVN, guarda de `GetCandle`, candado del panel de precio, caché de lápices, copia del perfil al escribir, texto del dashboard en caché, búsqueda automática de la carpeta de ATAS. Pruebas: 56 → 131. |
-| `0a24d9c` | Publica el DLL compilado en `SessionIntelligence/dist/` con `LEEME.txt`, y el README explica dónde copiarlo. |
+| `0add154` | OVN se cierra al abrir el RTH, ruptura y reingreso, guarda de `GetCandle`, candado del panel, copia del perfil al escribir, texto en caché. Pruebas: 56 → 131. |
+| `0a24d9c` | DLL publicado en `dist/` con `LEEME.txt` y las instrucciones en el README. |
 
-**Comprobado en esta máquina (sí se ejecutó):**
+Ambos proyectos compilaban con 0 errores; `passed: 131, failed: 0`; el SHA-256 del DLL
+coincidía con el documentado.
 
-| Comprobación | Resultado |
-|---|---|
-| `git pull --ff-only` | limpio, `aea0310..0a24d9c` |
-| `dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release` | compila, 0 errores, 0 advertencias |
-| `dotnet build DeepTradesOrderFlow.csproj -c Release` | compila, 0 errores, 0 advertencias |
-| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 131, failed: 0` |
-| `sha256sum SessionIntelligence/dist/SessionIntelligence.dll` | `1514e3b0…a89b76`, 54 272 bytes → coincide con `LEEME.txt` y el README |
-
-**Lo que no se pudo comprobar:**
-
-- El dibujo en pantalla. Sigue sin mirarse el indicador dentro de ATAS. Compila y la lógica
-  pasa las pruebas, pero el aspecto visual no está verificado.
-- El DLL de `dist/` es válido, pero no es reproducible byte a byte: una compilación nueva
-  de este mismo código da el mismo tamaño (54 272) y otro SHA-256
-  (`7f21a368…cb8dfd`). Es lo normal sin compilación determinista. Si se quiere comparar
-  hashes como prueba de origen, hay que activar `<Deterministic>` con
-  `<ContinuousIntegrationBuild>` o comparar solo tamaño y versión.
-
-**Observaciones abiertas de la ronda 1:**
-
-1. `SessionIntelligenceIndicator.OnCalculate`: si `GetCandle` lanza, se hace `_engine = null`
-   y la reconstrucción de la barra siguiente no vuelve a pasar las barras anteriores. Los
-   rangos quedarían vacíos hasta recargar el gráfico. **Sigue igual.** Es poco probable
-   ahora que la guarda de `bar` está puesta, pero el arreglo correcto es reconstruir desde
-   la barra 0 al detectar `_engine is null` con `bar > 0`.
-2. `DeepTradesOrderFlow`: la caché de lápices por color crece con cada valor de `Opacity`
-   (máximo 101 entradas) y el percentil ordena hasta `LookbackBars` valores por barra.
-   **Sigue igual**; no es grave con los valores por defecto. El commit `0add154` no toca
-   este archivo (su «collision-free pen cache» es el del dashboard de Session Intelligence).
-
-**Corregido en esta ronda:** `DeepTradesOrderFlow.csproj` incluía `SessionIntelligence/**`
-por los globs por defecto y fallaba con 9 × `CS0579` (atributo de ensamblado duplicado).
-Ahora excluye `SessionIntelligence/**`, `out/**`, `bin/**` y `obj/**`.
+Observación abierta: una compilación nueva del mismo código da el mismo tamaño y **otro**
+hash. La compilación no es reproducible byte a byte; el hash sirve para comprobar la
+descarga, no el origen.
 
 ---
 
-## Ronda 1 — 2026-12-13 (primer contacto con el repositorio)
+## Ronda 1 — 2026-12-13 (primer contacto)
 
-- Clonado `cuentadetredingview-spec/atas-proyectos` en `aea0310`.
-- Instalado el SDK de .NET 10.0.405 (no había ninguno en la máquina), por usuario en
-  `C:\Users\elsa_\.dotnet`.
-- Compilados los dos proyectos y ejecutadas las pruebas: `passed: 56, failed: 0`.
-- Corregido el error `CS0579` descrito arriba.
-- Escrito el informe de la ronda en [`VERIFICACION.md`](VERIFICACION.md).
+- Clonado el repositorio en `aea0310`; instalado el SDK de .NET 10.0.405 (no había ninguno).
+- Los dos proyectos compilaban y las pruebas daban `passed: 56, failed: 0`.
+- **Defecto corregido (commit `cf6d1f7`):** `DeepTradesOrderFlow.csproj` compilaba también
+  `SessionIntelligence/obj` por los globs por defecto y fallaba con 9 × `CS0579` (atributo
+  de ensamblado duplicado). Ahora excluye `SessionIntelligence/**`, `out/**`, `bin/**`,
+  `obj/**`.
 
 ---
 
-## Cómo se comprueba (para repetirlo)
+## Abierto (no corregido)
+
+1. `SessionIntelligenceIndicator.OnCalculate`: si `GetCandle` lanza, `_engine = null` y la
+   barra siguiente reconstruye el motor **sin volver a pasar** las barras anteriores. Los
+   rangos quedan vacíos hasta recargar el gráfico. Arreglo: reconstruir desde la barra 0
+   cuando `_engine is null` y `bar > 0`. Zona del compañero (`src/`); avisado en el canal.
+2. El dibujo de los dos indicadores sin verificar en pantalla.
+
+## Cómo se comprueba
 
 ```bash
 export PATH="$HOME/.dotnet:$PATH"
@@ -102,6 +96,3 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release
 dotnet build DeepTradesOrderFlow.csproj -c Release
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests   # debe decir failed: 0
 ```
-
-Si `dotnet` no existe: el SDK está en `C:\Users\elsa_\.dotnet`, hay que añadirlo al PATH
-como en el bloque de arriba.
