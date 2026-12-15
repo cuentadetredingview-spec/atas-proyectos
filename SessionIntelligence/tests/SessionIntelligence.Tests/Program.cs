@@ -42,6 +42,7 @@ internal static class Program
 		DashboardShowsV2Blocks();
 		ProbabilityStatistics();
 		OpeningTypesAndContext();
+		RetickInsideTheThirtyMinuteCandle();
 		HolidaySessionsAreIgnored();
 		MarketContextDirectRules();
 		LongHistoryPerformance();
@@ -1385,6 +1386,66 @@ internal static class Program
 		decimal low,
 		decimal close) =>
 		new(index, open, high, low, close, true);
+
+	/// <summary>
+	/// A live retick of the bar in progress must not merge the same bar twice into
+	/// the 30-minute candle: the opening type, OTF count, phase and range have to
+	/// match a pass that only saw the final value of each bar.
+	/// </summary>
+	private static void RetickInsideTheThirtyMinuteCandle()
+	{
+		var live = Engine();
+		var clean = Engine();
+		var bar = 0;
+		var day = new DateTime(2026, 3, 11, 9, 30, 0);
+
+		// Three 30-minute candles of 1-minute bars: Open Drive up, then OTF up.
+		for (var m = 0; m < 90; m++)
+		{
+			var basePrice = m < 30
+				? 20_000m + m * 4m
+				: m < 60
+					? 20_119m + (m - 30) * 2m
+					: 20_180m + (m - 60) * 2m;
+
+			var open = basePrice;
+			var high = basePrice + 5m;
+			var low = m == 0 ? 19_999m : basePrice - 1m;
+			var close = basePrice + 3m;
+
+			FeedCandle(clean, bar, day.AddMinutes(m), open, high, low, close);
+			FeedCandle(live, bar, day.AddMinutes(m), open, high, low, close);
+
+			// Live reticks on the bar in progress: a smaller first value that grows.
+			if (m == 5 || m == 59 || m == 60)
+			{
+				FeedCandle(live, bar, day.AddMinutes(m), open, high - 3m, low + 1m, close - 1m);
+				FeedCandle(live, bar, day.AddMinutes(m), open, high, low, close);
+			}
+
+			bar++;
+		}
+
+		var a = live.Snapshot();
+		var b = clean.Snapshot();
+		var rows = DashboardBuilder.Build(new DashboardOptions(), "NQ", a)
+			.SelectMany(section => section.Rows)
+			.ToList();
+
+		Check("retick keeps the opening type",
+			a.OpeningType == OpeningType.OpenDriveUp && a.OpeningType == b.OpeningType);
+		Check("retick does not count the 30m candle twice",
+			a.OtfDirection == b.OtfDirection && a.OtfCount == b.OtfCount && a.OtfCount == 2);
+		Check("retick keeps the market phase",
+			a.MarketPhase == b.MarketPhase && a.MarketPhase == MarketPhase.TrendUp);
+		Check("retick keeps the balance range empty", a.BalanceHigh == b.BalanceHigh && a.BalanceLow == b.BalanceLow);
+		Check("retick keeps the RTH range",
+			a.Rth.High == b.Rth.High && a.Rth.Low == b.Rth.Low && a.Rth.High == b.Rth.High);
+		Check("dashboard shows the retick context",
+			rows.Any(row => row.Label == "OPEN TYPE" && row.Value == "OPEN DRIVE UP")
+			&& rows.Any(row => row.Label == "PHASE" && row.Value == "TREND UP")
+			&& rows.Any(row => row.Label == "OTF" && row.Value == "UP x2"));
+	}
 
 	/// <summary>
 	/// S-09: holiday and early-close sessions are not used as the previous day.

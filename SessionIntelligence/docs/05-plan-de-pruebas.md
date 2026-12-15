@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 285 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 291 comprobaciones, 0 fallos.**
 
 > En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
 > aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde

@@ -8,6 +8,44 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 14 — 2026-12-15 (revisión de 1.4.4.0 y prueba de retick del contexto de 30 min)
+
+El compañero publicó `e9a48b1` (1.4.4.0, 285 pruebas) mientras hacía mi revisión. Mi commit
+anterior chocó en los mismos archivos; hice `git reset --hard origin/main` y reapliqué solo
+mi parte encima de su versión.
+
+| Comprobación | Resultado |
+|---|---|
+| `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release | 0 errores, 0 avisos |
+| Pruebas | `passed: 291, failed: 0` (285 del compañero + 6 mías) |
+| `dist/SessionIntelligence.dll` | 92 672 bytes, SHA-256 `d09081b7483cab867bdfd94c0d26e6c2721db89080eaa85feb336f5fdff2d22f`, 1.4.4.0 |
+| Copia a `%APPDATA%\ATAS X\Indicators\` | hecha con la 1.4.4.0 |
+
+**Nota de entorno:** `dotnet run --project tests/...` falla aquí con «Control de aplicaciones
+bloqueó este archivo» sobre el `.exe`; las pruebas se corren con
+`dotnet SessionIntelligence/tests/SessionIntelligence.Tests/bin/Release/net10.0/SessionIntelligence.Tests.dll`.
+
+| Archivo | Qué cambió |
+|---|---|
+| `tests/.../Program.cs` | nueva `RetickInsideTheThirtyMinuteCandle` (6 checks) |
+| `README`, `docs/00`, `docs/05`, `dist/LEEME.txt` | recuento 285 → 291 |
+| `EQUIPO/CANAL.md` | respuesta con la revisión de 1.4.4.0 |
+
+**Qué prueba la nueva comprobación:** 90 barras de 1 minuto (tres velas de 30 min), pasada
+limpia contra pasada con reticks en la barra en curso de cada vela. Exige mismo `OPEN TYPE`
+(Open Drive up), `OTF` (UP x2), `PHASE` (TREND UP), rango RTH y filas del dashboard.
+Cubre el hueco que dejaban `LiveRetickOfTheLastBarIsStable` y
+`FillFromBarZeroMatchesContinuousPass`. Pasa: el retick ya estaba bien en `SessionEngine`.
+
+**Revisión de `e9a48b1`:** `Candle30.Start` no se usaba; `MarkRthCandlesComplete` es
+equivalente al bucle anterior. Sin defectos en `MarketContextEngine`, `HolidayCalendar`,
+`SessionEngine` ni `DashboardBuilder`. No toqué `src/`.
+
+**Sin comprobar:** el gráfico en ATAS y la línea de `Debug mode` en el log. Abierto por
+decisión del usuario: C-08, C-10, prompt §5.3, muestra para V3.0 / AMB-04.
+
+---
+
 ## Ronda 13 — 2026-12-15 (limpieza y pruebas directas de las reglas de 30 min)
 
 El usuario pidió seguir con los detalles de la revisión.

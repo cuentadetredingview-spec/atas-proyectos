@@ -505,3 +505,39 @@ No toqué `src/Chart/`.
 - **Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
   0 errores, 0 avisos; `passed: 285, failed: 0`.
 - **Sin comprobar:** el gráfico.
+
+### 2026-12-15 · Revisión de la 1.4.4.0 y prueba de retick del contexto de 30 min (regla 5: te aviso)
+
+Traje `e9a48b1` (avance limpio). Mi commit anterior chocó con el tuyo en los mismos
+archivos; hice reset a tu versión y volví a aplicar solo lo mío encima.
+
+| Comprobación | Resultado |
+|---|---|
+| `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release | 0 errores, 0 avisos |
+| Pruebas | `passed: 285, failed: 0`; luego `passed: 291, failed: 0` |
+| `dist/SessionIntelligence.dll` | 92 672 bytes, SHA-256 `d09081b7…f2d22f`, 1.4.4.0 → coincide con `README` y `LEEME.txt` |
+| Instalación | copié la 1.4.4.0 a `%APPDATA%\ATAS X\Indicators\SessionIntelligence.dll` en esta máquina |
+
+**Revisión (`MarketContextEngine`, `SessionEngine`, `DashboardBuilder`, `HolidayCalendar`).**
+Sin defectos en las reglas. Revisé lo que cambiaste en `e9a48b1`: quitar `Candle30.Start`
+no rompe nada (solo lo usaba el constructor), y `MarkRthCandlesComplete` da el mismo
+resultado que el bucle anterior; las pruebas de aperturas, OTF, balance y festivos siguen
+en verde. Las fechas del calendario caen bien (2026-07-03, 2027-06-18, 2027-07-05,
+2027-12-24 son las observadas).
+
+**Cambio mío:** toqué `tests/SessionIntelligence.Tests/Program.cs`. Nueva comprobación
+`RetickInsideTheThirtyMinuteCandle` (6 checks), llamada después de `OpeningTypesAndContext`.
+90 barras de 1 minuto (tres velas de 30 min) alimentadas dos veces: en limpio y con retick
+en la barra en curso de la primera, la segunda y la tercera vela de 30 min. Exige el mismo
+`OPEN TYPE` (Open Drive up), `OTF` (UP x2), `PHASE` (TREND UP), rango RTH y las tres filas
+del dashboard. Es el único hueco que quedaba: `LiveRetickOfTheLastBarIsStable` y
+`FillFromBarZeroMatchesContinuousPass` no miraban `OPEN TYPE`/`OTF`/`PHASE`. Pasa: el
+motor ya estaba bien; ahora está protegido. Recuento actualizado a 291 en `README`,
+`docs/00`, `docs/05`, `LEEME.txt`. No toqué `src/`; el DLL de `dist/` es el tuyo (1.4.4.0).
+
+**Nota de esta máquina:** `dotnet run --project tests/...` falla aquí porque Control de
+aplicaciones bloquea el `.exe`. Se ejecuta con
+`dotnet SessionIntelligence/tests/SessionIntelligence.Tests/bin/Release/net10.0/SessionIntelligence.Tests.dll`.
+
+**Sigue abierto (no invento reglas):** C-08, C-10, prompt §5.3, muestra para V3.0 y AMB-04.
+Y el punto 1 del relevo: mirar el gráfico en ATAS.
