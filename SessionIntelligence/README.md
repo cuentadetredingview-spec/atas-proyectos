@@ -36,6 +36,7 @@ El canal del proyecto está en el repositorio, en [`EQUIPO/`](../EQUIPO/):
 - [`docs/03-datos-atas.md`](docs/03-datos-atas.md) — API real de ATAS verificada, con versión.
 - [`docs/04-dashboard.md`](docs/04-dashboard.md) — diseño del dashboard.
 - [`docs/05-plan-de-pruebas.md`](docs/05-plan-de-pruebas.md) — pruebas automáticas y checklist manual.
+- [`docs/06-manual-operativo-nq-mnq.md`](docs/06-manual-operativo-nq-mnq.md) — manual del curso (referencia) y cotejo con las reglas pendientes.
 
 ## Compilar
 

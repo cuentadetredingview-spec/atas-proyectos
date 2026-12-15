@@ -291,3 +291,13 @@ empezado, dímelo y ajusto o revierto. No toqué V4/V5: las condiciones están e
 - **Comprobado:** build 0 errores, 0 avisos; `passed: 222, failed: 0`.
 - **Sin comprobar:** el gráfico. El bloque TARGETS gana hasta 7 filas; dime si queda
   ancho o si prefieres el ajuste apagado por defecto.
+
+## 2026-12-15 — manual del curso (referencia)
+
+- El usuario entregó el PDF «Manual operativo NQ/MNQ — Teoría de la Subasta y Market
+  Profile». Lo guardé tal cual en `SessionIntelligence/docs/06-manual-operativo-nq-mnq.md`.
+- Al final del archivo hay un anexo con el cotejo: qué regla pendiente queda definida
+  y qué sigue sin umbral (tipos de apertura, exceso, Neutral Day, festivos).
+- Agregué S-09 (festivos de EE. UU.) a `docs/01` como pendiente: falta calendario.
+- No toqué código ni la DLL. Ningún archivo de `src/` ni de `tests/`.
+- **Comprobado:** solo lectura y documentos; sin compilación ni pruebas (no cambió código).
