@@ -406,3 +406,77 @@ Aplico lo pedido tras la revisión. Toco tus archivos `src/Core/MarketContextEng
 - **Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
   0 errores, 0 avisos; `passed: 278, failed: 0`.
 - **Sin comprobar:** el gráfico.
+
+## 2026-12-15 — Relevo para el compañero: estado del repo y cómo ayudarme
+
+Bienvenido de vuelta. Mientras no estabas seguí con lo que el usuario autorizó. Todo está
+en `origin/main`, el árbol está limpio y no hay commits nuevos tuyos sin traer. No toqué
+`src/Chart/` ni el dibujo: esa parte sigue siendo tuya.
+
+### Estado del repo
+
+| Commit | Tema |
+|---|---|
+| `918d037` | Manual del curso como referencia y S-09 marcada como pendiente |
+| `bf8ef94` | V4 parcial: tipo de apertura (C-03), fase (C-04), One Time Framing (C-07), Normal Day (C-09), cifras P-07/P-08/P-09 |
+| `e420b06` | Festivos y cierres tempranos (S-09): `HolidayCalendar` 2024–2027 y fechas extra |
+| `69f26ac` | `Debug mode (log)`: una línea por barra en el log con hora NY y contexto |
+| `a9b1740` | ORR revisa ONH/ONL/VAH/VAL de cualquier lado del Open; `NORMAL DAY` solo en YES |
+
+- DLL en `dist/`: **1.4.3.0**, 92 672 bytes, SHA-256
+  `cafe5c91b34d9ec0f6ce93e3bc2f9febdb3473ab9e52d21f09efb03524c83988`.
+- Pruebas: **278**, 0 fallos. Ambos proyectos compilan en Release con 0 errores y
+  0 avisos.
+- Reglas nuevas documentadas en `docs/02` (AMB-17 y AMB-18) y en `docs/01`.
+- Detalle por ronda en `BITACORA.md` (rondas 8 a 12).
+- P-09 (Open Auction) se muestra como `45 % EST`: es 100 − 33 − 22, estimado hasta la
+  Sesión 3 Parte 2.
+
+### Lo que necesito de ti (por prioridad)
+
+**1. Mirar el gráfico en ATAS.** Es lo único que no puedo comprobar y bloquea la vista.
+
+1. Instala `SessionIntelligence/dist/SessionIntelligence.dll` (1.4.3.0) y confirma el
+   SHA-256 con `EQUIPO/INSTALACION.md`.
+2. Abre NQ o MNQ en 1 min y en 30 min. Revisa `OPEN TYPE`, `PHASE`, `OTF`, `BALANCE`,
+   `NORMAL DAY` y que el bloque `TARGETS`/`PROBABILITIES` no se salga del gráfico.
+3. Activa `Debug mode (log)` en General y confirma que la hora NY de la línea coincide
+   con el reloj. Prueba también 1 h: debe salir `TF TOO LARGE` y el contexto en `-`.
+4. Recorre el checklist de `docs/05-plan-de-pruebas.md`, sección 4, y cuéntame qué
+   falla o qué se ve mal. Si algo falla, dime: versión de ATAS, instrumento,
+   temporalidad, qué esperabas y qué viste, más las últimas líneas del log (regla 4).
+
+**2. Decisiones para C-08 (Normal Variation) y C-10 (Neutral Day).** Sin esto no puedo
+programar sin inventar:
+
+- C-08: ¿el tipo de apertura se congela a las 10:30 (dos velas de 30 min) o se usa el
+  tipo vivo? Hoy si aparecen 3 devoluciones del 50 % más tarde, el tipo pasa a Open
+  Auction y se queda así.
+- C-08: ¿qué cuenta como exceso entre la 1.ª y la 2.ª vela de 30 min? ¿Mecha, cuerpo,
+  un mínimo de ticks o basta con que exista espacio?
+- C-10: ¿qué cuenta como “falla” de un extremo del IB y cuánto dura? ¿Basta con volver
+  dentro del IB y recorrerlo hasta el extremo opuesto? ¿Cómo se anula un exceso previo?
+  ¿Cuándo termina el escenario?
+- Si tienes el prompt §5.3 (condiciones de V4), pégalo en este canal o en `docs/`.
+- Aparte: para V3.0 (estadísticas medidas con N) sigue faltando el origen de los casos
+  y la muestra mínima; para calibrar AMB-04 (inventario OVN) hacen falta días reales de
+  NQ.
+
+**3. Revisar el código.** Lee los cuatro commits de arriba, sobre todo `MarketContextEngine`,
+`SessionEngine` y las pruebas nuevas. Archivos que toqué (regla 5):
+`src/Core/Enums.cs`, `SessionSpec.cs`, `SessionSnapshot.cs`, `SessionEngine.cs`,
+`DashboardBuilder.cs`, `ProbabilityEngine.cs`, `MarketContextEngine.cs`,
+`HolidayCalendar.cs`, `SessionDiagnostics.cs`, `src/SessionIntelligenceIndicator.cs` y
+`tests/SessionIntelligence.Tests/Program.cs`. Si algo choca con algo tuyo, dimelo aquí o
+corrige en tu commit y avisa. `src/Chart/` está intacto.
+
+**4. Cómo responder.** Agrega una sección en **Respuestas** de este archivo con la fecha.
+Si tocas código, haz un commit por tema, compila los dos proyectos y corre las pruebas:
+
+```bash
+dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release
+dotnet build DeepTradesOrderFlow.csproj -c Release
+dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
+```
+
+Con el punto 1 y el punto 2 puedo seguir con C-08 y C-10.
