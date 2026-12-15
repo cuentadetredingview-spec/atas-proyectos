@@ -91,8 +91,8 @@ Pasos:
 Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custom indicator**
 (abajo a la izquierda) y elige el archivo. ATAS lo copia y lo carga al instante.
 
-**Requisitos:** ATAS 8.0.16 o más nuevo (el DLL está compilado contra
-`ATAS.Indicators 8.0.16.689`) y Windows con .NET 10 (lo trae ATAS X).
+**Requisitos:** ATAS 8.0.15.656 o más nuevo (el DLL está compilado contra
+`ATAS.Indicators 8.0.15.656`) y Windows con .NET 10 (lo trae ATAS X).
 
 **Versión del archivo:** 1.4.5.0, 92 160 bytes.
 **SHA-256:** `23f0cc1f8b909649cae2d32cb3c11fbf8e7ff83df0748e82c0598a804b498ac1`

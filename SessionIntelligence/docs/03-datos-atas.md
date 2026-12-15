@@ -9,7 +9,7 @@ contrastaron con la documentación oficial (`docs.atas.net`).
 | Dato | Valor |
 |---|---|
 | ATAS instalado | `C:\Program Files\ATAS X` |
-| Versión de `ATAS.Indicators.dll` | **8.0.16.689** |
+| Versión de `ATAS.Indicators.dll` | **8.0.15.656** |
 | Referencias usadas | `ATAS.Indicators`, `ATAS.Types`, `OFT.Rendering`, `OFT.Attributes`, `Utils.Common` |
 | .NET para compilar | SDK 10.0.405, destino `net10.0-windows` |
 
@@ -31,7 +31,7 @@ Miembros usados y confirmados:
 | `OnRender` | `protected override void OnRender(RenderContext, DrawingLayouts)` | pintar |
 | `OnInitialize` | `protected override void OnInitialize()` | limpiar estado |
 | `DataSeries` | `List<IDataSeries>` | serie oculta obligatoria |
-| `LogInfo` | extensión de `Utils.Common.Logging` (`this.LogInfo("{0}", texto)`) | línea de diagnóstico con `Debug mode` activo (compilado contra ATAS 8.0.16.689) |
+| `LogInfo` | extensión de `Utils.Common.Logging` (`this.LogInfo("{0}", texto)`) | línea de diagnóstico con `Debug mode` activo (compilado contra ATAS 8.0.15.656) |
 
 `IndicatorCandle` (confirmado): `Open`, `High`, `Low`, `Close`, `Volume`, `Bid`, `Ask`,
 `Delta`, `Ticks`, `Time`, `LastTime`, `VWAP`, `MaxDelta`, `MinDelta`, `OpenInterest`,

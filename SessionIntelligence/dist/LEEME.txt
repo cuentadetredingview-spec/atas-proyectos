@@ -5,7 +5,7 @@ Archivo: SessionIntelligence.dll
 Version: 1.4.5.0   (V3 + V4 parcial: aperturas, OTF, fase, Normal Day, festivos, debug)
 Tamano:  92 160 bytes
 SHA-256: 23f0cc1f8b909649cae2d32cb3c11fbf8e7ff83df0748e82c0598a804b498ac1
-Requisito: ATAS 8.0.16 o mas nuevo (compilado contra ATAS.Indicators 8.0.16.689)
+Requisito: ATAS 8.0.15.656 o mas nuevo (compilado contra ATAS.Indicators 8.0.15.656)
 
 DONDE COPIARLO
 --------------
@@ -91,7 +91,7 @@ NOVEDADES DE LA V2
 SI NO APARECE
 -------------
 1. Revisa el log de ATAS: un DLL rechazado queda anotado con el motivo.
-2. Confirma que ATAS es 8.0.16 o mas nuevo.
+2. Confirma que ATAS es 8.0.15.656 o mas nuevo.
 3. Confirma que el archivo no esta en "Indicators" y "Extensions" a la vez.
 4. Quita la marca de Internet (ver arriba).
 

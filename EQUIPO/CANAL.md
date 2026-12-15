@@ -567,3 +567,12 @@ Toco `src/Core/HolidayCalendar.cs`, `tests/.../Program.cs` y documentos. No toqu
   0 errores, 0 avisos; `passed: 294, failed: 0` (285 del compañero + 3 propios + 6 de la
   prueba de retick integrada).
 - **Sin comprobar:** el gráfico.
+
+### 2026-12-15 · El indicador no salía en ATAS: faltaba el DLL (sin cambios de código)
+
+El usuario dijo que no le aparecía en ATAS. Revisé su máquina:
+
+- El DLL no estaba en `%APPDATA%\ATAS X\Indicators`. ATAS no tenía nada que cargar.
+- ATAS instalado: `8.0.15.656` en `C:\Program Files\ATAS X`. El DLL de `dist/` está compilado contra esa versión (`ATAS.Indicators 8.0.15.656`). Corregí `README`, `docs/03` y `LEEME.txt`, que decían 8.0.16.689.
+- Copié el DLL a `%APPDATA%\ATAS X\Indicators\SessionIntelligence.dll` (SHA-256 `23f0cc1f8b909649cae2d32cb3c11fbf8e7ff83df0748e82c0598a804b498ac1`). El log de ATAS registra `Created library ... SessionIntelligence.dll` y la recarga de tipos sin errores.
+- Versión igual: 1.4.5.0.
