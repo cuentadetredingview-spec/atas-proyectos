@@ -184,6 +184,9 @@ public class SessionIntelligenceIndicator : Indicator
 	[Display(Name = "Distance anchor", GroupName = "Targets", Order = 40)]
 	public TargetAnchor DistanceAnchor { get; set; } = TargetAnchor.RthOpen;
 
+	[Display(Name = "Show level targets", GroupName = "Targets", Order = 50)]
+	public bool ShowLevelTargets { get; set; } = true;
+
 	// ------------------------------------------------------- reference metrics
 
 	[Display(Name = "Overnight normal min (pts)", GroupName = "Reference metrics", Order = 10)]
@@ -359,18 +362,27 @@ public class SessionIntelligenceIndicator : Indicator
 	/// Manual targets. A price wins over a distance; the distance counts from the
 	/// configured anchor, so it does not move with the price.
 	/// </summary>
-	private List<TargetLevel> BuildTargets() => TargetEngine.Build(
-		[
-			new ManualTargetSpec("T1", Target1Price, Target1Distance),
-			new ManualTargetSpec("T2", Target2Price, Target2Distance),
-			new ManualTargetSpec("T3", Target3Price, Target3Distance)
-		],
-		_snapshot.LastClose,
-		InstrumentInfo?.TickSize ?? 0m,
-		_snapshot.RthOpen,
-		_snapshot.Rth.IsFormed ? _snapshot.Rth.High : null,
-		_snapshot.Rth.IsFormed ? _snapshot.Rth.Low : null,
-		DistanceAnchor);
+	private List<TargetLevel> BuildTargets()
+	{
+		var tickSize = InstrumentInfo?.TickSize ?? 0m;
+		var targets = TargetEngine.Build(
+			[
+				new ManualTargetSpec("T1", Target1Price, Target1Distance),
+				new ManualTargetSpec("T2", Target2Price, Target2Distance),
+				new ManualTargetSpec("T3", Target3Price, Target3Distance)
+			],
+			_snapshot.LastClose,
+			tickSize,
+			_snapshot.RthOpen,
+			_snapshot.Rth.IsFormed ? _snapshot.Rth.High : null,
+			_snapshot.Rth.IsFormed ? _snapshot.Rth.Low : null,
+			DistanceAnchor);
+
+		if (ShowLevelTargets)
+			targets.AddRange(TargetEngine.BuildLevels(_snapshot, tickSize, targets));
+
+		return targets;
+	}
 
 	private SessionCandle ToSessionCandle(IndicatorCandle candle) =>
 		new(

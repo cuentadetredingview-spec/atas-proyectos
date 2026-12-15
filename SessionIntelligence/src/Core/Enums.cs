@@ -71,7 +71,8 @@ public enum TargetAnchor
 public enum TargetMethod
 {
 	ManualPrice,
-	ManualDistance
+	ManualDistance,
+	Level
 }
 
 public enum TargetState

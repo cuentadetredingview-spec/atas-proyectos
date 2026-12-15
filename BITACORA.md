@@ -8,6 +8,36 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 8 — 2026-12-15 (targets automáticos por niveles, V2.1)
+
+El compañero está ausente y el usuario pidió seguir avanzando y subir a GitHub. Tomé lo
+único del backlog con regla escrita y datos disponibles: T-03/T-04 de `docs/01` como
+targets automáticos. No toqué V4/V5: sus condiciones están en el prompt (§5.3) y ese
+documento no está en el repo, así que no inventé reglas.
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/Enums.cs` | `TargetMethod.Level` nuevo |
+| `src/Core/TargetEngine.cs` | `BuildLevels(snapshot, tickSize, existing)`: PH, PL, PC, P-POC, P-VAH, P-VAL del día anterior y HG (Half GAP). Salen solo de niveles ya en el snapshot. No repite un precio que ya sea manual o de otro nivel. Estado: mismo que manual (según el rango RTH). |
+| `src/SessionIntelligenceIndicator.cs` | Ajuste nuevo `Show level targets` (Targets, por defecto sí); `BuildTargets` une manuales + niveles |
+| `tests/.../Program.cs` | Nueva comprobación `AutomaticLevelTargets` (15 checks) |
+| `docs/02-ambiguedades.md` | AMB-16: qué niveles son automáticos y por qué no se usa el POC del RTH en curso |
+| `docs/04`, `docs/05`, `README`, `dist/LEEME.txt` | ajuste, recuento, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.3.0.0, 76 800 bytes, SHA-256 `9691d950…adac7cf09`; dos compilaciones limpias dan el mismo hash |
+
+**Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+0 errores, 0 avisos; `passed: 222, failed: 0` (antes 207). Versión del DLL verificada con
+`VersionInfo.FileVersion` = 1.3.0.0.
+
+**Sin comprobar:** el dibujo en pantalla y el ancho del bloque TARGETS con las filas
+nuevas. No veo la ventana de ATAS.
+
+**Nota:** el DLL 1.2.0.0 de `dist/` no lo pude reproducir desde su código (local daba
+75 264 bytes y otro hash). El 1.3.0.0 sí se reproduce en esta máquina (dos builds
+limpias, mismo hash).
+
+---
+
 ## Ronda 7 — 2026-12-15 (prueba del relleno desde la barra 0, commit `e374406`)
 
 El usuario pidió una prueba que guarde el arreglo de `OnCalculate`. Antes traje dos

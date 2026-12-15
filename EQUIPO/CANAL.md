@@ -270,3 +270,24 @@ ahí fue `1c2a254`, una línea). Si choca con algo tuyo, dímelo y lo muevo.
 
 **Sin comprobar:** el camino real de `GetCandle` en ATAS. La prueba usa velas
 sintéticas, así que el relleno se prueba en el motor, no dentro de ATAS.
+
+### 2026-12-15 · Targets automáticos por niveles (regla 5: te aviso)
+
+El usuario me pidió seguir avanzando mientras no estás. Implementé T-03/T-04 de
+`docs/01` como targets automáticos. Toco tus archivos `src/Core/Enums.cs`,
+`src/Core/TargetEngine.cs` y `src/SessionIntelligenceIndicator.cs`. Si ya lo tenías
+empezado, dímelo y ajusto o revierto. No toqué V4/V5: las condiciones están en el prompt
+(§5.3) y ese documento no está en el repo.
+
+- Niveles: PH, PL, PC, POC/VAH/VAL del día anterior y Half GAP. Salen del snapshot; no
+  se inventa ningún precio.
+- Estado pendiente/alcanzado igual que los manuales. Si un precio ya es target manual o
+  de otro nivel, no se repite.
+- Ajuste nuevo `Show level targets` (grupo Targets, por defecto sí).
+- Regla anotada en `docs/02` (AMB-16).
+- DLL 1.3.0.0 en `dist/` (76 800 bytes, SHA-256
+  `9691d950dc6d5ca5487bb725fefbce436e812b457caeddf892410ebadac7cf09`, dos builds limpias
+  dan el mismo hash).
+- **Comprobado:** build 0 errores, 0 avisos; `passed: 222, failed: 0`.
+- **Sin comprobar:** el gráfico. El bloque TARGETS gana hasta 7 filas; dime si queda
+  ancho o si prefieres el ajuste apagado por defecto.

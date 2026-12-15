@@ -37,6 +37,7 @@ internal static class Program
 		RthValueArea();
 		RthValueAreaIsNotTheOvernightProfile();
 		ManualTargets();
+		AutomaticLevelTargets();
 		HalfGapEvent();
 		DashboardShowsV2Blocks();
 		ProbabilityStatistics();
@@ -782,6 +783,77 @@ internal static class Program
 			TargetAnchor.CurrentPrice);
 
 		Check("distance anchor can be the current price", anchoredToPrice[0].Price == 20_140m);
+	}
+
+	/// <summary>
+	/// Automatic targets come from the levels already in the snapshot: PH, PL,
+	/// PC, previous POC/VAH/VAL and Half GAP. No level is invented and a price
+	/// already used by a manual target is not repeated.
+	/// </summary>
+	private static void AutomaticLevelTargets()
+	{
+		var engine = Engine();
+
+		// Day 1: RTH profile, so the previous value area exists.
+		engine.Apply(
+			ProfileBar(
+				new DateTime(2026, 3, 10, 9, 31, 0),
+				20_000m,
+				10m,
+				100m, 110m, 120m, 130m, 140m, 140m, 130m, 120m, 110m, 100m),
+			0);
+		// Close above the profile POC (20 040), so the close and the POC are two levels.
+		Feed(engine, 1, new DateTime(2026, 3, 10, 15, 59, 0), 20_060m, 20_070m, 20_050m);
+
+		// Day 2: overnight, then RTH opens with a gap down and stays inside PH/PL.
+		Feed(engine, 2, new DateTime(2026, 3, 10, 19, 0, 0), 20_020m, 20_030m, 20_010m);
+		Feed(engine, 3, new DateTime(2026, 3, 11, 9, 31, 0), 20_030m, 20_065m, 20_025m);
+
+		var snapshot = engine.Snapshot();
+		var levels = TargetEngine.BuildLevels(snapshot, 0.25m);
+		var names = levels.Select(level => level.Name).ToList();
+
+		Check("level targets include PH and PL", names.Contains("PH") && names.Contains("PL"));
+		Check("level targets include the previous close", names.Contains("PC"));
+		Check("level targets include the previous value area",
+			names.Contains("P-POC") && names.Contains("P-VAH") && names.Contains("P-VAL"));
+		Check("level targets include the half gap", names.Contains("HG"));
+		Check("level targets say they come from a level",
+			levels.All(level => level.Method == TargetMethod.Level));
+		Check("previous poc target uses the previous poc",
+			levels.First(level => level.Name == "P-POC").Price == snapshot.PreviousPoc);
+		Check("the close and the poc stay separate targets",
+			levels.First(level => level.Name == "PC").Price != levels.First(level => level.Name == "P-POC").Price);
+		Check("previous vah target uses the previous vah",
+			levels.First(level => level.Name == "P-VAH").Price == snapshot.PreviousValueAreaHigh);
+		Check("previous val target uses the previous val",
+			levels.First(level => level.Name == "P-VAL").Price == snapshot.PreviousValueAreaLow);
+		Check("half gap target uses the half gap price",
+			Math.Abs(levels.First(level => level.Name == "HG").Price - snapshot.Gap.HalfGap) < 0.0001m);
+		Check("level inside the rth range is reached",
+			levels.First(level => level.Name == "PC").State == TargetState.Reached);
+		Check("level outside the rth range is pending",
+			levels.First(level => level.Name == "PH").State == TargetState.Pending);
+
+		// Same price as a manual target: the level is not added twice.
+		var manual = new List<TargetLevel>
+		{
+			new("T1", snapshot.PreviousRth.High, 0m, 0m, TargetMethod.ManualPrice, TargetState.Pending)
+		};
+		var withoutDuplicate = TargetEngine.BuildLevels(snapshot, 0.25m, manual);
+
+		Check("a manual target hides the level with the same price",
+			withoutDuplicate.All(level => level.Price != snapshot.PreviousRth.High));
+		Check("a manual target does not hide other levels",
+			withoutDuplicate.Any(level => level.Name == "PL"));
+
+		// First day: no previous levels, no gap, no level targets.
+		var firstDay = Engine();
+
+		Feed(firstDay, 0, new DateTime(2026, 3, 11, 9, 31, 0), 20_000m, 20_010m, 19_990m);
+
+		Check("no level targets without a previous day or gap",
+			TargetEngine.BuildLevels(firstDay.Snapshot(), 0.25m).Count == 0);
 	}
 
 	private static void HalfGapEvent()

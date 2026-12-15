@@ -149,3 +149,17 @@ hasta el final del día y el dashboard las muestra como `OVN BREAK` y `OVN REENT
 Con barras de 1 hora el ORB de 30 minutos no se puede medir. **Decisión:** el motor
 calcula la mediana de la duración de las barras y marca `TF TOO LARGE` en el
 dashboard cuando el ORB o el IB no son medibles. No oculta el dato: lo avisa.
+
+## AMB-16 — Qué niveles son targets automáticos
+
+**Falta en los apuntes.** Las reglas T-03 y T-04 dicen «GAP y Half GAP» y «PH / PL,
+POC / VAH / VAL» como target, sin decir cuál POC/VAH/VAL ni si conviven con los
+targets manuales.
+
+**Decisión.** Los targets automáticos salen solo de niveles que el motor ya calculó,
+nunca de precios inventados: PH, PL, PC, POC/VAH/VAL del día anterior (fijos durante
+el día) y Half GAP cuando hay GAP. El POC/VAH/VAL del RTH en curso no se usa como
+target porque se mueve con cada barra. Si un precio ya es un target manual o de otro
+nivel, no se repite. Se pueden apagar con el ajuste `Show level targets`. El estado
+(pendiente / alcanzado) es el mismo que en los manuales: alcanzado si el rango RTH lo
+tocó. Sin probabilidad propia (T-06).

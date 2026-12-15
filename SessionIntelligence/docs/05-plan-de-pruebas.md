@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 207 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 222 comprobaciones, 0 fallos.**
 
 > En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
 > aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde
@@ -37,6 +37,7 @@ alguna falla. **Estado actual: 207 comprobaciones, 0 fallos.**
 | 9. Cambios de temporalidad | mediana de duración de barra; aviso `TF TOO LARGE` con barras de 1 h | probado |
 | 10. Actualización del dashboard | texto generado desde el snapshot; bloques ocultables | probado |
 | 11. Proyección de targets | target por precio, por distancia con dos anclas, distancia en puntos y ticks, estado alcanzado, target vacío ignorado | probado (V2) |
+| 11b. Targets automáticos por niveles | PH, PL, PC, POC/VAH/VAL del día anterior y Half GAP salen del snapshot; estado alcanzado/pendiente según el rango RTH; un target manual del mismo precio oculta el nivel; sin día anterior ni GAP no hay targets | probado (V2.1) |
 | 12. Motor de probabilidades | sin RTH no hay cifras; P-01/P-20 dentro y P-02/P-03/P-21 fuera; P-04 con balance y P-05/P-06 con desequilibrio; P-15 solo con balance normal; P-14/P-16/P-18/P-19/P-22 con estado DONE/NOT YET; cifras que necesitan V4 fuera del panel; orden por catálogo; marca `NOT VERIFIED` presente; bloque ocultable | probado (V3) |
 | 13. POC del día anterior | POC/VAH/VAL del perfil del RTH cerrado, estado `DONE POC` en P-20 | probado (V3) |
 | 12. Detección de escenarios | V4 | pendiente |
@@ -54,6 +55,7 @@ alguna falla. **Estado actual: 207 comprobaciones, 0 fallos.**
 | Value area del RTH | POC dentro del rango, VAH ≥ POC ≥ VAL, value area dentro del RTH, y el perfil del RTH no se mezcla con el del Overnight | probado (V2) |
 | Half GAP | no alcanzado al abrir, alcanzado a la mitad, no lleno a la mitad, lleno al volver al cierre anterior, evento en el dashboard | probado (V2) |
 | Relleno desde la barra 0 | un motor nuevo alimentado con las barras 0..N da la misma `SessionSnapshot` que un pase continuo, en 32 puntos de dos días completos; también con un retick de la última barra y con barras ilegibles salteadas | probado (ronda 6/7) |
+| Targets automáticos por niveles | PH/PL/PC/P-POC/P-VAH/P-VAL/HG con el precio del snapshot; PC alcanzado y PH pendiente; sin día anterior ni GAP no hay niveles; un manual del mismo precio oculta el nivel | probado (V2.1) |
 
 ## 4. Pruebas en ATAS (pendiente, checklist)
 

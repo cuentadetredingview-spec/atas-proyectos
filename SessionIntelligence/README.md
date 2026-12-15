@@ -13,6 +13,7 @@ curso. Los escenarios (fase, tipos de apertura, tipos de día) llegan en V4.
 |---|---|---|
 | **V1** | OVN, IB, ORB, PH/PL/PC, GAP, inventario OVN (por volumen), POC del OVN, ruptura y reingreso del OVN, rectángulos, líneas, etiquetas, dashboard (3 bloques), ajustes de horarios | **hecho** |
 | **V2** | POC/VAH/VAL del RTH en gráfico y dashboard, targets manuales T1–T3 por precio o distancia, Half GAP como evento propio | **hecho** |
+| **V2.1** | Targets automáticos por niveles: PH, PL, PC, POC/VAH/VAL del día anterior y Half GAP, con estado pendiente/alcanzado y ajuste propio | **hecho** |
 | **V3** | Motor de probabilidades: las cifras del catálogo que aplican al contexto, con marca `COURSE REFERENCE — NOT VERIFIED` y estado `DONE` / `NOT YET`; POC/VAH/VAL del día anterior | **hecho** |
 | V4 | Escenarios (fase, tipos de apertura, Normal Variation, Normal Day, Neutral Day), targets automáticos | pendiente |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
@@ -54,9 +55,9 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-207 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
-value area del RTH, targets manuales, Half GAP, motor de probabilidades, POC del día
-anterior, dashboard y cinco sesiones completas.
+222 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+value area del RTH, targets manuales y por niveles, Half GAP, motor de probabilidades,
+POC del día anterior, dashboard, relleno desde la barra 0 y cinco sesiones completas.
 
 ## Instalar sin compilar (DLL listo)
 
@@ -88,8 +89,8 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.16 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.16.689`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.2.0.0, 74 752 bytes.
-**SHA-256:** `0bcd31d154c6fc6623afbf107bb6ddbe7650d2b3a9aef4b3d60fe8eb90dd286d`
+**Versión del archivo:** 1.3.0.0, 76 800 bytes.
+**SHA-256:** `9691d950dc6d5ca5487bb725fefbce436e812b457caeddf892410ebadac7cf09`
 
 La compilación es reproducible: dos compilaciones limpias del mismo código dan el
 mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).
@@ -126,6 +127,7 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 | Targets | Target 1–3 price (0 = off) | 0 |
 | Targets | Target 1–3 distance in points (0 = off) | 0 |
 | Targets | Distance anchor | RthOpen (o CurrentPrice) |
+| Targets | Show level targets (PH/PL/PC, POC/VAH/VAL del día anterior, Half GAP) | sí |
 | Dashboard | Show targets block | sí |
 | Dashboard | Show probabilities block | sí |
 | Reference metrics | OVN normal 80–120, máximo citado 130 | configurable |

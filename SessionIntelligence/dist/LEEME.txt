@@ -2,9 +2,9 @@ SESSION INTELLIGENCE — ATAS
 ===========================
 
 Archivo: SessionIntelligence.dll
-Version: 1.2.0.0   (V3: motor de probabilidades del curso)
-Tamano:  74 752 bytes
-SHA-256: 0bcd31d154c6fc6623afbf107bb6ddbe7650d2b3a9aef4b3d60fe8eb90dd286d
+Version: 1.3.0.0   (V3 + targets automaticos por niveles)
+Tamano:  76 800 bytes
+SHA-256: 9691d950dc6d5ca5487bb725fefbce436e812b457caeddf892410ebadac7cf09
 Requisito: ATAS 8.0.16 o mas nuevo (compilado contra ATAS.Indicators 8.0.16.689)
 
 DONDE COPIARLO
@@ -32,6 +32,16 @@ izquierda) y elige este archivo.
 
 Luego, en el grafico de NQ o MNQ, abre la lista de indicadores y agrega
 "Session Intelligence". Esta en el grupo Clusters / Profiles / Levels.
+
+NOVEDADES DE LA 1.3
+--------------------
+- Targets automaticos por niveles, dibujados y en el bloque TARGETS: PH, PL, PC,
+  POC/VAH/VAL del dia anterior y Half GAP. Salen de niveles ya calculados; no se
+  inventa ningun precio.
+- Si un precio ya es un target manual o de otro nivel, no se repite.
+- Estado pendiente / alcanzado igual que en los targets manuales.
+- Ajuste nuevo: "Show level targets", en el grupo Targets (por defecto si).
+- Prueba nueva: el relleno desde la barra 0 da la misma sesion que un pase continuo.
 
 NOVEDADES DE LA V3
 ------------------
@@ -66,5 +76,5 @@ el value area del RTH, el gap, los targets manuales y las cifras del curso que a
 con un dashboard de contexto.
 
 No envia ordenes. Es una herramienta de lectura de mercado.
-La logica tiene 203 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
+La logica tiene 222 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
 nadie lo ha visto todavia en un grafico real.

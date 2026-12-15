@@ -129,4 +129,79 @@ public static class TargetEngine
 
 		return price <= high && price >= low ? TargetState.Reached : TargetState.Pending;
 	}
+
+	/// <summary>
+	/// Targets from the levels already in the snapshot: previous high, low and
+	/// close, the previous value area and the Half GAP. No level is invented.
+	/// A price already in <paramref name="existing"/> or repeated by another
+	/// level is skipped, so the same line is never drawn twice.
+	/// </summary>
+	public static List<TargetLevel> BuildLevels(
+		SessionSnapshot? snapshot,
+		decimal tickSize,
+		IReadOnlyList<TargetLevel>? existing = null)
+	{
+		var targets = new List<TargetLevel>();
+
+		if (snapshot is null || !snapshot.SessionsValid)
+			return targets;
+
+		var last = snapshot.LastClose;
+		var high = snapshot.Rth.IsFormed ? snapshot.Rth.High : (decimal?)null;
+		var low = snapshot.Rth.IsFormed ? snapshot.Rth.Low : (decimal?)null;
+
+		if (snapshot.PreviousRth.IsFormed)
+		{
+			AddLevel(targets, existing, "PH", snapshot.PreviousRth.High, last, tickSize, high, low);
+			AddLevel(targets, existing, "PL", snapshot.PreviousRth.Low, last, tickSize, high, low);
+		}
+
+		if (snapshot.PreviousClose is { } close)
+			AddLevel(targets, existing, "PC", close, last, tickSize, high, low);
+
+		if (snapshot.PreviousPoc is { } poc)
+			AddLevel(targets, existing, "P-POC", poc, last, tickSize, high, low);
+
+		if (snapshot.PreviousValueAreaHigh is { } vah)
+			AddLevel(targets, existing, "P-VAH", vah, last, tickSize, high, low);
+
+		if (snapshot.PreviousValueAreaLow is { } val)
+			AddLevel(targets, existing, "P-VAL", val, last, tickSize, high, low);
+
+		if (snapshot.Gap.IsValid)
+			AddLevel(targets, existing, "HG", snapshot.Gap.HalfGap, last, tickSize, high, low);
+
+		return targets;
+	}
+
+	private static void AddLevel(
+		List<TargetLevel> targets,
+		IReadOnlyList<TargetLevel>? existing,
+		string name,
+		decimal price,
+		decimal lastPrice,
+		decimal tickSize,
+		decimal? rthHigh,
+		decimal? rthLow)
+	{
+		if (price <= 0m)
+			return;
+
+		if (existing is not null && existing.Any(target => target.Price == price))
+			return;
+
+		if (targets.Any(target => target.Price == price))
+			return;
+
+		var signed = price - lastPrice;
+		var ticks = tickSize > 0m ? Math.Abs(signed) / tickSize : 0m;
+
+		targets.Add(new TargetLevel(
+			name,
+			price,
+			signed,
+			ticks,
+			TargetMethod.Level,
+			ResolveState(price, rthHigh, rthLow)));
+	}
 }

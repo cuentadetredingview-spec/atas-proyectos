@@ -70,7 +70,7 @@ CL/POC`), para que el bloque quepa en el gráfico sin taparlo.
 | 3. MARKET CONTEXT | hecho (apertura, inventario OVN, ruptura y reingreso del OVN, tamaño, GAP y mitad del GAP, tamaño de barra, avisos) |
 | 4. ACTIVE SCENARIO | V4 |
 | 5. PROBABILITY STATISTICS | hecho: bloque `PROBABILITIES` con las cifras del catálogo que aplican al contexto, siempre bajo `COURSE REFERENCE — NOT VERIFIED` |
-| 6. TARGETS | hecho para manuales (T1–T3, precio o distancia, estado pendiente/alcanzado). Automáticos en V4. |
+| 6. TARGETS | hecho para manuales (T1–T3, precio o distancia, estado pendiente/alcanzado) y para niveles automáticos (PH, PL, PC, POC/VAH/VAL del día anterior, Half GAP). Por escenario en V4. |
 | 7. CONFIRMATIONS | V4–V5 |
 
 No se muestran bloques vacíos ni datos de relleno: lo que no existe, no se pinta.
@@ -101,6 +101,7 @@ neutro. Opacidad del relleno 18 % por defecto.
 | Show context block | sí |
 | Show probabilities block | sí |
 | Show targets block | sí |
+| Show level targets (grupo Targets) | sí |
 
 Cada bloque se apaga sin afectar a los demás. Si el ancho del panel supera el del
 gráfico, el panel se recorta al ancho disponible.
