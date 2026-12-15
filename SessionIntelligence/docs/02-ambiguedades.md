@@ -188,10 +188,11 @@ las barras del gráfico (cualquier temporalidad que divida 30 minutos: 1, 2, 3, 
    vela extiende el extremo en la misma dirección sin vulnerar el extremo opuesto de la
    primera (OTF). Parámetros `Open Drive max first wick` y `close near extreme` (25 %).
    El 25 % y el «cierre cerca del extremo» son nuestros: el curso no da el número.
-4. **Open Rejection Reverse (ORR):** en las dos primeras velas el precio toca un nivel
-   clave por encima del Open (ONH o VAH del día anterior) y la segunda vela cierra por
-   debajo del nivel y del Open (ORR bajista); o toca un nivel por debajo (ONL o VAL del
-   día anterior) y cierra por encima del nivel y del Open (ORR alcista). Si no hay
+4. **Open Rejection Reverse (ORR):** en las dos primeras velas el precio toca cualquier
+   nivel clave (ONH, ONL, VAH o VAL del día anterior), esté del lado del Open que esté.
+   ORR bajista: el máximo de las dos velas llega al nivel o lo supera y la segunda vela
+   cierra por debajo del nivel y del Open. ORR alcista: el mínimo de las dos velas llega
+   al nivel o lo baja y la segunda vela cierra por encima del nivel y del Open. Si no hay
    ningún nivel clave disponible, no se clasifica.
 
 Si ninguna regla se cumple, el tipo queda `-` (desconocido). No se fuerza Open Auction.

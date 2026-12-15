@@ -8,6 +8,25 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 12 — 2026-12-15 (correcciones tras revisión: ORR a ambos lados y NORMAL DAY)
+
+El usuario pidió los arreglos de la revisión antes de seguir con C-08 y C-10.
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/MarketContextEngine.cs` | `Orr` revisa ONH/ONL/VAH/VAL sin filtro por lado del Open; dos ayudantes sin asignación |
+| `src/Core/DashboardBuilder.cs` | fila `NORMAL DAY` solo cuando `NormalDay` es verdadero (antes mostraba `NO`) |
+| `tests/.../Program.cs` | 6 comprobaciones nuevas: Open Drive → Open Auction sin retorno, ORR con Open encima de ONH, ORR con Open debajo de ONL, NORMAL DAY oculto sin YES |
+| `docs/02` (AMB-17), `04`, `05` (numeración 12/13), `00` (versión), `README`, `LEEME.txt` | regla, comentario de PHASE, recuento 278, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.4.3.0, 92 672 bytes, SHA-256 `cafe5c91b34d9ec0f6ce93e3bc2f9febdb3473ab9e52d21f09efb03524c83988`; dos compilaciones limpias dan el mismo hash |
+
+**Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+0 errores, 0 avisos; `passed: 278, failed: 0` (antes 272).
+
+**Sin comprobar:** el gráfico.
+
+---
+
 ## Ronda 11 — 2026-12-15 (modo de diagnóstico, Debug mode)
 
 El usuario pidió un bloque de diagnóstico opcional que imprima la hora NY calculada y el

@@ -341,32 +341,12 @@ public static class MarketContextEngine
 		var low = Math.Min(first.Low, second.Low);
 		var close = second.Close;
 
-		var rejectedHigh = false;
-		var rejectedLow = false;
-
-		foreach (var level in new[] { overnightHigh, previousValueAreaHigh })
-		{
-			if (level is { } upper
-				&& upper >= open
-				&& high >= upper
-				&& close < upper
-				&& close < open)
-			{
-				rejectedHigh = true;
-			}
-		}
-
-		foreach (var level in new[] { overnightLow, previousValueAreaLow })
-		{
-			if (level is { } lower
-				&& lower <= open
-				&& low <= lower
-				&& close > lower
-				&& close > open)
-			{
-				rejectedLow = true;
-			}
-		}
+		// Any key level counts, on either side of the open: ONH / previous VAH
+		// rejected from above, ONL / previous VAL rejected from below.
+		var rejectedHigh = TouchedFromAbove(overnightHigh, high, close, open)
+			|| TouchedFromAbove(previousValueAreaHigh, high, close, open);
+		var rejectedLow = TouchedFromBelow(overnightLow, low, close, open)
+			|| TouchedFromBelow(previousValueAreaLow, low, close, open);
 
 		if (rejectedHigh && !rejectedLow)
 			return OpeningType.OrrDown;
@@ -376,4 +356,16 @@ public static class MarketContextEngine
 
 		return OpeningType.Unknown;
 	}
+
+	private static bool TouchedFromAbove(decimal? level, decimal high, decimal close, decimal open) =>
+		level is { } value
+		&& high >= value
+		&& close < value
+		&& close < open;
+
+	private static bool TouchedFromBelow(decimal? level, decimal low, decimal close, decimal open) =>
+		level is { } value
+		&& low <= value
+		&& close > value
+		&& close > open;
 }

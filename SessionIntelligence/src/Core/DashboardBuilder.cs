@@ -160,14 +160,8 @@ public static class DashboardBuilder
 		if (snapshot.InitialBalanceSizeClass != RangeSizeClass.Unknown)
 			section.Add("IB RANGE", RangeSizeClassifier.ToLabel(snapshot.InitialBalanceSizeClass));
 
-		if (snapshot.InitialBalance.IsFormed && snapshot.InitialBalance.IsComplete)
-		{
-			section.Add(
-				"NORMAL DAY",
-				snapshot.NormalDay ? "YES" : "NO",
-				string.Empty,
-				snapshot.NormalDay ? DashboardTone.Warn : DashboardTone.Muted);
-		}
+		if (snapshot.NormalDay)
+			section.Add("NORMAL DAY", "YES", string.Empty, DashboardTone.Warn);
 
 		if (snapshot.Gap.IsValid)
 		{

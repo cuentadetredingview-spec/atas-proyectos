@@ -1197,6 +1197,34 @@ internal static class Program
 		Check("the return count is configurable",
 			twoEngine.Snapshot().OpeningType == OpeningType.OpenAuction);
 
+		// --- Open Drive invalidated later by three returns; it does not go back
+		var invalidated = Engine();
+		bar = 0;
+		FeedCandle(invalidated, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_120m, 19_995m, 20_115m);
+		FeedCandle(invalidated, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_115m, 20_180m, 20_110m, 20_175m);
+		FeedCandle(invalidated, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_175m, 20_260m, 20_170m, 20_250m);
+		FeedCandle(invalidated, bar++, new DateTime(2026, 3, 11, 11, 0, 0), 20_250m, 20_320m, 20_240m, 20_255m);
+		FeedCandle(invalidated, bar++, new DateTime(2026, 3, 11, 11, 30, 0), 20_255m, 20_325m, 20_245m, 20_260m);
+		FeedCandle(invalidated, bar++, new DateTime(2026, 3, 11, 12, 0, 0), 20_260m, 20_330m, 20_250m, 20_265m);
+
+		Check("open drive holds before the third return closes",
+			invalidated.Snapshot().OpeningType == OpeningType.OpenDriveUp);
+
+		FeedCandle(invalidated, bar++, new DateTime(2026, 3, 11, 12, 30, 0), 20_265m, 20_360m, 20_260m, 20_350m);
+
+		Check("three returns later turn open drive into open auction",
+			invalidated.Snapshot().OpeningType == OpeningType.OpenAuction);
+
+		FeedCandle(invalidated, bar++, new DateTime(2026, 3, 11, 13, 0, 0), 20_350m, 20_355m, 20_300m, 20_310m);
+
+		var afterInvalidation = invalidated.Snapshot();
+		var afterInvalidationStats = ProbabilityEngine.Build(afterInvalidation);
+
+		Check("open auction stays after the returns end",
+			afterInvalidation.OpeningType == OpeningType.OpenAuction
+			&& Has(afterInvalidationStats, "P-09")
+			&& !Has(afterInvalidationStats, "P-07"));
+
 		// --- ORR down: rejects the overnight high and closes below the open
 		var orr = Engine();
 		bar = 0;
@@ -1211,6 +1239,27 @@ internal static class Program
 		Check("orr shows P-08", Has(ProbabilityEngine.Build(orrSnapshot), "P-08"));
 		Check("orr hides P-07 and P-09",
 			!Has(ProbabilityEngine.Build(orrSnapshot), "P-07") && !Has(ProbabilityEngine.Build(orrSnapshot), "P-09"));
+
+		// --- ORR works with the open above ONH or below ONL (level on either side of the open)
+		var above = Engine();
+		bar = 0;
+		FeedCandle(above, bar++, new DateTime(2026, 3, 10, 19, 0, 0), 20_000m, 20_050m, 19_950m, 20_000m);
+		FeedCandle(above, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_100m, 20_110m, 20_040m, 20_050m);
+		FeedCandle(above, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_050m, 20_120m, 19_960m, 19_970m);
+		FeedCandle(above, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 19_970m, 19_980m, 19_950m, 19_960m);
+
+		Check("orr down works when the open is above the overnight high",
+			above.Snapshot().OpeningType == OpeningType.OrrDown);
+
+		var below = Engine();
+		bar = 0;
+		FeedCandle(below, bar++, new DateTime(2026, 3, 10, 19, 0, 0), 20_000m, 20_050m, 19_950m, 20_000m);
+		FeedCandle(below, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 19_900m, 19_960m, 19_890m, 19_950m);
+		FeedCandle(below, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 19_950m, 20_040m, 19_880m, 20_030m);
+		FeedCandle(below, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_030m, 20_040m, 20_020m, 20_035m);
+
+		Check("orr up works when the open is below the overnight low",
+			below.Snapshot().OpeningType == OpeningType.OrrUp);
 
 		// --- Normal Day: initial balance above 230 points, only after the first hour
 		var normal = Engine();
@@ -1239,6 +1288,13 @@ internal static class Program
 
 		Check("an initial balance of exactly 230 points is not a normal day",
 			!exact.Snapshot().NormalDay && exact.Snapshot().InitialBalance.Size == 230m);
+
+		var exactRows = DashboardBuilder.Build(new DashboardOptions(), "NQ", exact.Snapshot())
+			.SelectMany(section => section.Rows)
+			.ToList();
+
+		Check("dashboard hides normal day when it is not YES",
+			exactRows.All(row => row.Label != "NORMAL DAY"));
 
 		// --- A time frame larger than 30 minutes cannot build the 30m context
 		var hourly = Engine();

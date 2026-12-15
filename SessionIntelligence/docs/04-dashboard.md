@@ -14,7 +14,7 @@ pequeña (8,5 por defecto) y un color reservado solo para estados con significad
 │ PRICE                            21 345.25     │
 │ NEW YORK                             14:05     │
 │ SESSION                                 RTH    │
-│ PHASE                            UNDETERMINED    │  ← hasta tener 30 min completos
+│ PHASE                            UNDETERMINED    │  ← necesita dos velas de 30 min (10:30)
 ├────────────────────────────────────────────────┤
 │ SESSION RANGES                                 │
 │                                     HIGH        LOW      SIZE
@@ -132,6 +132,8 @@ gráfico, el panel se recorta al ancho disponible.
 - Los valores sin confirmar del curso llevan `COURSE REFERENCE — NOT INDEPENDENTLY
   VERIFIED`. En el panel se abrevia a `COURSE REFERENCE` + `NOT VERIFIED` para no
   romper el ancho; el texto completo está en el log y en esta documentación.
+- La fila `NORMAL DAY` solo aparece cuando el IB supera el umbral y el valor es `YES`;
+  si no, se omite.
 - Sin gráficos ni decoración dentro del panel.
 - Con `Debug mode` activo, el indicador escribe una línea por barra nueva en el log de
   ATAS: barra, hora NY, tamaño de barra, sesión, tipo de apertura, fase, OTF y si el

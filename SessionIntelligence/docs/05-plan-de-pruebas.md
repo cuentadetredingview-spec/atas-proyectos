@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 272 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 278 comprobaciones, 0 fallos.**
 
 > En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
 > aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde
@@ -40,9 +40,9 @@ alguna falla. **Estado actual: 272 comprobaciones, 0 fallos.**
 | 11b. Targets automáticos por niveles | PH, PL, PC, POC/VAH/VAL del día anterior y Half GAP salen del snapshot; estado alcanzado/pendiente según el rango RTH; un target manual del mismo precio oculta el nivel; sin día anterior ni GAP no hay targets | probado (V2.1) |
 | 12. Motor de probabilidades | sin RTH no hay cifras; P-01/P-20 dentro y P-02/P-03/P-21 fuera; P-04 con balance y P-05/P-06 con desequilibrio; P-15 solo con balance normal; P-14/P-16/P-18/P-19/P-22 con estado DONE/NOT YET; cifras que necesitan V4 fuera del panel; orden por catálogo; marca `NOT VERIFIED` presente; bloque ocultable | probado (V3) |
 | 13. POC del día anterior | POC/VAH/VAL del perfil del RTH cerrado, estado `DONE POC` en P-20 | probado (V3) |
-| 12. Detección de escenarios | V4 parcial: tipo de apertura (Open Drive, ORR, Open Auction por rango o por 3 devoluciones), OTF, inside bar = balance, Normal Day (IB > 230); temporalidad de 60 min no clasifica; P-07/P-08/P-09 en el dashboard; parámetros configurables | probado (V4 parcial) |
-| 13. Ausencia de repintado indebido | misma barra recalculada 3 veces da los mismos valores; barra antigua reinicia el día | probado |
-| 14. Rendimiento con muchas barras | 14 520 barras de 1 min en 46 ms, sin ATAS (medido en esta máquina; antes de la mejora del perfil: 68 ms) | medido fuera de ATAS |
+| 14. Detección de escenarios | V4 parcial: tipo de apertura (Open Drive, ORR en cualquiera de los lados del Open, Open Auction por rango o por 3 devoluciones), Open Drive que pasa a Open Auction y no vuelve atrás, OTF, inside bar = balance, Normal Day (IB > 230, fila solo en YES); temporalidad de 60 min no clasifica; P-07/P-08/P-09 en el dashboard; parámetros configurables | probado (V4 parcial) |
+| 15. Ausencia de repintado indebido | misma barra recalculada 3 veces da los mismos valores; barra antigua reinicia el día | probado |
+| 16. Rendimiento con muchas barras | 14 520 barras de 1 min en 46 ms, sin ATAS (medido en esta máquina; antes de la mejora del perfil: 68 ms) | medido fuera de ATAS |
 
 ## 3. Pruebas de integración (automáticas)
 
@@ -56,7 +56,7 @@ alguna falla. **Estado actual: 272 comprobaciones, 0 fallos.**
 | Half GAP | no alcanzado al abrir, alcanzado a la mitad, no lleno a la mitad, lleno al volver al cierre anterior, evento en el dashboard | probado (V2) |
 | Relleno desde la barra 0 | un motor nuevo alimentado con las barras 0..N da la misma `SessionSnapshot` que un pase continuo, en 32 puntos de dos días completos; también con un retick de la última barra y con barras ilegibles salteadas | probado (ronda 6/7) |
 | Targets automáticos por niveles | PH/PL/PC/P-POC/P-VAH/P-VAL/HG con el precio del snapshot; PC alcanzado y PH pendiente; sin día anterior ni GAP no hay niveles; un manual del mismo precio oculta el nivel | probado (V2.1) |
-| Contexto de apertura y fase (V4) | Open Drive arriba y abajo; Open Auction por primera vela de 90–120 pts y por 3 devoluciones del 50 % seguidas; ORR bajista contra el ONH; inside bar → BALANCE con su rango y fin del OTF; NORMAL DAY solo con IB > 230 (exactamente 230 no); barras de 60 min no clasifican | probado (V4 parcial) |
+| Contexto de apertura y fase (V4) | Open Drive arriba y abajo; Open Auction por primera vela de 90–120 pts y por 3 devoluciones del 50 % seguidas; ORR bajista/alcista contra ONH/ONL (también con el Open fuera de ese nivel) y VAH/VAL; Open Drive que pasa a Open Auction por 3 devoluciones y se queda así; inside bar → BALANCE con su rango y fin del OTF; NORMAL DAY solo con IB > 230 (exactamente 230 no) y fila del panel solo en YES; barras de 60 min no clasifican | probado (V4 parcial) |
 | Festivos y cierres tempranos (S-09) | Thanksgiving e Independencia observada de 2026 son festivos; día después de Acción de Gracias y Nochebuena son cierre temprano; 2026-11-30 toma como PREV el 2026-11-25 (salta el 26 y el 27) y el GAP se mide contra ese cierre; se puede apagar el filtro; una fecha extra se salta | probado (V4) |
 
 ## 4. Pruebas en ATAS (pendiente, checklist)

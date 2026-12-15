@@ -1,7 +1,7 @@
 # 00 — Arquitectura
 
 **Proyecto:** SESSION INTELLIGENCE — ATAS
-**Versión del documento:** 1 (V1 implementado)
+**Versión del documento:** 4 (V4 parcial implementado)
 **Entorno verificado:** ATAS X instalado en `C:\Program Files\ATAS X` (ensamblados del 28-oct), .NET SDK 10.0.405.
 
 ## 1. Regla de oro
@@ -9,7 +9,7 @@
 La lógica no conoce la plataforma. Todo cálculo de sesiones, rangos, perfiles y
 texto del dashboard vive en `src/Core` y no usa ningún tipo de ATAS. Solo
 `src/Chart` y la clase del indicador tocan ATAS. Esto permite probar las reglas
-en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 272 comprobaciones).
+en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 278 comprobaciones).
 
 ## 2. Módulos
 

@@ -381,3 +381,28 @@ Agregué el diagnóstico opcional que pidió el usuario. Toco tu archivo
   0 errores, 0 avisos; `passed: 272, failed: 0` (antes 269).
 - **Sin comprobar:** que ATAS muestre la línea en su log y que la hora NY coincida con
   el reloj (eso lo confirma quien tenga el gráfico abierto).
+
+## 2026-12-15 — Correcciones de V4: ORR a ambos lados y NORMAL DAY solo en YES (regla 5: te aviso)
+
+Aplico lo pedido tras la revisión. Toco tus archivos `src/Core/MarketContextEngine.cs`
+(`Orr`), `src/Core/DashboardBuilder.cs` y `tests/.../Program.cs`. No toqué `src/Chart/`.
+
+- **ORR:** ahora mira ONH, ONL, VAH y VAL del día anterior sin importar de qué lado del
+  Open estén. Bajista: el máximo de las dos primeras velas toca o supera el nivel y la
+  segunda cierra por debajo del nivel y del Open. Alcista: el mínimo toca o baja el nivel
+  y la segunda cierra por encima del nivel y del Open. Se reemplazaron las dos listas con
+  `new[]` por dos ayudantes sin asignación.
+- **NORMAL DAY:** la fila del panel solo se muestra cuando es `YES`. Antes mostraba `NO`
+  todos los días después de las 10:30.
+- **Pruebas nuevas:** Open Drive que pasa a Open Auction por 3 devoluciones y no vuelve
+  atrás; ORR bajista con el Open por encima de ONH; ORR alcista con el Open por debajo
+  de ONL; NORMAL DAY oculto cuando no es YES. Total 278 (antes 272).
+- **Documentos:** `docs/02` (AMB-17, regla de ORR), `docs/04` (comentario de PHASE y fila
+  NORMAL DAY), `docs/05` (recuento y numeración 12/13 corregida), `docs/00` (versión y
+  recuento), `README` y `LEEME.txt`.
+- DLL 1.4.3.0 en `dist/` (92 672 bytes, SHA-256
+  `cafe5c91b34d9ec0f6ce93e3bc2f9febdb3473ab9e52d21f09efb03524c83988`, dos builds limpias
+  dan el mismo hash).
+- **Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+  0 errores, 0 avisos; `passed: 278, failed: 0`.
+- **Sin comprobar:** el gráfico.
