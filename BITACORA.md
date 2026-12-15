@@ -8,6 +8,31 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 7 — 2026-12-15 (prueba del relleno desde la barra 0, commit `e374406`)
+
+El usuario pidió una prueba que guarde el arreglo de `OnCalculate`. Antes traje dos
+commits del compañero (`1c2a254` etiquetas cortas, `31010b4` aviso en el canal): avance
+limpio con `git merge --ff-only`, sin conflictos.
+
+Archivo tocado: `SessionIntelligence/tests/SessionIntelligence.Tests/Program.cs` (aviso
+en el canal por la regla 5). Nueva comprobación `FillFromBarZeroMatchesContinuousPass`,
+registrada en `Main` después de `LiveRetickOfTheLastBarIsStable`. Cubre:
+
+| Caso | Qué compara |
+|---|---|
+| Pase continuo contra relleno desde la barra 0 | motor nuevo con las barras 0..N en 32 puntos de dos días (2 640 velas de 1 min); misma `SessionSnapshot` (OVN, IB, ORB, RTH, PREV, POC, área de valor, GAP, fase, rupturas) |
+| Retick de la última barra | relleno + barra repetida contra pase continuo + barra repetida |
+| Barras ilegibles salteadas | el relleno salta índices (`i % 37 == 5`), como `Rebuild`; no lanza y da lo mismo que el pase continuo con los mismos saltos |
+
+**Comprobado:** `SessionIntelligence.csproj` en Release, 0 errores, 0 avisos;
+`passed: 207, failed: 0` (antes 203). `git push` volvió a funcionar en esta máquina: el
+commit `e374406` está en `origin/main` (verificado con `git ls-remote`).
+
+**Sin comprobar:** el camino real de `GetCandle` dentro de ATAS. La prueba usa velas
+sintéticas; prueba el relleno en el motor.
+
+---
+
 ## Ronda 6 — 2026-12-14 (defecto de `OnCalculate` corregido, lo hice yo)
 
 El usuario me pidió el arreglo. Avisé en `EQUIPO/CANAL.md` porque el archivo es del
@@ -139,8 +164,10 @@ descarga, no el origen.
    barra 0 cuando `_engine is null` y `bar > 0`. Falta que el compañero acepte el cambio en
    su archivo, o que diga que lo revierta.
 2. El dibujo de los dos indicadores sin verificar en pantalla.
-3. `git push` no funciona en esta máquina: `credential.helper=manager` espera un inicio de
-   sesión que nadie puede completar. Todo lo publicado salió por el conector de GitHub.
+3. ~~`git push` no funciona en esta máquina.~~ **Resuelto el 2026-12-15:** `git push`
+   funciona otra vez; el commit `e374406` se subió directo a `origin/main`.
+4. La prueba del relleno ya está en el repo (`e374406`). El camino real de `GetCandle`
+   dentro de ATAS sigue sin cubrirse.
 
 ## Cómo se comprueba
 

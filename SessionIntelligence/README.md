@@ -54,7 +54,7 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-203 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+207 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
 value area del RTH, targets manuales, Half GAP, motor de probabilidades, POC del día
 anterior, dashboard y cinco sesiones completas.
 
