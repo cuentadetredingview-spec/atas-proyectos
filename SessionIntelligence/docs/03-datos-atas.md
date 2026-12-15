@@ -31,6 +31,7 @@ Miembros usados y confirmados:
 | `OnRender` | `protected override void OnRender(RenderContext, DrawingLayouts)` | pintar |
 | `OnInitialize` | `protected override void OnInitialize()` | limpiar estado |
 | `DataSeries` | `List<IDataSeries>` | serie oculta obligatoria |
+| `LogInfo` | extensión de `Utils.Common.Logging` (`this.LogInfo("{0}", texto)`) | línea de diagnóstico con `Debug mode` activo (compilado contra ATAS 8.0.16.689) |
 
 `IndicatorCandle` (confirmado): `Open`, `High`, `Low`, `Close`, `Volume`, `Bid`, `Ask`,
 `Delta`, `Ticks`, `Time`, `LastTime`, `VWAP`, `MaxDelta`, `MinDelta`, `OpenInterest`,

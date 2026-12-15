@@ -1253,6 +1253,15 @@ internal static class Program
 		Check("hourly bars do not invent a phase", hourlySnapshot.MarketPhase == MarketPhase.Undetermined);
 		Check("hourly bars hide the opening figures",
 			ProbabilityEngine.Build(hourlySnapshot).All(stat => stat.Id != "P-07" && stat.Id != "P-08" && stat.Id != "P-09"));
+
+		// --- diagnostic line for the ATAS log (Debug mode)
+		var line = SessionDiagnostics.Describe(drive, 3);
+
+		Check("diagnostic line carries the New York time", line.Contains("NY 2026-03-11 10:30"));
+		Check("diagnostic line carries the opening and phase",
+			line.Contains("opening OpenDriveUp") && line.Contains("phase TrendUp") && line.Contains("context reliable yes"));
+		Check("diagnostic line marks an unreliable context",
+			SessionDiagnostics.Describe(hourlySnapshot, 3).Contains("context reliable no"));
 	}
 
 	/// <summary>

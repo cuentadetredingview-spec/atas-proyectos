@@ -110,6 +110,7 @@ neutro. Opacidad del relleno 18 % por defecto.
 | Market context: Normal Day IB min (pts) | 230 |
 | Sessions: Skip holiday sessions as reference | sí |
 | Sessions: Extra holiday dates (yyyy-MM-dd, comma) | vacío |
+| General: Debug mode (log) | no |
 
 Cada bloque se apaga sin afectar a los demás. Si el ancho del panel supera el del
 gráfico, el panel se recorta al ancho disponible.
@@ -132,3 +133,6 @@ gráfico, el panel se recorta al ancho disponible.
   VERIFIED`. En el panel se abrevia a `COURSE REFERENCE` + `NOT VERIFIED` para no
   romper el ancho; el texto completo está en el log y en esta documentación.
 - Sin gráficos ni decoración dentro del panel.
+- Con `Debug mode` activo, el indicador escribe una línea por barra nueva en el log de
+  ATAS: barra, hora NY, tamaño de barra, sesión, tipo de apertura, fase, OTF y si el
+  contexto de 30 min es fiable. Sirve para confirmar la hora y el modo `Time base`.

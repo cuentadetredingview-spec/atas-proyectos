@@ -58,10 +58,11 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-269 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+272 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
 value area del RTH, targets manuales y por niveles, Half GAP, motor de probabilidades,
 POC del día anterior, tipos de apertura, One Time Framing, fase, Normal Day, festivos
-y cierres tempranos, dashboard, relleno desde la barra 0 y cinco sesiones completas.
+y cierres tempranos, línea de diagnóstico, dashboard, relleno desde la barra 0 y cinco
+sesiones completas.
 
 ## Instalar sin compilar (DLL listo)
 
@@ -93,8 +94,8 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.16 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.16.689`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.4.1.0, 91 136 bytes.
-**SHA-256:** `663b0ad311e94b299e193693ec39139489964d1c20797ce919d5faaaece11085`
+**Versión del archivo:** 1.4.2.0, 92 672 bytes.
+**SHA-256:** `7f2fb83b283b5be14dd843a078d0db892de915ad87affa8dda6e47c8e5994d9a`
 
 La compilación es reproducible: dos compilaciones limpias del mismo código dan el
 mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).
@@ -117,6 +118,7 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 |---|---|---|
 | General | Time base of bar time | Utc |
 | General | Show dashboard / corner / font size | sí / TopRight / 8,5 |
+| General | Debug mode (log) | no |
 | Sessions | Overnight start–end (NY) | 18:00 – 09:30 |
 | Sessions | RTH start–end (NY) | 09:30 – 16:00 |
 | Sessions | Opening range end / Initial balance end | 10:00 / 10:30 |
@@ -166,6 +168,9 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 - **Festivos:** el indicador trae un calendario CME/US 2024–2027. Un festivo o cierre
   temprano no se usa como día anterior: el siguiente día compara contra la última sesión
   normal. Se puede apagar o añadir fechas en el grupo Sessions (AMB-18).
+- **Diagnóstico:** `Debug mode (log)` escribe una línea por barra en el log de ATAS con
+  la hora NY, el tamaño de barra y el contexto de 30 min. Sirve para confirmar `Time base`
+  sin mirar el panel.
 - **No envía órdenes.** Es una herramienta de lectura de mercado.
 - El indicador dibuja la sesión activa y los niveles del día anterior. No dibuja
   sesiones antiguas al navegar hacia atrás.

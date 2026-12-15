@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 269 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 272 comprobaciones, 0 fallos.**
 
 > En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
 > aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde
@@ -80,6 +80,7 @@ Marca cada línea al hacerla sobre un gráfico real:
 - [ ] `PHASE` y `OTF` cambian con la vela de 30 min; `BALANCE` muestra el rango de la inside bar.
 - [ ] `NORMAL DAY` sale `YES` cuando el IB supera 230 puntos.
 - [ ] Cambiar a 1 h: `OPEN TYPE` = `-`, `PHASE` = `UNDETERMINED`, sin excepción en el log.
+- [ ] Activar `Debug mode (log)`: aparece una línea por barra con la hora NY correcta.
 
 ## 5. Qué NO está probado todavía
 

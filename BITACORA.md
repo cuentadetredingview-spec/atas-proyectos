@@ -8,6 +8,27 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 11 — 2026-12-15 (modo de diagnóstico, Debug mode)
+
+El usuario pidió un bloque de diagnóstico opcional que imprima la hora NY calculada y el
+manejo defensivo de `GetCandle`.
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/SessionDiagnostics.cs` | **nuevo**: `Describe(snapshot, bar)` arma la línea de log |
+| `src/SessionIntelligenceIndicator.cs` | ajuste `Debug mode (log)` (General), `WriteDebug(bar)`, `using Utils.Common.Logging` |
+| `tests/.../Program.cs` | 3 comprobaciones de la línea de diagnóstico |
+| `docs/03`, `04`, `05`, `00`, `README`, `LEEME.txt` | API `LogInfo`, ajuste, checklist, recuento 272, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.4.2.0, 92 672 bytes, SHA-256 `7f2fb83b283b5be14dd843a078d0db892de915ad87affa8dda6e47c8e5994d9a`; dos compilaciones limpias dan el mismo hash |
+
+**Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+0 errores, 0 avisos; `passed: 272, failed: 0` (antes 269).
+
+**Sin comprobar:** que la línea aparezca en el log de ATAS y que la hora NY coincida con
+el reloj. La guarda de `GetCandle` ya estaba en `TryReadCandle` / `Rebuild` (ronda 6).
+
+---
+
 ## Ronda 10 — 2026-12-15 (festivos y cierres tempranos, S-09)
 
 El usuario pidió cargar una lista interna de festivos CME/US en el código, con fechas

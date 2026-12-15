@@ -358,3 +358,26 @@ Implementé S-09 con el calendario interno que pidió el usuario. Toco tus archi
   `passed: 269, failed: 0` (antes 258).
 - **Sin comprobar:** el gráfico y las fechas de 2027 (conviene revisarlas con el
   calendario CME al llegar el año).
+
+## 2026-12-15 — Modo de diagnóstico (Debug mode) (regla 5: te aviso)
+
+Agregué el diagnóstico opcional que pidió el usuario. Toco tu archivo
+`src/SessionIntelligenceIndicator.cs`, `tests/.../Program.cs` y agrego
+`src/Core/SessionDiagnostics.cs`. No toqué `src/Chart/`.
+
+- Ajuste `Debug mode (log)` en **General** (por defecto no). Con el activado, cada barra
+  nueva deja una línea en el log de ATAS: barra, hora NY, tamaño de barra, sesión, tipo
+  de apertura, fase, OTF y si el contexto de 30 min es fiable.
+- Uso `this.LogInfo("[SessionIntelligence] {0}", ...)` de `Utils.Common.Logging`,
+  compilado contra ATAS 8.0.16.689.
+- La lectura de `GetCandle` ya tenía guarda de índice y `try/catch` desde la ronda 6
+  (`TryReadCandle` / `Rebuild`), así que una barra ilegible no rompe el renderizado.
+- `SessionDiagnostics.Describe` arma la línea en `src/Core` para poder probarla sin ATAS.
+- DLL 1.4.2.0 en `dist/` (92 672 bytes, SHA-256
+  `7f2fb83b283b5be14dd843a078d0db892de915ad87affa8dda6e47c8e5994d9a`, dos builds limpias
+  dan el mismo hash). `docs/03`, `docs/04`, `docs/05`, `docs/00`, `README` y `LEEME.txt`
+  actualizados.
+- **Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+  0 errores, 0 avisos; `passed: 272, failed: 0` (antes 269).
+- **Sin comprobar:** que ATAS muestre la línea en su log y que la hora NY coincida con
+  el reloj (eso lo confirma quien tenga el gráfico abierto).

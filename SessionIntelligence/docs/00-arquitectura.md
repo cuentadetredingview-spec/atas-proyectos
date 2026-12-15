@@ -9,7 +9,7 @@
 La lógica no conoce la plataforma. Todo cálculo de sesiones, rangos, perfiles y
 texto del dashboard vive en `src/Core` y no usa ningún tipo de ATAS. Solo
 `src/Chart` y la clase del indicador tocan ATAS. Esto permite probar las reglas
-en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 269 comprobaciones).
+en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 272 comprobaciones).
 
 ## 2. Módulos
 

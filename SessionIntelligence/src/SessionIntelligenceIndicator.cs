@@ -5,6 +5,7 @@ using ATAS.Indicators;
 using OFT.Rendering.Context;
 using SessionIntelligence.Chart;
 using SessionIntelligence.Core;
+using Utils.Common.Logging;
 using Color = System.Drawing.Color;
 
 namespace SessionIntelligence;
@@ -32,6 +33,7 @@ public class SessionIntelligenceIndicator : Indicator
 	private ChartOptions _chartOptions = new();
 	private List<TargetLevel> _targets = new();
 	private List<CourseStat> _stats = new();
+	private int _debugBar = -1;
 
 	public SessionIntelligenceIndicator()
 	{
@@ -58,6 +60,9 @@ public class SessionIntelligenceIndicator : Indicator
 
 	[Display(Name = "Dashboard font size", GroupName = "General", Order = 40)]
 	public float DashboardFontSize { get; set; } = 8.5f;
+
+	[Display(Name = "Debug mode (log)", GroupName = "General", Order = 50)]
+	public bool DebugMode { get; set; }
 
 	// --------------------------------------------------------------- sessions
 
@@ -252,6 +257,7 @@ public class SessionIntelligenceIndicator : Indicator
 		_dashboardSections = new List<DashboardSection>();
 		_targets = new List<TargetLevel>();
 		_stats = new List<CourseStat>();
+		_debugBar = -1;
 	}
 
 	protected override void OnCalculate(int bar, decimal value)
@@ -284,6 +290,7 @@ public class SessionIntelligenceIndicator : Indicator
 			engine.Apply(ToSessionCandle(candle), bar);
 			_snapshot = engine.Snapshot();
 			_targets = BuildTargets();
+			WriteDebug(bar);
 		}
 		catch (ArgumentOutOfRangeException)
 		{
@@ -323,6 +330,19 @@ public class SessionIntelligenceIndicator : Indicator
 		_engine = engine;
 
 		return true;
+	}
+
+	/// <summary>
+	/// Optional diagnostic: one line per new bar in the ATAS log, with the New York
+	/// time, the bar size and the V4 context, so the user can confirm the time base.
+	/// </summary>
+	private void WriteDebug(int bar)
+	{
+		if (!DebugMode || bar == _debugBar)
+			return;
+
+		_debugBar = bar;
+		this.LogInfo("[SessionIntelligence] {0}", SessionDiagnostics.Describe(_snapshot, bar));
 	}
 
 	/// <summary>A bar that is missing, empty or outside the chart is skipped.</summary>

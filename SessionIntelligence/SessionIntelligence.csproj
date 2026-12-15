@@ -8,7 +8,7 @@
     <RootNamespace>SessionIntelligence</RootNamespace>
     <AssemblyName>SessionIntelligence</AssemblyName>
     <UseWindowsForms>true</UseWindowsForms>
-    <Version>1.4.1</Version>
+    <Version>1.4.2</Version>
     <!-- Keep the DLL byte-identical between builds: without this the SDK embeds the
          commit id, so the hash changes with every commit and the note in dist lies. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
