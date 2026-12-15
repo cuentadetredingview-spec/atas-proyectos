@@ -2,7 +2,7 @@
 
 ## 1. Descarga
 
-Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.2.0.0).
+Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.4.5.0).
 
 ## 2. Desbloquea el archivo
 
@@ -35,8 +35,10 @@ Get-FileHash .\SessionIntelligence.dll -Algorithm SHA256
 Debe decir:
 
 ```
-517F6D455B0E75A4AB8E93299AB5C064115BD3988C9CAAA3FF9EAFFBA224EA68
+23F0CC1F8B909649CAE2D32CB3C11FBF8E7FF83DF0748E82C0598A804B498AC1
 ```
+
+El archivo mide 92 160 bytes y su versión es 1.4.5.0.
 
 ## 5. Cárgalo en el gráfico
 
@@ -55,6 +57,10 @@ Debe decir:
 - [ ] El bloque `PROBABILITIES` abre con `COURSE REFERENCE` / `NOT VERIFIED`.
 - [ ] Cada fila del bloque se entiende sola y dice `DONE` o `NOT YET`.
 - [ ] El panel no tapa las velas ni se sale del gráfico.
+- [ ] Con `Debug mode (log)` activo aparece una línea por barra con la hora NY correcta.
+
+Para el modo de diagnóstico y la revisión visual completa, sigue la sección 4 de
+`SessionIntelligence/docs/05-plan-de-pruebas.md` y los pasos de prueba de este canal.
 
 ## 7. Si algo falla
 
