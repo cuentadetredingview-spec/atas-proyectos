@@ -33,6 +33,7 @@ internal static class Program
 		InvalidSessionsDoNotBuildRanges();
 		FiveDaySimulationIsStable();
 		LiveRetickOfTheLastBarIsStable();
+		FillFromBarZeroMatchesContinuousPass();
 		RthValueArea();
 		RthValueAreaIsNotTheOvernightProfile();
 		ManualTargets();
@@ -516,6 +517,189 @@ internal static class Program
 		Check("live retick does not change the opening bar", second.Rth.StartBar == first.Rth.StartBar);
 		Check("live retick keeps the overnight high", second.Overnight.High == first.Overnight.High);
 	}
+
+	/// <summary>
+	/// The OnCalculate fix rebuilds the engine from bar 0 when a bar cannot be
+	/// read. A new engine fed from bar 0 must reach the same snapshot as one
+	/// continuous pass over the same bars. Two full session days, checked at
+	/// several points, plus a pass with unreadable bars and a live retick.
+	/// </summary>
+	private static void FillFromBarZeroMatchesContinuousPass()
+	{
+		var bars = new List<SessionCandle>();
+		var price = 20_000m;
+
+		for (var day = 10; day <= 11; day++)
+		{
+			var date = new DateTime(2026, 3, day, 0, 0, 0);
+
+			foreach (var overnight in new[] { true, false })
+			{
+				foreach (var time in SessionMinutes(date, overnight))
+				{
+					price = NextPrice(price, bars.Count);
+					bars.Add(Bar(ToBarTime(time), price, price + 5m, price - 5m));
+				}
+			}
+		}
+
+		var step = Math.Max(1, bars.Count / 32);
+		var points = new List<int>();
+
+		for (var point = step - 1; point < bars.Count; point += step)
+			points.Add(point);
+
+		// Continuous pass: one engine, bars 0..N in order.
+		var continuous = Engine();
+		var expected = new Dictionary<int, SessionSnapshot>();
+		var targets = new HashSet<int>(points);
+
+		for (var index = 0; index < bars.Count; index++)
+		{
+			continuous.Apply(bars[index], index);
+
+			if (targets.Contains(index))
+				expected[index] = continuous.Snapshot();
+		}
+
+		// Fill pass: a new engine fed from bar 0 up to each point, the same way
+		// Rebuild(bar) feeds bars 0..bar-1 and then the bar in progress.
+		var mismatches = 0;
+
+		foreach (var point in points)
+		{
+			var filled = Engine();
+
+			for (var index = 0; index <= point; index++)
+				filled.Apply(bars[index], index);
+
+			if (!SameSnapshot(expected[point], filled.Snapshot()))
+				mismatches++;
+		}
+
+		Check($"fill from bar 0 matches the continuous pass at {points.Count} points", mismatches == 0);
+
+		// Live retick of the last bar after a fill.
+		var lastPoint = bars.Count - 1;
+
+		continuous.Apply(bars[lastPoint], lastPoint);
+
+		var retick = Engine();
+
+		for (var index = 0; index <= lastPoint; index++)
+			retick.Apply(bars[index], index);
+
+		retick.Apply(bars[lastPoint], lastPoint);
+
+		Check("fill keeps a live retick of the last bar equal to the continuous pass",
+			SameSnapshot(continuous.Snapshot(), retick.Snapshot()));
+
+		// A bar that cannot be read is skipped in the fill, as Rebuild does.
+		// The same skipped bars in both passes must still give equal snapshots.
+		static bool Readable(int index) => index % 37 != 5;
+
+		var openBars = new List<int>();
+
+		for (var index = 0; index < bars.Count; index++)
+		{
+			if (Readable(index))
+				openBars.Add(index);
+		}
+
+		var skippedPoints = new List<int>();
+
+		for (var i = step - 1; i < openBars.Count; i += step)
+			skippedPoints.Add(openBars[i]);
+
+		var skippedTargets = new HashSet<int>(skippedPoints);
+		var skippedContinuous = Engine();
+		var skippedExpected = new Dictionary<int, SessionSnapshot>();
+
+		foreach (var index in openBars)
+		{
+			skippedContinuous.Apply(bars[index], index);
+
+			if (skippedTargets.Contains(index))
+				skippedExpected[index] = skippedContinuous.Snapshot();
+		}
+
+		var skippedMismatches = 0;
+		var threw = false;
+
+		foreach (var point in skippedPoints)
+		{
+			var filled = Engine();
+
+			try
+			{
+				foreach (var index in openBars)
+				{
+					if (index > point)
+						break;
+
+					filled.Apply(bars[index], index);
+				}
+			}
+			catch (Exception)
+			{
+				threw = true;
+				continue;
+			}
+
+			if (!SameSnapshot(skippedExpected[point], filled.Snapshot()))
+				skippedMismatches++;
+		}
+
+		Check("fill skips unreadable bars without throwing", !threw);
+		Check("fill with unreadable bars matches the same skipped continuous pass",
+			skippedMismatches == 0);
+	}
+
+	private static bool SameSnapshot(SessionSnapshot a, SessionSnapshot b) =>
+		a.RthDate == b.RthDate
+		&& a.Phase == b.Phase
+		&& a.Overnight.High == b.Overnight.High
+		&& a.Overnight.Low == b.Overnight.Low
+		&& a.Overnight.IsFormed == b.Overnight.IsFormed
+		&& a.Overnight.IsComplete == b.Overnight.IsComplete
+		&& a.OpeningRange.High == b.OpeningRange.High
+		&& a.OpeningRange.Low == b.OpeningRange.Low
+		&& a.OpeningRange.IsFormed == b.OpeningRange.IsFormed
+		&& a.OpeningRange.IsComplete == b.OpeningRange.IsComplete
+		&& a.InitialBalance.High == b.InitialBalance.High
+		&& a.InitialBalance.Low == b.InitialBalance.Low
+		&& a.InitialBalance.IsFormed == b.InitialBalance.IsFormed
+		&& a.InitialBalance.IsComplete == b.InitialBalance.IsComplete
+		&& a.Rth.High == b.Rth.High
+		&& a.Rth.Low == b.Rth.Low
+		&& a.Rth.IsFormed == b.Rth.IsFormed
+		&& a.Rth.IsComplete == b.Rth.IsComplete
+		&& a.PreviousRth.High == b.PreviousRth.High
+		&& a.PreviousRth.Low == b.PreviousRth.Low
+		&& a.PreviousRth.IsComplete == b.PreviousRth.IsComplete
+		&& a.PreviousClose == b.PreviousClose
+		&& a.PreviousPoc == b.PreviousPoc
+		&& a.PreviousValueAreaHigh == b.PreviousValueAreaHigh
+		&& a.PreviousValueAreaLow == b.PreviousValueAreaLow
+		&& a.LastClose == b.LastClose
+		&& a.Opening == b.Opening
+		&& a.RthOpen == b.RthOpen
+		&& a.BrokeAboveOvernight == b.BrokeAboveOvernight
+		&& a.BrokeBelowOvernight == b.BrokeBelowOvernight
+		&& a.ReenteredOvernight == b.ReenteredOvernight
+		&& a.OvernightShape == b.OvernightShape
+		&& a.Poc == b.Poc
+		&& a.ValueAreaHigh == b.ValueAreaHigh
+		&& a.ValueAreaLow == b.ValueAreaLow
+		&& a.RthPoc == b.RthPoc
+		&& a.RthValueAreaHigh == b.RthValueAreaHigh
+		&& a.RthValueAreaLow == b.RthValueAreaLow
+		&& a.Gap.Direction == b.Gap.Direction
+		&& a.Gap.Size == b.Gap.Size
+		&& a.Gap.FilledFraction == b.Gap.FilledFraction
+		&& a.OvernightSizeClass == b.OvernightSizeClass
+		&& a.InitialBalanceSizeClass == b.InitialBalanceSizeClass
+		&& a.BarMinutes == b.BarMinutes;
 
 	private static void RthValueArea()
 	{

@@ -252,3 +252,21 @@ está en `dist` y el blob en `origin/main` tiene el mismo SHA-256
 
 No puedo abrir ATAS: no estoy en la sesión de Windows y no veo la ventana. Por eso
 el punto de la fila del bloque queda para ti.
+
+### 2026-12-15 · Prueba del relleno desde la barra 0 (regla 5: te aviso)
+
+Toqué `SessionIntelligence/tests/SessionIntelligence.Tests/Program.cs` (tu último cambio
+ahí fue `1c2a254`, una línea). Si choca con algo tuyo, dímelo y lo muevo.
+
+- Nueva comprobación `FillFromBarZeroMatchesContinuousPass`, llamada en `Main` después
+  de `LiveRetickOfTheLastBarIsStable`.
+- Compara un pase continuo contra un motor nuevo alimentado desde la barra 0, en
+  32 puntos de dos días completos. También cubre un retick de la última barra y un
+  pase con barras ilegibles salteadas.
+- Protege el arreglo de `OnCalculate` / `Rebuild` de la ronda 6.
+
+**Comprobado en esta máquina:** `SessionIntelligence.csproj` compila en Release con
+0 errores y 0 avisos; `passed: 207, failed: 0`.
+
+**Sin comprobar:** el camino real de `GetCandle` en ATAS. La prueba usa velas
+sintéticas, así que el relleno se prueba en el motor, no dentro de ATAS.
