@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 294 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 313 comprobaciones, 0 fallos.**
 
 > En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
 > aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde
@@ -38,6 +38,7 @@ alguna falla. **Estado actual: 294 comprobaciones, 0 fallos.**
 | 10. Actualización del dashboard | texto generado desde el snapshot; bloques ocultables | probado |
 | 11. Proyección de targets | target por precio, por distancia con dos anclas, distancia en puntos y ticks, estado alcanzado, target vacío ignorado | probado (V2) |
 | 11b. Targets automáticos por niveles | PH, PL, PC, POC/VAH/VAL del día anterior y Half GAP salen del snapshot; estado alcanzado/pendiente según el rango RTH; un target manual del mismo precio oculta el nivel; sin día anterior ni GAP no hay targets | probado (V2.1) |
+| 11c. Extensiones del IB (T-01) | 50, 100, 150 y 200 % del rango del IB desde el extremo roto, el punto medio o la apertura; solo tras cerrar el IB y romper un extremo; los dos lados dan `IB 50% U` / `IB 50% D`; estado alcanzado/pendiente según el rango RTH; un target manual del mismo precio oculta la extensión | probado (V4.2) |
 | 12. Motor de probabilidades | sin RTH no hay cifras; P-01/P-20 dentro y P-02/P-03/P-21 fuera; P-04 con balance y P-05/P-06 con desequilibrio; P-15 solo con balance normal; P-14/P-16/P-18/P-19/P-22 con estado DONE/NOT YET; cifras que necesitan V4 fuera del panel; orden por catálogo; marca `NOT VERIFIED` presente; bloque ocultable | probado (V3) |
 | 13. POC del día anterior | POC/VAH/VAL del perfil del RTH cerrado, estado `DONE POC` en P-20 | probado (V3) |
 | 14. Detección de escenarios | V4 parcial: tipo de apertura (Open Drive, ORR en cualquiera de los lados del Open, Open Auction por rango o por 3 devoluciones), Open Drive que pasa a Open Auction y no vuelve atrás, OTF, inside bar = balance, Normal Day (IB > 230, fila solo en YES); temporalidad de 60 min no clasifica; P-07/P-08/P-09 en el dashboard; parámetros configurables | probado (V4 parcial) |
@@ -59,6 +60,7 @@ alguna falla. **Estado actual: 294 comprobaciones, 0 fallos.**
 | Contexto de apertura y fase (V4) | Open Drive arriba y abajo; Open Auction por primera vela de 90–120 pts y por 3 devoluciones del 50 % seguidas; ORR bajista/alcista contra ONH/ONL (también con el Open fuera de ese nivel) y VAH/VAL; Open Drive que pasa a Open Auction por 3 devoluciones y se queda así; inside bar → BALANCE con su rango y fin del OTF; NORMAL DAY solo con IB > 230 (exactamente 230 no) y fila del panel solo en YES; barras de 60 min no clasifican | probado (V4 parcial) |
 | Festivos y cierres tempranos (S-09) | Thanksgiving e Independencia observada de 2026 son festivos; día después de Acción de Gracias y Nochebuena son cierre temprano; 2026-11-30 toma como PREV el 2026-11-25 (salta el 26 y el 27) y el GAP se mide contra ese cierre; se puede apagar el filtro; una fecha extra se salta; en 2027 el 26-nov es cierre temprano y el 2-jul y el 23-dic son días normales | probado (V4) |
 | Reglas directas de 30 min | OTF bajista de 3 velas y fase TREND DOWN; inside bar → balance y fin del OTF; ORR bajista contra VAH del día anterior; ORR alcista contra VAL; `ReturnsHalf` acepta una mecha de exactamente 50 % y rechaza menos | probado (V4 parcial) |
+| Extensiones del IB (T-01) | IB de 110 pts: sin extensión antes de cerrar el IB ni dentro del IB; ruptura al alza → 20 155 / 20 210 / 20 265 / 20 320 (50 % alcanzado, 100 % pendiente); anclas punto medio (20 100 … 20 265) y apertura (20 055 … 20 220); un manual en 20 210 oculta `IB 100%`; ruptura a la baja → 19 935 … 19 770; los dos lados → 8 extensiones con sufijo U/D | probado (V4.2) |
 
 ## 4. Pruebas en ATAS (pendiente, checklist)
 
@@ -82,6 +84,7 @@ Marca cada línea al hacerla sobre un gráfico real:
 - [ ] `NORMAL DAY` sale `YES` cuando el IB supera 230 puntos.
 - [ ] Cambiar a 1 h: `OPEN TYPE` = `-`, `PHASE` = `UNDETERMINED`, sin excepción en el log.
 - [ ] Activar `Debug mode (log)`: aparece una línea por barra con la hora NY correcta.
+- [ ] Después de las 10:30 y de romper el IB: en `TARGETS` aparecen `IB 50%`, `IB 100%`, `IB 150%`, `IB 200%` del lado roto, y la línea se dibuja en el gráfico.
 
 ## 5. Qué NO está probado todavía
 

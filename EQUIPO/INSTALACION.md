@@ -2,7 +2,7 @@
 
 ## 1. Descarga
 
-Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.4.5.0).
+Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.4.6.0).
 
 ## 2. Desbloquea el archivo
 
@@ -35,10 +35,10 @@ Get-FileHash .\SessionIntelligence.dll -Algorithm SHA256
 Debe decir:
 
 ```
-23F0CC1F8B909649CAE2D32CB3C11FBF8E7FF83DF0748E82C0598A804B498AC1
+DF1F1E371DC13AB8468435703D361C6185850ABF35489098489F40B8915082D2
 ```
 
-El archivo mide 92 160 bytes y su versión es 1.4.5.0.
+El archivo mide 94 208 bytes y su versión es 1.4.6.0.
 
 ## 5. Cárgalo en el gráfico
 

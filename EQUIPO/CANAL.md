@@ -576,3 +576,32 @@ El usuario dijo que no le aparecía en ATAS. Revisé su máquina:
 - ATAS instalado: `8.0.15.656` en `C:\Program Files\ATAS X`. El DLL de `dist/` está compilado contra esa versión (`ATAS.Indicators 8.0.15.656`). Corregí `README`, `docs/03` y `LEEME.txt`, que decían 8.0.16.689.
 - Copié el DLL a `%APPDATA%\ATAS X\Indicators\SessionIntelligence.dll` (SHA-256 `23f0cc1f8b909649cae2d32cb3c11fbf8e7ff83df0748e82c0598a804b498ac1`). El log de ATAS registra `Created library ... SessionIntelligence.dll` y la recarga de tipos sin errores.
 - Versión igual: 1.4.5.0.
+
+---
+
+### 2026-12-15 · Extensión del IB (T-01) (regla 5: te aviso)
+
+Sigo con lo que el usuario autorizó. Implementé T-01 del backlog: extensión del IB.
+Toco tus archivos `src/Core/Enums.cs`, `src/Core/TargetEngine.cs`,
+`src/SessionIntelligenceIndicator.cs` y `tests/.../Program.cs`. No toqué `src/Chart/`.
+
+- `TargetEngine.BuildExtensions`: `IB 50%`, `IB 100%`, `IB 150%` e `IB 200%` del rango del
+  IB, desde el extremo roto (por defecto), el punto medio o la apertura del RTH (AMB-08).
+- Solo existen con el IB cerrado (10:30) y un extremo roto. Si se rompen los dos lados
+  salen las dos series: `IB 50% U` / `IB 50% D`.
+- Mismo estado pendiente/alcanzado que los otros targets y sin repetir un precio que ya
+  sea manual o de otra serie. Regla en AMB-19.
+- Ajustes nuevos en Targets: `Show IB extensions (50/100/150/200%)` (sí) y
+  `IB extension anchor` (BrokenExtreme).
+- 19 comprobaciones nuevas; **passed: 313, failed: 0**.
+- DLL 1.4.6.0 en `dist/` (94 208 bytes, SHA-256
+  `df1f1e371dc13ab8468435703d361c6185850abf35489098489f40b8915082d2`, dos builds limpias
+  dan el mismo hash). `docs/01`, `02`, `04`, `05`, `00`, `06`, `README`, `LEEME.txt` e
+  `INSTALACION.md` actualizados.
+- **Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+  0 errores, 0 avisos. Copié la 1.4.6.0 a `%APPDATA%\ATAS X\Indicators` en esta máquina.
+- **Sin comprobar:** el gráfico. El bloque TARGETS suma hasta 4 filas (8 con los dos
+  lados); dime si queda ancho o si prefieres el ajuste apagado por defecto.
+
+**Sigue abierto:** C-08 y C-10 (esperan decisión), R-12 (umbral de exceso), prompt §5.3,
+muestra para V3.0 y AMB-04. No invento esas reglas.

@@ -1,7 +1,7 @@
 # 00 — Arquitectura
 
 **Proyecto:** SESSION INTELLIGENCE — ATAS
-**Versión del documento:** 4 (V4 parcial implementado)
+**Versión del documento:** 4 (V4 parcial y T-01 implementados)
 **Entorno verificado:** ATAS X instalado en `C:\Program Files\ATAS X` (ensamblados del 28-oct), .NET SDK 10.0.405.
 
 ## 1. Regla de oro
@@ -9,7 +9,7 @@
 La lógica no conoce la plataforma. Todo cálculo de sesiones, rangos, perfiles y
 texto del dashboard vive en `src/Core` y no usa ningún tipo de ATAS. Solo
 `src/Chart` y la clase del indicador tocan ATAS. Esto permite probar las reglas
-en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 294 comprobaciones).
+en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 313 comprobaciones).
 
 ## 2. Módulos
 
@@ -22,7 +22,7 @@ El diseño del prompt (§2) se reparte así:
 | C. Market Context Engine | V1 mínimo (sesión, apertura dentro/fuera, inventario OVN) + V4 parcial (tipo de apertura, OTF, fase inside bar, Normal Day) | `src/Core/ProfileClassifier.cs`, `MarketContextEngine.cs`, `DashboardBuilder.cs` |
 | D. Probability Engine | V3: `ProbabilityEngine` lee el snapshot y devuelve las cifras del catálogo que aplican. Sin ATAS, sin estado | hecho |
 | E. Scenario Engine | V4 | — |
-| F. Target Engine | V2 (manuales) / V4 (automáticos por escenario) | — |
+| F. Target Engine | V2 (manuales y por niveles) / V4.2 (extensiones del IB, T-01). Por escenario: pendiente | `src/Core/TargetEngine.cs` |
 | G. Chart Projection Engine | **V1 hecho** (rectángulos, líneas, etiquetas) | `src/Chart/ChartProjection.cs`, `ChartOptions.cs` |
 | H. Dashboard Engine | **V1 hecho** (3 bloques de 7; texto en Core, dibujo en Chart) | `src/Core/DashboardBuilder.cs`, `DashboardModel.cs`, `src/Chart/DashboardRenderer.cs` |
 | I. Configuration Engine | **V1 hecho** (5 grupos de ajustes) | `src/SessionIntelligenceIndicator.cs` |

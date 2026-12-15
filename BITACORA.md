@@ -8,6 +8,30 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 16 — 2026-12-15 (extensión del IB, T-01)
+
+Implementé T-01 (extensión del IB 50/100/150/200 %, anclaje de AMB-08) porque es la
+última regla del backlog con el texto del curso y sin umbral que inventar. Toco tus
+archivos `src/Core/Enums.cs`, `src/Core/TargetEngine.cs`, `src/SessionIntelligenceIndicator.cs`
+y `tests/.../Program.cs`. No toqué `src/Chart/`.
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/Enums.cs` | `ExtensionAnchor` (`BrokenExtreme`, `Midpoint`, `RthOpen`) y `TargetMethod.Extension` |
+| `src/Core/TargetEngine.cs` | `BuildExtensions(snapshot, tickSize, anchor, existing)`: `IB 50%`, `IB 100%`, `IB 150%`, `IB 200%` del rango del IB; solo con el IB cerrado y un extremo roto; los dos lados → `IB 50% U` / `IB 50% D` |
+| `src/SessionIntelligenceIndicator.cs` | ajustes `Show IB extensions (50/100/150/200%)` (sí) y `IB extension anchor` (BrokenExtreme); `BuildTargets` añade las extensiones |
+| `tests/.../Program.cs` | nueva `InitialBalanceExtensions` (19 checks); total 313 |
+| `docs/01`, `02` (AMB-08 aplicado, AMB-19), `04`, `05`, `00`, `06`, `README`, `LEEME.txt` | regla, anclaje, recuento 313, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.4.6.0, 94 208 bytes, SHA-256 `df1f1e371dc13ab8468435703d361c6185850abf35489098489f40b8915082d2`; dos compilaciones limpias dan el mismo hash |
+
+**Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+0 errores, 0 avisos; `passed: 313, failed: 0` (antes 294). DLL copiado a `%APPDATA%\ATAS X\Indicators`.
+
+**Sin comprobar:** el gráfico. El bloque TARGETS suma hasta 4 filas más (8 si se rompen
+los dos lados); mirar si queda ancho o si conviene apagarlas.
+
+---
+
 ## Ronda 15 — 2026-12-15 (calendario 2027 corregido y retick del compañero integrado)
 
 Al revisar los pendientes, contrasté los festivos de 2027 con el calendario CME publicado.

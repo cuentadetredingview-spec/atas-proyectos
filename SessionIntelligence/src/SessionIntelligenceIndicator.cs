@@ -198,6 +198,12 @@ public class SessionIntelligenceIndicator : Indicator
 	[Display(Name = "Show level targets", GroupName = "Targets", Order = 50)]
 	public bool ShowLevelTargets { get; set; } = true;
 
+	[Display(Name = "Show IB extensions (50/100/150/200%)", GroupName = "Targets", Order = 60)]
+	public bool ShowInitialBalanceExtensions { get; set; } = true;
+
+	[Display(Name = "IB extension anchor", GroupName = "Targets", Order = 70)]
+	public ExtensionAnchor InitialBalanceExtensionAnchor { get; set; } = ExtensionAnchor.BrokenExtreme;
+
 	// ------------------------------------------------------- reference metrics
 
 	[Display(Name = "Overnight normal min (pts)", GroupName = "Reference metrics", Order = 10)]
@@ -426,6 +432,9 @@ public class SessionIntelligenceIndicator : Indicator
 
 		if (ShowLevelTargets)
 			targets.AddRange(TargetEngine.BuildLevels(_snapshot, tickSize, targets));
+
+		if (ShowInitialBalanceExtensions)
+			targets.AddRange(TargetEngine.BuildExtensions(_snapshot, tickSize, InitialBalanceExtensionAnchor, targets));
 
 		return targets;
 	}

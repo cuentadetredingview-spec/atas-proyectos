@@ -86,6 +86,10 @@ extensiones. En V4 el anclaje será un parámetro con tres opciones documentadas
 (desde el extremo roto, desde el punto medio, desde la apertura) y el valor por
 defecto será el extremo roto.
 
+**Aplicado en la 1.4.6.0 (T-01):** `ExtensionAnchor` con `BrokenExtreme` (por
+defecto), `Midpoint` y `RthOpen`. Los detalles de cuándo existe la extensión están en
+AMB-19.
+
 ## AMB-09 — Días sin sesión (feriados y rollover)
 
 No definido en los apuntes. **Decisión:** el motor no rellena días vacíos. Si no llegan
@@ -235,3 +239,25 @@ cierre temprano (MLK, Presidentes, Memorial, Juneteenth 18-jun, Independencia ob
 5-jul, Trabajo, Acción de Gracias 25-nov), cierres completos (Año Nuevo, Viernes Santo
 26-mar, Navidad observada 24-dic) y un cierre temprano extra (26-nov). No hay cierre
 temprano el 2-jul ni el 23-dic.
+
+## AMB-19 — Cuándo existe la extensión del IB (T-01)
+
+La regla T-01 dice «extensión del IB: 50 %, 100 %, 150 %, 200 % (anclaje configurable)»,
+pero no dice desde qué extremo, ni si se pintan los dos lados, ni desde cuándo.
+
+**Decisión.**
+
+- La extensión se calcula solo cuando el IB ya cerró (10:30 NY) y el rango RTH salió
+  de él: máximo RTH por encima de IBH → serie alcista; mínimo RTH por debajo de IBL →
+  serie bajista. Mientras el precio siga dentro del IB no hay extensiones.
+- Cada nivel es `ancla ± k × rango del IB`, con k = 50, 100, 150 y 200 % del rango.
+- Anclaje (`ExtensionAnchor`): el **extremo roto** (IBH arriba, IBL abajo) por defecto,
+  el **punto medio** del IB o la **apertura del RTH** (AMB-08).
+- Si en el día se rompen los dos lados, salen las dos series y el nombre lleva la
+  dirección (`IB 50% U`, `IB 50% D`) para que ninguna fila se repita. Con un solo lado
+  el nombre es `IB 50%`.
+- Son targets automáticos con la misma regla de estado que los demás: alcanzado si el
+  rango RTH ya lo tocó. Si un precio ya es target manual o de otra serie, no se repite.
+- No tienen probabilidad propia (T-06). Se apagan con `Show IB extensions`.
+- El IB es el del día en curso y el ancla no cambia durante el día (el extremo roto
+  es un valor fijo desde el cierre del IB).

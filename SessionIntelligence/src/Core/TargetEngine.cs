@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace SessionIntelligence.Core;
 
 /// <summary>One manual target, as the user typed it in the settings.</summary>
@@ -174,6 +176,81 @@ public static class TargetEngine
 		return targets;
 	}
 
+	private static readonly decimal[] ExtensionPercents = [50m, 100m, 150m, 200m];
+
+	/// <summary>
+	/// Extensions of the initial balance (T-01): 50, 100, 150 and 200 % of the IB
+	/// range, on each side the RTH range broke after the IB closed (AMB-19). The
+	/// anchor is configurable (AMB-08): the broken extreme (default), the IB
+	/// midpoint or the RTH open. No extension exists before the IB closes or while
+	/// the price has not left the IB.
+	/// </summary>
+	public static List<TargetLevel> BuildExtensions(
+		SessionSnapshot? snapshot,
+		decimal tickSize,
+		ExtensionAnchor anchor,
+		IReadOnlyList<TargetLevel>? existing = null)
+	{
+		var targets = new List<TargetLevel>();
+
+		if (snapshot is null || !snapshot.SessionsValid)
+			return targets;
+
+		var ib = snapshot.InitialBalance;
+
+		if (!ib.IsFormed || !ib.IsComplete || ib.Size <= 0m || !snapshot.Rth.IsFormed)
+			return targets;
+
+		var brokeUp = snapshot.Rth.High > ib.High;
+		var brokeDown = snapshot.Rth.Low < ib.Low;
+
+		if (!brokeUp && !brokeDown)
+			return targets;
+
+		// Both sides broken: the direction goes in the name so no two rows repeat.
+		var both = brokeUp && brokeDown;
+
+		if (brokeUp)
+			AddExtensions(targets, existing, snapshot, tickSize, anchor, 1m, both ? " U" : string.Empty);
+
+		if (brokeDown)
+			AddExtensions(targets, existing, snapshot, tickSize, anchor, -1m, both ? " D" : string.Empty);
+
+		return targets;
+	}
+
+	private static void AddExtensions(
+		List<TargetLevel> targets,
+		IReadOnlyList<TargetLevel>? existing,
+		SessionSnapshot snapshot,
+		decimal tickSize,
+		ExtensionAnchor anchor,
+		decimal direction,
+		string suffix)
+	{
+		var ib = snapshot.InitialBalance;
+		decimal? start = anchor switch
+		{
+			ExtensionAnchor.Midpoint => ib.Midpoint,
+			ExtensionAnchor.RthOpen => snapshot.RthOpen,
+			_ => direction > 0m ? ib.High : ib.Low
+		};
+
+		if (start is not { } basePrice)
+			return;
+
+		var high = snapshot.Rth.High;
+		var low = snapshot.Rth.Low;
+
+		foreach (var percent in ExtensionPercents)
+		{
+			var price = basePrice + direction * ib.Size * percent / 100m;
+			var name = "IB " + percent.ToString("0", CultureInfo.InvariantCulture) + "%" + suffix;
+
+			AddLevel(targets, existing, name, price, snapshot.LastClose, tickSize, high, low, TargetMethod.Extension);
+		}
+	}
+
 	private static void AddLevel(
 		List<TargetLevel> targets,
 		IReadOnlyList<TargetLevel>? existing,
@@ -182,7 +259,8 @@ public static class TargetEngine
 		decimal lastPrice,
 		decimal tickSize,
 		decimal? rthHigh,
-		decimal? rthLow)
+		decimal? rthLow,
+		TargetMethod method = TargetMethod.Level)
 	{
 		if (price <= 0m)
 			return;
@@ -201,7 +279,7 @@ public static class TargetEngine
 			price,
 			signed,
 			ticks,
-			TargetMethod.Level,
+			method,
 			ResolveState(price, rthHigh, rthLow)));
 	}
 }

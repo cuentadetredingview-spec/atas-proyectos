@@ -70,9 +70,9 @@ CL/POC`), para que el bloque quepa en el gráfico sin taparlo.
 | 1. MARKET STATUS | hecho (instrumento, precio, hora NY, sesión, fase). `PHASE` sale `TREND UP`, `TREND DOWN`, `BALANCE` o `UNDETERMINED`. |
 | 2. SESSION RANGES | hecho (OVN, IB, ORB, PREV + precio frente a cada rango + POC/VAH/VAL del RTH) |
 | 3. MARKET CONTEXT | hecho (apertura, tipo de apertura, OTF, balance, inventario OVN, Normal Day, ruptura y reingreso del OVN, tamaño, GAP y mitad del GAP, tamaño de barra, avisos) |
-| 4. ACTIVE SCENARIO | V4 parcial: tipo de apertura, fase (inside bar / OTF) y Normal Day. Faltan Normal Variation, Neutral Day y la extensión del IB. |
+| 4. ACTIVE SCENARIO | V4 parcial: tipo de apertura, fase (inside bar / OTF) y Normal Day. Faltan Normal Variation y Neutral Day. |
 | 5. PROBABILITY STATISTICS | hecho: bloque `PROBABILITIES` con las cifras del catálogo que aplican al contexto, siempre bajo `COURSE REFERENCE — NOT VERIFIED` |
-| 6. TARGETS | hecho para manuales (T1–T3, precio o distancia, estado pendiente/alcanzado) y para niveles automáticos (PH, PL, PC, POC/VAH/VAL del día anterior, Half GAP). Por escenario en V4. |
+| 6. TARGETS | hecho para manuales (T1–T3, precio o distancia, estado pendiente/alcanzado), niveles automáticos (PH, PL, PC, POC/VAH/VAL del día anterior, Half GAP) y extensiones del IB (`IB 50%` … `IB 200%`, T-01). Por escenario en V4. |
 | 7. CONFIRMATIONS | V4–V5 |
 
 No se muestran bloques vacíos ni datos de relleno: lo que no existe, no se pinta.
@@ -104,6 +104,8 @@ neutro. Opacidad del relleno 18 % por defecto.
 | Show probabilities block | sí |
 | Show targets block | sí |
 | Show level targets (grupo Targets) | sí |
+| Show IB extensions (50/100/150/200%) (grupo Targets) | sí |
+| IB extension anchor (grupo Targets) | BrokenExtreme |
 | Market context: Open Drive max first wick / close near extreme (%) | 25 / 25 |
 | Market context: Open Auction returns in a row | 3 |
 | Market context: Open Auction first candle min–max (pts) | 90 – 120 |

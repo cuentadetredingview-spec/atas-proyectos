@@ -36,7 +36,7 @@ ver `02-ambiguedades.md`. El material base del curso está en
 | R-09 | POC / VAH / VAL del RTH (se rehace en cada barra nueva) | **V2** |
 | R-09b | POC / VAH / VAL del día anterior (perfil del día RTH cerrado) | **V3** |
 | R-10 | Rupturas, reingresos y aceptación fuera de rango | V4 |
-| R-11 | Extensiones IB / OVN / ORB / measured move | V4 |
+| R-11 | Extensiones IB / OVN / ORB / measured move | V4 parcial (solo extensión del IB, T-01; OVN, ORB y measured move pendientes) |
 | R-12 | Poor high/low, weak high/low, excess | V5 |
 | R-13 | Ruptura del OVN: una barra RTH cierra fuera de ONH/ONL. Queda marcada hasta el final del día | V1 |
 | R-14 | Reingreso al OVN: después de una ruptura, una barra cierra de vuelta dentro del rango | V1 |
@@ -116,7 +116,7 @@ Reglas de presentación obligatorias para P-01…P-23:
 
 | ID | Regla | Estado |
 |---|---|---|
-| T-01 | Extensión del IB: 50 %, 100 %, 150 %, 200 % (anclaje configurable) | V4 |
+| T-01 | Extensión del IB: 50 %, 100 %, 150 %, 200 % (anclaje configurable) | V4 (hecho, AMB-08 y AMB-19) |
 | T-02 | Target manual por precio o por distancia en puntos, con ancla configurable | **V2** |
 | T-03 | Gap y Half GAP como target | V2 |
 | T-04 | PH / PL, POC / VAH / VAL como target | V2 |

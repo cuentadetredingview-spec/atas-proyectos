@@ -2,9 +2,9 @@ SESSION INTELLIGENCE — ATAS
 ===========================
 
 Archivo: SessionIntelligence.dll
-Version: 1.4.5.0   (V3 + V4 parcial: aperturas, OTF, fase, Normal Day, festivos, debug)
-Tamano:  92 160 bytes
-SHA-256: 23f0cc1f8b909649cae2d32cb3c11fbf8e7ff83df0748e82c0598a804b498ac1
+Version: 1.4.6.0   (V3 + V4 parcial: aperturas, OTF, fase, Normal Day, extensiones IB)
+Tamano:  94 208 bytes
+SHA-256: df1f1e371dc13ab8468435703d361c6185850abf35489098489f40b8915082d2
 Requisito: ATAS 8.0.15.656 o mas nuevo (compilado contra ATAS.Indicators 8.0.15.656)
 
 DONDE COPIARLO
@@ -32,6 +32,17 @@ izquierda) y elige este archivo.
 
 Luego, en el grafico de NQ o MNQ, abre la lista de indicadores y agrega
 "Session Intelligence". Esta en el grupo Clusters / Profiles / Levels.
+
+NOVEDADES DE LA 1.4.6
+----------------------
+- Extensiones del Initial Balance (T-01) como targets automaticos en TARGETS y en
+  el grafico: IB 50%, IB 100%, IB 150% e IB 200% del rango del IB.
+- Solo existen despues de cerrar el IB (10:30) y de romper su maximo o su minimo.
+  Si se rompen los dos lados salen las dos series (IB 50% U / IB 50% D).
+- Anclaje configurable en Targets: IB extension anchor. Por defecto el extremo
+  roto; tambien punto medio del IB o apertura del RTH.
+- Ajuste nuevo: "Show IB extensions (50/100/150/200%)" (por defecto si).
+- Prueba nueva: 19 comprobaciones de las extensiones del IB (total 313).
 
 NOVEDADES DE LA 1.4
 --------------------
@@ -102,5 +113,5 @@ el value area del RTH, el gap, los targets manuales y las cifras del curso que a
 con un dashboard de contexto.
 
 No envia ordenes. Es una herramienta de lectura de mercado.
-La logica tiene 294 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
+La logica tiene 313 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
 nadie lo ha visto todavia en un grafico real.

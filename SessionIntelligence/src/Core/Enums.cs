@@ -72,7 +72,16 @@ public enum TargetMethod
 {
 	ManualPrice,
 	ManualDistance,
-	Level
+	Level,
+	Extension
+}
+
+/// <summary>Where the initial balance extensions start from (AMB-08).</summary>
+public enum ExtensionAnchor
+{
+	BrokenExtreme,
+	Midpoint,
+	RthOpen
 }
 
 public enum TargetState

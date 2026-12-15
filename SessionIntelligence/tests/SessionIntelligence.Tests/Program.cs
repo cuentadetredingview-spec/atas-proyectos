@@ -38,6 +38,7 @@ internal static class Program
 		RthValueAreaIsNotTheOvernightProfile();
 		ManualTargets();
 		AutomaticLevelTargets();
+		InitialBalanceExtensions();
 		HalfGapEvent();
 		DashboardShowsV2Blocks();
 		ProbabilityStatistics();
@@ -858,6 +859,100 @@ internal static class Program
 
 		Check("no level targets without a previous day or gap",
 			TargetEngine.BuildLevels(firstDay.Snapshot(), 0.25m).Count == 0);
+	}
+
+	/// <summary>
+	/// IB extensions (T-01): 50, 100, 150 and 200 % of the IB range after the price
+	/// breaks the IB, with the anchor of AMB-08. No extension before the IB closes
+	/// or while the price stays inside the IB.
+	/// </summary>
+	private static void InitialBalanceExtensions()
+	{
+		// IB 19 990 - 20 100 (110 points, no extension target exists on this day yet).
+		SessionEngine IbEngine()
+		{
+			var engine = Engine();
+			var bar = 0;
+
+			FeedCandle(engine, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_060m, 19_990m, 20_050m);
+			FeedCandle(engine, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_050m, 20_100m, 20_040m, 20_060m);
+			FeedCandle(engine, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_060m, 20_090m, 20_020m, 20_070m);
+
+			return engine;
+		}
+
+		var early = Engine();
+		var earlyBar = 0;
+		FeedCandle(early, earlyBar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_060m, 19_990m, 20_050m);
+		FeedCandle(early, earlyBar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_050m, 20_100m, 20_040m, 20_060m);
+
+		Check("no IB extensions before the IB closes",
+			TargetEngine.BuildExtensions(early.Snapshot(), 0.25m, ExtensionAnchor.BrokenExtreme).Count == 0);
+
+		var engine = IbEngine();
+		var inside = engine.Snapshot();
+		var bar = 3;
+
+		Check("IB is complete after 10:30", inside.InitialBalance.IsComplete && inside.InitialBalance.Size == 110m);
+		Check("no IB extensions while the price stays inside the IB",
+			TargetEngine.BuildExtensions(inside, 0.25m, ExtensionAnchor.BrokenExtreme).Count == 0);
+
+		// Break above the IB high: only the up side is projected from the broken extreme.
+		FeedCandle(engine, bar++, new DateTime(2026, 3, 11, 11, 0, 0), 20_070m, 20_160m, 20_060m, 20_150m);
+
+		var up = engine.Snapshot();
+		var broken = TargetEngine.BuildExtensions(up, 0.25m, ExtensionAnchor.BrokenExtreme);
+		var names = broken.Select(level => level.Name).ToList();
+
+		Check("four IB extensions after the break", broken.Count == 4);
+		Check("IB extensions are named by percent",
+			names.SequenceEqual(new[] { "IB 50%", "IB 100%", "IB 150%", "IB 200%" }));
+		Check("broken extreme is the default anchor", broken[0].Price == 20_155m);
+		Check("IB 100% is one IB range above the high", broken[1].Price == 20_210m);
+		Check("IB 150% is 1.5 IB ranges above the high", broken[2].Price == 20_265m);
+		Check("IB 200% is two IB ranges above the high", broken[3].Price == 20_320m);
+		Check("a touched extension is reached and a far one is pending",
+			broken[0].State == TargetState.Reached && broken[1].State == TargetState.Pending);
+		Check("IB extensions say they come from an extension",
+			broken.All(level => level.Method == TargetMethod.Extension));
+
+		var midpoint = TargetEngine.BuildExtensions(up, 0.25m, ExtensionAnchor.Midpoint);
+		Check("midpoint anchor measures from the IB midpoint",
+			midpoint[0].Price == 20_045m + 55m && midpoint[3].Price == 20_045m + 220m);
+
+		var fromOpen = TargetEngine.BuildExtensions(up, 0.25m, ExtensionAnchor.RthOpen);
+		Check("open anchor measures from the RTH open",
+			fromOpen[0].Price == 20_000m + 55m && fromOpen[3].Price == 20_000m + 220m);
+
+		var manual = new List<TargetLevel>
+		{
+			new("T1", 20_210m, 0m, 0m, TargetMethod.ManualPrice, TargetState.Pending)
+		};
+		var withoutDuplicate = TargetEngine.BuildExtensions(up, 0.25m, ExtensionAnchor.BrokenExtreme, manual);
+		Check("a manual target hides the extension with the same price",
+			withoutDuplicate.Count == 3 && withoutDuplicate.All(level => level.Price != 20_210m));
+
+		// Break below the IB low: the down side uses the low as anchor.
+		var down = IbEngine();
+		FeedCandle(down, 3, new DateTime(2026, 3, 11, 11, 0, 0), 20_060m, 20_070m, 19_950m, 19_960m);
+
+		var below = TargetEngine.BuildExtensions(down.Snapshot(), 0.25m, ExtensionAnchor.BrokenExtreme);
+		Check("a break below projects the down side from the IB low",
+			below.Count == 4 && below[0].Price == 19_935m && below[3].Price == 19_770m);
+		Check("a down extension not touched yet is pending", below[0].State == TargetState.Pending);
+
+		// Both sides broken: both are projected and the direction goes in the name.
+		var both = IbEngine();
+		FeedCandle(both, 3, new DateTime(2026, 3, 11, 11, 0, 0), 20_060m, 20_150m, 19_950m, 19_960m);
+
+		var twoSides = TargetEngine.BuildExtensions(both.Snapshot(), 0.25m, ExtensionAnchor.BrokenExtreme);
+		var bothNames = twoSides.Select(level => level.Name).ToList();
+		Check("both sides broken give eight extensions", twoSides.Count == 8);
+		Check("with both sides the name tells the direction",
+			bothNames.Contains("IB 50% U") && bothNames.Contains("IB 50% D"));
+		Check("with both sides each anchor stays on its own extreme",
+			twoSides.First(level => level.Name == "IB 50% U").Price == 20_155m
+			&& twoSides.First(level => level.Name == "IB 50% D").Price == 19_935m);
 	}
 
 	private static void HalfGapEvent()

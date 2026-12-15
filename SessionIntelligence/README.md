@@ -17,6 +17,7 @@ Normal Day y las cifras P-07, P-08 y P-09.
 | **V2.1** | Targets automáticos por niveles: PH, PL, PC, POC/VAH/VAL del día anterior y Half GAP, con estado pendiente/alcanzado y ajuste propio | **hecho** |
 | **V3** | Motor de probabilidades: las cifras del catálogo que aplican al contexto, con marca `COURSE REFERENCE — NOT VERIFIED` y estado `DONE` / `NOT YET`; POC/VAH/VAL del día anterior | **hecho** |
 | **V4 parcial** | Tipos de apertura (Open Drive, ORR, Open Auction), fase (inside bar / OTF), Normal Day y cifras P-07/P-08/P-09 en el dashboard | **hecho** |
+| **V4.2** | Extensión del IB (T-01): 50, 100, 150 y 200 % del rango del IB después de romperlo, con anclaje configurable (extremo roto por defecto), como targets automáticos | **hecho** |
 | V4 (resto) | Normal Variation Day, Neutral Day, extensión del IB por escenario | pendiente |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
 
@@ -58,8 +59,8 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-294 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
-value area del RTH, targets manuales y por niveles, Half GAP, motor de probabilidades,
+313 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+value area del RTH, targets manuales, por niveles y extensiones del IB, Half GAP, motor de probabilidades,
 POC del día anterior, tipos de apertura, One Time Framing, fase, Normal Day, festivos
 y cierres tempranos, línea de diagnóstico, dashboard, relleno desde la barra 0 y cinco
 sesiones completas.
@@ -94,8 +95,8 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.15.656 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.15.656`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.4.5.0, 92 160 bytes.
-**SHA-256:** `23f0cc1f8b909649cae2d32cb3c11fbf8e7ff83df0748e82c0598a804b498ac1`
+**Versión del archivo:** 1.4.6.0, 94 208 bytes.
+**SHA-256:** `df1f1e371dc13ab8468435703d361c6185850abf35489098489f40b8915082d2`
 
 La compilación es reproducible: dos compilaciones limpias del mismo código dan el
 mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).
@@ -134,6 +135,8 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 | Targets | Target 1–3 distance in points (0 = off) | 0 |
 | Targets | Distance anchor | RthOpen (o CurrentPrice) |
 | Targets | Show level targets (PH/PL/PC, POC/VAH/VAL del día anterior, Half GAP) | sí |
+| Targets | Show IB extensions (50/100/150/200%) | sí |
+| Targets | IB extension anchor | BrokenExtreme (o Midpoint / RthOpen) |
 | Dashboard | Show targets block | sí |
 | Dashboard | Show probabilities block | sí |
 | Reference metrics | OVN normal 80–120, máximo citado 130 | configurable |
@@ -163,6 +166,7 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 - **Contexto de 30 minutos:** el tipo de apertura, el One Time Framing y la fase usan
   velas de 30 min construidas desde el gráfico (1, 5, 15, 30 min sirven; 60 min o más
   deja el contexto en `-` / `UNDETERMINED`). Ver AMB-17.
+- **Extensiones del IB:** tras cerrar el IB (10:30) y romper su máximo o su mínimo, el bloque `TARGETS` muestra `IB 50%`, `IB 100%`, `IB 150%` e `IB 200%` del rango del IB. El anclaje se elige en `IB extension anchor` (extremo roto por defecto; ver AMB-19). Si se rompen los dos lados salen las dos series (`IB 50% U` / `IB 50% D`).
 - **P-09 es estimado:** el 45 % de Open Auction es 100 − 33 − 22, pendiente de la
   Sesión 3 Parte 2; se muestra como `45 % EST`.
 - **Festivos:** el indicador trae un calendario CME/US 2024–2027. Un festivo o cierre
