@@ -19,7 +19,7 @@ ver `02-ambiguedades.md`. El material base del curso está en
 | S-06 | Entre el cierre RTH y las 18:00 no crece ningún rango | `Overnight start` | V1 |
 | S-07 | Horario de verano real de Nueva York (zona del sistema) | `Time base` | V1 |
 | S-08 | Día RTH = el día al que pertenece la ventana, aunque la barra sea del día anterior | — | V1 |
-| S-09 | Tras un festivo de EE. UU. se ignora el rango de la sesión festiva y se toma como referencia la sesión americana normal anterior | calendario de festivos | V4 (falta el calendario) |
+| S-09 | Tras un festivo de EE. UU. se ignora el rango de la sesión festiva (y de los cierres tempranos) y se toma como referencia la sesión americana normal anterior | `Skip holiday sessions as reference` + fechas extra | V4 (calendario interno 2024–2027, AMB-18) |
 
 ## B. Rangos y niveles
 

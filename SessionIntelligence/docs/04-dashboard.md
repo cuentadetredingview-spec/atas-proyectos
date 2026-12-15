@@ -108,6 +108,8 @@ neutro. Opacidad del relleno 18 % por defecto.
 | Market context: Open Auction returns in a row | 3 |
 | Market context: Open Auction first candle min–max (pts) | 90 – 120 |
 | Market context: Normal Day IB min (pts) | 230 |
+| Sessions: Skip holiday sessions as reference | sí |
+| Sessions: Extra holiday dates (yyyy-MM-dd, comma) | vacío |
 
 Cada bloque se apaga sin afectar a los demás. Si el ancho del panel supera el del
 gráfico, el panel se recorta al ancho disponible.

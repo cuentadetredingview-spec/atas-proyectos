@@ -58,10 +58,10 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-258 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+269 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
 value area del RTH, targets manuales y por niveles, Half GAP, motor de probabilidades,
-POC del día anterior, tipos de apertura, One Time Framing, fase, Normal Day, dashboard,
-relleno desde la barra 0 y cinco sesiones completas.
+POC del día anterior, tipos de apertura, One Time Framing, fase, Normal Day, festivos
+y cierres tempranos, dashboard, relleno desde la barra 0 y cinco sesiones completas.
 
 ## Instalar sin compilar (DLL listo)
 
@@ -93,8 +93,8 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.16 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.16.689`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.4.0.0, 88 064 bytes.
-**SHA-256:** `b5a763b1860e6967302f71b58321704f12610bb9007b7296a92cab0e0f61a860`
+**Versión del archivo:** 1.4.1.0, 91 136 bytes.
+**SHA-256:** `663b0ad311e94b299e193693ec39139489964d1c20797ce919d5faaaece11085`
 
 La compilación es reproducible: dos compilaciones limpias del mismo código dan el
 mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).
@@ -142,6 +142,8 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 | Market context | Open Auction: returns in a row | 3 |
 | Market context | Open Auction: first candle min–max (pts) | 90 – 120 |
 | Market context | Normal Day: IB min (pts) | 230 |
+| Sessions | Skip holiday sessions as reference | sí |
+| Sessions | Extra holiday dates (yyyy-MM-dd, comma) | vacío |
 
 ## Cosas importantes
 
@@ -161,6 +163,9 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
   deja el contexto en `-` / `UNDETERMINED`). Ver AMB-17.
 - **P-09 es estimado:** el 45 % de Open Auction es 100 − 33 − 22, pendiente de la
   Sesión 3 Parte 2; se muestra como `45 % EST`.
+- **Festivos:** el indicador trae un calendario CME/US 2024–2027. Un festivo o cierre
+  temprano no se usa como día anterior: el siguiente día compara contra la última sesión
+  normal. Se puede apagar o añadir fechas en el grupo Sessions (AMB-18).
 - **No envía órdenes.** Es una herramienta de lectura de mercado.
 - El indicador dibuja la sesión activa y los niveles del día anterior. No dibuja
   sesiones antiguas al navegar hacia atrás.

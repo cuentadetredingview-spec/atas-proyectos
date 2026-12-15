@@ -211,3 +211,23 @@ dashboard muestra la dirección y el número de velas de la racha (`OTF UP x3`).
 **C-09, Normal Day.** Rango del IB (primera hora) **mayor** que 230 puntos, solo cuando
 el IB ya cerró (10:30 NY). Parámetro `Normal Day: IB min` (230). Exactamente 230 no es
 Normal Day.
+
+## AMB-18 — Festivos y cierres tempranos (S-09)
+
+El manual no trae el calendario. El usuario autorizó una lista interna de fechas CME/US.
+`HolidayCalendar` incluye **2024, 2025, 2026 y 2027**: festivos de mercado (Año Nuevo,
+MLK, Presidentes, Viernes Santo, Memorial, Juneteenth, Independencia, Trabajo,
+Acción de Gracias, Navidad) y cierres tempranos CME (día antes/después de
+Independencia, día después de Acción de Gracias, Nochebuena).
+
+**Decisión conservadora:** una fecha de la lista no se usa como día de referencia. La
+sesión siguiente toma PH/PL, cierre, POC/VAH/VAL y GAP de la sesión americana normal
+anterior. El día de cierre temprano sigue aceptando barras (el indicador no cambia el
+horario de cierre por fecha); solo se omite como referencia, porque el curso no da la
+hora exacta de cierre temprano. El filtro se puede apagar (`Skip holiday sessions as
+reference`) y se pueden añadir fechas con `Extra holiday dates` (formato `yyyy-MM-dd`
+separadas por coma).
+
+**Fechas estimadas:** las de 2024–2026 son el calendario CME/US estándar; las de 2027
+y el día de cierre temprano alrededor de Independencia se dejan en la lista para que el
+usuario las confirme al llegar el año.

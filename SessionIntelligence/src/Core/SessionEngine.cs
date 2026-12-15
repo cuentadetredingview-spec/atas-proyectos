@@ -186,7 +186,7 @@ public sealed class SessionEngine
 		var previousValueAreaHigh = _state.PreviousValueAreaHigh;
 		var previousValueAreaLow = _state.PreviousValueAreaLow;
 
-		if (_state.Rth.IsFormed)
+		if (_state.Rth.IsFormed && IsReferenceDay(_state.RthDate))
 		{
 			var finished = _state.Rth.Copy();
 			finished.IsComplete = true;
@@ -214,6 +214,14 @@ public sealed class SessionEngine
 			PreviousValueAreaLow = previousValueAreaLow
 		};
 	}
+
+	/// <summary>
+	/// S-09: a holiday or early-close session is not used as the previous day.
+	/// The next session keeps the previous normal american session as reference.
+	/// </summary>
+	private bool IsReferenceDay(DateOnly? date) =>
+		date is { } value
+		&& (!_spec.IgnoreHolidaySessions || !HolidayCalendar.IsNonReference(value, _spec.ExtraHolidayDates));
 
 	private void UpdateOvernight(SessionCandle candle, int bar, DateTime newYork)
 	{

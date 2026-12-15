@@ -16,6 +16,14 @@ public sealed class SessionSpec
 
 	public TimeBaseMode TimeBase { get; set; } = TimeBaseMode.Utc;
 
+	// ---- holidays (S-09) ----
+
+	/// <summary>Skip holiday and early-close sessions as reference for the previous day.</summary>
+	public bool IgnoreHolidaySessions { get; set; } = true;
+
+	/// <summary>Extra dates to skip as reference, on top of the internal CME calendar.</summary>
+	public List<DateOnly> ExtraHolidayDates { get; set; } = new();
+
 	// ---- range size references (points) ----
 	public decimal OvernightNormalMin { get; set; } = 80m;
 	public decimal OvernightNormalMax { get; set; } = 120m;

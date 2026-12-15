@@ -9,7 +9,7 @@
 La lógica no conoce la plataforma. Todo cálculo de sesiones, rangos, perfiles y
 texto del dashboard vive en `src/Core` y no usa ningún tipo de ATAS. Solo
 `src/Chart` y la clase del indicador tocan ATAS. Esto permite probar las reglas
-en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 258 comprobaciones).
+en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 269 comprobaciones).
 
 ## 2. Módulos
 
@@ -59,6 +59,7 @@ SessionSnapshot  (inmutable, todo lo que se dibuja)
 | `RangeSizeClassifier` | Clasifica tamaño: below normal / normal / above normal / large. |
 | `ProfileClassifier` | POC, value area al 70 % y forma del perfil (D, P, b). |
 | `MarketContextEngine` | Velas de 30 min: tipo de apertura (C-03), One Time Framing (C-07), fase / inside bar (C-04) y rango de balance. |
+| `HolidayCalendar` | Festivos de EE. UU. y cierres tempranos CME que no se usan como sesión de referencia (S-09). |
 | `SessionEngine` | Máquina de estados por barra. Es el único módulo que acumula. |
 | `SessionSnapshot` | Foto de todo lo calculado. Nadie dibuja leyendo el motor. |
 | `DashboardBuilder` | Texto del dashboard (probable y testeable). |

@@ -2,9 +2,9 @@ SESSION INTELLIGENCE — ATAS
 ===========================
 
 Archivo: SessionIntelligence.dll
-Version: 1.4.0.0   (V3 + V4 parcial: aperturas, OTF, fase, Normal Day)
-Tamano:  88 064 bytes
-SHA-256: b5a763b1860e6967302f71b58321704f12610bb9007b7296a92cab0e0f61a860
+Version: 1.4.1.0   (V3 + V4 parcial: aperturas, OTF, fase, Normal Day, festivos)
+Tamano:  91 136 bytes
+SHA-256: 663b0ad311e94b299e193693ec39139489964d1c20797ce919d5faaaece11085
 Requisito: ATAS 8.0.16 o mas nuevo (compilado contra ATAS.Indicators 8.0.16.689)
 
 DONDE COPIARLO
@@ -49,6 +49,10 @@ NOVEDADES DE LA 1.4
 - Ajustes nuevos en el grupo Market context: mecha y cierre de Open Drive (25 %),
   devoluciones seguidas (3), rango de la primera vela (90-120) y umbral de Normal
   Day (230). Con barras de 60 min o mas el contexto queda sin calcular.
+- Festivos EE. UU. y cierres tempranos CME: lista interna 2024-2027. El dia
+  siguiente a un festivo o cierre temprano toma como referencia la sesion normal
+  anterior. Ajustes en Sessions: Skip holiday sessions as reference y Extra
+  holiday dates (yyyy-MM-dd separadas por coma).
 
 NOVEDADES DE LA 1.3
 --------------------
@@ -93,5 +97,5 @@ el value area del RTH, el gap, los targets manuales y las cifras del curso que a
 con un dashboard de contexto.
 
 No envia ordenes. Es una herramienta de lectura de mercado.
-La logica tiene 258 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
+La logica tiene 269 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
 nadie lo ha visto todavia en un grafico real.

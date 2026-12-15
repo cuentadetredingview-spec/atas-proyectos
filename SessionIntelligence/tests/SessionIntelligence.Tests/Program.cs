@@ -42,6 +42,7 @@ internal static class Program
 		DashboardShowsV2Blocks();
 		ProbabilityStatistics();
 		OpeningTypesAndContext();
+		HolidaySessionsAreIgnored();
 		LongHistoryPerformance();
 
 		Console.WriteLine();
@@ -1252,6 +1253,64 @@ internal static class Program
 		Check("hourly bars do not invent a phase", hourlySnapshot.MarketPhase == MarketPhase.Undetermined);
 		Check("hourly bars hide the opening figures",
 			ProbabilityEngine.Build(hourlySnapshot).All(stat => stat.Id != "P-07" && stat.Id != "P-08" && stat.Id != "P-09"));
+	}
+
+	/// <summary>
+	/// S-09: holiday and early-close sessions are not used as the previous day.
+	/// </summary>
+	private static void HolidaySessionsAreIgnored()
+	{
+		Check("thanksgiving 2026 is a holiday", HolidayCalendar.IsNonReference(new DateOnly(2026, 11, 26)));
+		Check("observance of independence day 2026 is a holiday", HolidayCalendar.IsNonReference(new DateOnly(2026, 7, 3)));
+		Check("day after thanksgiving 2026 is an early close", HolidayCalendar.IsNonReference(new DateOnly(2026, 11, 27)));
+		Check("christmas eve 2026 is an early close", HolidayCalendar.IsNonReference(new DateOnly(2026, 12, 24)));
+		Check("a normal wednesday is a reference day", !HolidayCalendar.IsNonReference(new DateOnly(2026, 3, 11)));
+
+		var engine = Engine();
+		FeedHolidayWeek(engine);
+
+		var snapshot = engine.Snapshot();
+
+		Check("previous high skips the holiday and the early close", snapshot.PreviousRth.High == 20_300m);
+		Check("previous low skips the holiday and the early close", snapshot.PreviousRth.Low == 19_900m);
+		Check("previous close skips the holiday and the early close", snapshot.PreviousClose == 20_280m);
+		Check("gap uses the previous normal close",
+			snapshot.Gap.Direction == GapDirection.Up && snapshot.Gap.Size == 20m);
+
+		var noFilterSpec = SessionSpec.Default;
+		noFilterSpec.IgnoreHolidaySessions = false;
+		var noFilter = new SessionEngine(noFilterSpec);
+		FeedHolidayWeek(noFilter);
+
+		Check("the holiday filter can be turned off", noFilter.Snapshot().PreviousClose == 20_800m);
+
+		var extraSpec = SessionSpec.Default;
+		extraSpec.ExtraHolidayDates.Add(new DateOnly(2026, 3, 11));
+		var extra = new SessionEngine(extraSpec);
+		var bar = 0;
+		FeedCandle(extra, bar++, new DateTime(2026, 3, 10, 9, 31, 0), 20_000m, 20_200m, 19_900m, 20_100m);
+		FeedCandle(extra, bar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_300m, 20_500m, 20_250m, 20_400m);
+		FeedCandle(extra, bar++, new DateTime(2026, 3, 12, 9, 31, 0), 20_100m, 20_150m, 20_050m, 20_120m);
+
+		Check("an extra holiday date is skipped as reference",
+			extra.Snapshot().PreviousRth.High == 20_200m && extra.Snapshot().PreviousClose == 20_100m);
+	}
+
+	private static void FeedHolidayWeek(SessionEngine engine)
+	{
+		var bar = 0;
+
+		// Wed Nov 25 2026: normal reference session.
+		FeedCandle(engine, bar++, new DateTime(2026, 11, 25, 9, 31, 0), 20_000m, 20_300m, 19_900m, 20_250m);
+		FeedCandle(engine, bar++, new DateTime(2026, 11, 25, 15, 59, 0), 20_250m, 20_290m, 20_200m, 20_280m);
+		// Thu Nov 26 2026: Thanksgiving.
+		FeedCandle(engine, bar++, new DateTime(2026, 11, 26, 9, 31, 0), 20_400m, 20_600m, 20_350m, 20_550m);
+		FeedCandle(engine, bar++, new DateTime(2026, 11, 26, 15, 59, 0), 20_550m, 20_650m, 20_500m, 20_600m);
+		// Fri Nov 27 2026: early close.
+		FeedCandle(engine, bar++, new DateTime(2026, 11, 27, 9, 31, 0), 20_700m, 20_800m, 20_650m, 20_750m);
+		FeedCandle(engine, bar++, new DateTime(2026, 11, 27, 12, 59, 0), 20_750m, 20_820m, 20_700m, 20_800m);
+		// Mon Nov 30 2026: next normal session.
+		FeedCandle(engine, bar++, new DateTime(2026, 11, 30, 9, 31, 0), 20_300m, 20_320m, 20_280m, 20_310m);
 	}
 
 	private static void LongHistoryPerformance()

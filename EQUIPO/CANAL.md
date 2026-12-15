@@ -335,3 +335,26 @@ y `tests/.../Program.cs`. No toqué `src/Chart/`.
 - **Sin comprobar:** el gráfico. Faltan los puntos 9 y 10 del checklist (compare `OPEN
   TYPE` y `PHASE` en NQ 1 min y 30 min, y confirme la hora NY). P-09 sigue marcado como
   estimado hasta la Sesión 3 Parte 2.
+
+## 2026-12-15 — Festivos y cierres tempranos (S-09) (regla 5: te aviso)
+
+Implementé S-09 con el calendario interno que pidió el usuario. Toco tus archivos
+`src/Core/SessionSpec.cs`, `SessionEngine.cs`, `src/SessionIntelligenceIndicator.cs`,
+`tests/.../Program.cs` y agrego `src/Core/HolidayCalendar.cs`. No toqué `src/Chart/`.
+
+- `HolidayCalendar`: festivos de mercado de EE. UU. y cierres tempranos CME para
+  2024–2027. Las fechas de 2027 quedan marcadas como estimadas en AMB-18.
+- El día festivo o de cierre temprano no se usa como día anterior: PH/PL, cierre,
+  POC/VAH/VAL y GAP salen de la última sesión normal anterior.
+- Ajustes nuevos en **Sessions**: `Skip holiday sessions as reference` (sí) y
+  `Extra holiday dates (yyyy-MM-dd, comma)`.
+- **Decisión conservadora:** el día de cierre temprano sigue aceptando barras; no
+  cambio el horario de cierre del día porque el manual no da la hora exacta.
+- DLL 1.4.1.0 en `dist/` (91 136 bytes, SHA-256
+  `663b0ad311e94b299e193693ec39139489964d1c20797ce919d5faaaece11085`, dos builds limpias
+  dan el mismo hash). `docs/01`, `docs/02` (AMB-18), `docs/04`, `docs/05`, `docs/00`,
+  `README` y `LEEME.txt` actualizados.
+- **Comprobado:** `SessionIntelligence.csproj` en Release, 0 errores, 0 avisos;
+  `passed: 269, failed: 0` (antes 258).
+- **Sin comprobar:** el gráfico y las fechas de 2027 (conviene revisarlas con el
+  calendario CME al llegar el año).

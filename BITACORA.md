@@ -8,6 +8,32 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 10 — 2026-12-15 (festivos y cierres tempranos, S-09)
+
+El usuario pidió cargar una lista interna de festivos CME/US en el código, con fechas
+extra por parámetro, y saltar la sesión festiva como referencia del día siguiente.
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/HolidayCalendar.cs` | **nuevo**: festivos de mercado y cierres tempranos 2024–2027; `IsNonReference(date, extra)` |
+| `src/Core/SessionSpec.cs` | `IgnoreHolidaySessions` (true) y `ExtraHolidayDates` |
+| `src/Core/SessionEngine.cs` | `StartDay` no usa como PREV el día que no es de referencia (`IsReferenceDay`) |
+| `src/SessionIntelligenceIndicator.cs` | ajustes en Sessions (`Skip holiday sessions as reference`, `Extra holiday dates`) y parser de fechas |
+| `tests/.../Program.cs` | nueva `HolidaySessionsAreIgnored` (11 checks) |
+| `docs/01`, `02` (AMB-18), `04`, `05`, `00`, `README`, `LEEME.txt` | regla, parámetros, recuento 269, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.4.1.0, 91 136 bytes, SHA-256 `663b0ad311e94b299e193693ec39139489964d1c20797ce919d5faaaece11085`; dos compilaciones limpias dan el mismo hash |
+
+**Decisión conservadora:** el día de cierre temprano sigue aceptando barras; el horario de
+cierre no se cambia por fecha porque el manual no da la hora exacta. Solo se omite como
+referencia. Las fechas de 2027 quedan marcadas como estimadas en AMB-18.
+
+**Comprobado:** `SessionIntelligence.csproj` en Release, 0 errores, 0 avisos;
+`passed: 269, failed: 0` (antes 258).
+
+**Sin comprobar:** el gráfico y la validez de las fechas de 2027 contra el calendario CME.
+
+---
+
 ## Ronda 9 — 2026-12-15 (V4 parcial: aperturas, fase, OTF y Normal Day)
 
 El usuario respondió las 14 dudas con los números del curso y autorizó ejecutar C-03 con

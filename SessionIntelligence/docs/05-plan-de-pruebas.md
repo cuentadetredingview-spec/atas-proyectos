@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 258 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 269 comprobaciones, 0 fallos.**
 
 > En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
 > aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde
@@ -57,6 +57,7 @@ alguna falla. **Estado actual: 258 comprobaciones, 0 fallos.**
 | Relleno desde la barra 0 | un motor nuevo alimentado con las barras 0..N da la misma `SessionSnapshot` que un pase continuo, en 32 puntos de dos días completos; también con un retick de la última barra y con barras ilegibles salteadas | probado (ronda 6/7) |
 | Targets automáticos por niveles | PH/PL/PC/P-POC/P-VAH/P-VAL/HG con el precio del snapshot; PC alcanzado y PH pendiente; sin día anterior ni GAP no hay niveles; un manual del mismo precio oculta el nivel | probado (V2.1) |
 | Contexto de apertura y fase (V4) | Open Drive arriba y abajo; Open Auction por primera vela de 90–120 pts y por 3 devoluciones del 50 % seguidas; ORR bajista contra el ONH; inside bar → BALANCE con su rango y fin del OTF; NORMAL DAY solo con IB > 230 (exactamente 230 no); barras de 60 min no clasifican | probado (V4 parcial) |
+| Festivos y cierres tempranos (S-09) | Thanksgiving e Independencia observada de 2026 son festivos; día después de Acción de Gracias y Nochebuena son cierre temprano; 2026-11-30 toma como PREV el 2026-11-25 (salta el 26 y el 27) y el GAP se mide contra ese cierre; se puede apagar el filtro; una fecha extra se salta | probado (V4) |
 
 ## 4. Pruebas en ATAS (pendiente, checklist)
 

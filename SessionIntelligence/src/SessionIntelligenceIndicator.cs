@@ -79,6 +79,12 @@ public class SessionIntelligenceIndicator : Indicator
 	[Display(Name = "Initial balance end (NY, HH:mm)", GroupName = "Sessions", Order = 60)]
 	public string InitialBalanceEnd { get; set; } = "10:30";
 
+	[Display(Name = "Skip holiday sessions as reference", GroupName = "Sessions", Order = 70)]
+	public bool IgnoreHolidaySessions { get; set; } = true;
+
+	[Display(Name = "Extra holiday dates (yyyy-MM-dd, comma)", GroupName = "Sessions", Order = 80)]
+	public string ExtraHolidayDates { get; set; } = "";
+
 	// ---------------------------------------------------------- chart display
 
 	[Display(Name = "Show overnight", GroupName = "Chart display", Order = 10)]
@@ -442,6 +448,8 @@ public class SessionIntelligenceIndicator : Indicator
 			RthEnd = ParseTime(RthEnd, defaults.RthEnd),
 			OpeningRangeEnd = ParseTime(OpeningRangeEnd, defaults.OpeningRangeEnd),
 			InitialBalanceEnd = ParseTime(InitialBalanceEnd, defaults.InitialBalanceEnd),
+			IgnoreHolidaySessions = IgnoreHolidaySessions,
+			ExtraHolidayDates = ParseDates(ExtraHolidayDates),
 			OvernightNormalMin = OvernightNormalMin,
 			OvernightNormalMax = OvernightNormalMax,
 			OvernightExceptional = OvernightExceptional,
@@ -483,6 +491,29 @@ public class SessionIntelligenceIndicator : Indicator
 		LineWidth = Math.Clamp(LineWidth, 0.5f, 4f),
 		LabelFontSize = Math.Clamp(LabelFontSize, 5f, 20f)
 	};
+
+	private static List<DateOnly> ParseDates(string? text)
+	{
+		var dates = new List<DateOnly>();
+
+		if (string.IsNullOrWhiteSpace(text))
+			return dates;
+
+		foreach (var part in text.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries))
+		{
+			if (DateOnly.TryParseExact(
+				part.Trim(),
+				"yyyy-MM-dd",
+				CultureInfo.InvariantCulture,
+				DateTimeStyles.None,
+				out var date))
+			{
+				dates.Add(date);
+			}
+		}
+
+		return dates;
+	}
 
 	/// <summary>
 	/// A wrong time string must never move the session silently: the default is
