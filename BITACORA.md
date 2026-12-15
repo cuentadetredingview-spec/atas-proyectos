@@ -8,6 +8,40 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 9 — 2026-12-15 (V4 parcial: aperturas, fase, OTF y Normal Day)
+
+El usuario respondió las 14 dudas con los números del curso y autorizó ejecutar C-03 con
+valores por defecto documentados, más C-07, C-04 y C-09. No inventé reglas: los números
+(vela de 30 min, 90–120 pts, 3 devoluciones ≥ 50 %, IB > 230, 45 % estimado de P-09) y
+los valores por defecto (25 % / 25 %) están en AMB-17.
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/MarketContextEngine.cs` | **nuevo**: velas de 30 min, tipo de apertura (C-03), OTF (C-07), fase / inside bar (C-04) |
+| `src/Core/Enums.cs` | `OpeningType`, `OtfDirection`, `MarketPhase` |
+| `src/Core/SessionSpec.cs` | parámetros de V4 (mecha/cierre de Open Drive, devoluciones, rango 90–120, umbral Normal Day 230) |
+| `src/Core/SessionSnapshot.cs` | `OpeningType`, `OtfDirection`, `OtfCount`, `MarketPhase`, `BalanceHigh/Low`, `NormalDay`, `OpeningContextReliable` |
+| `src/Core/SessionEngine.cs` | arma las velas de 30 min por buckets desde 09:30 con las barras del gráfico; marca cierre por tiempo; evalúa el contexto solo con temporalidad que divide 30 min |
+| `src/Core/DashboardBuilder.cs` | `PHASE` real; filas `OPEN TYPE`, `OTF`, `BALANCE`, `NORMAL DAY` |
+| `src/Core/ProbabilityEngine.cs` | P-07 (33 %), P-08 (22 %), P-09 (45 % EST) cuando C-03 conoce la apertura |
+| `src/SessionIntelligenceIndicator.cs` | grupo de ajustes `Market context` y mapeo a `SessionSpec` |
+| `tests/.../Program.cs` | nueva `OpeningTypesAndContext` (36 checks); P-07/P-08/P-09 salen de la lista de pendientes |
+| `docs/01`, `02` (AMB-05, AMB-14, AMB-17), `04`, `05`, `00`, `README`, `LEEME.txt` | reglas, parámetros, recuento 258, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.4.0.0, 88 064 bytes, SHA-256 `b5a763b1860e6967302f71b58321704f12610bb9007b7296a92cab0e0f61a860`; dos compilaciones limpias dan el mismo hash |
+
+**Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+0 errores, 0 avisos; `passed: 258, failed: 0` (antes 222).
+
+**Sin comprobar:** el gráfico y el camino real de `GetCandle` en ATAS. Checklist manual
+actualizado en `docs/05` sección 4.
+
+**Pendiente de decisión / datos:** falta la Sesión 3 Parte 2 para P-09; faltan Sesión 4
+Parte 2 (Neutral Day, Normal Day completo), el exceso (R-12), el calendario de festivos
+(S-09) y Velas/datos para V3.0. Puntos 9 y 10 de las dudas (captura y hora NY) siguen del
+lado de quien tenga ATAS abierto.
+
+---
+
 ## Ronda 8 — 2026-12-15 (targets automáticos por niveles, V2.1)
 
 El compañero está ausente y el usuario pidió seguir avanzando y subir a GitHub. Tomé lo

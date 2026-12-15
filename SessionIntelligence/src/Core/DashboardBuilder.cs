@@ -76,8 +76,7 @@ public static class DashboardBuilder
 		section.Add("NEW YORK", snapshot.NewYorkTime == default ? "-" : snapshot.NewYorkTime.ToString("HH:mm", CultureInfo.InvariantCulture));
 		section.Add("SESSION", snapshot.PhaseLabel, string.Empty, PhaseTone(snapshot.Phase));
 
-		// The market phase (balance / trend) belongs to the context engine (V4).
-		section.Add("PHASE", "UNDETERMINED", string.Empty, DashboardTone.Muted);
+		section.Add("PHASE", MarketPhaseLabel(snapshot.MarketPhase), string.Empty, MarketPhaseTone(snapshot.MarketPhase));
 
 		return section;
 	}
@@ -125,7 +124,27 @@ public static class DashboardBuilder
 		var section = new DashboardSection("MARKET CONTEXT");
 
 		section.Add("OPEN LOCATION", OpeningLabel(snapshot.Opening), string.Empty, OpeningTone(snapshot.Opening));
+		section.Add("OPEN TYPE", OpeningTypeLabel(snapshot.OpeningType), string.Empty, OpeningTypeTone(snapshot.OpeningType));
 		section.Add("OVN INVENTORY", ShapeLabel(snapshot.OvernightShape), string.Empty, ShapeTone(snapshot.OvernightShape));
+
+		if (snapshot.OtfDirection != OtfDirection.None)
+		{
+			section.Add(
+				"OTF",
+				(snapshot.OtfDirection == OtfDirection.Up ? "UP" : "DOWN")
+					+ " x" + snapshot.OtfCount.ToString(CultureInfo.InvariantCulture),
+				string.Empty,
+				snapshot.OtfDirection == OtfDirection.Up ? DashboardTone.Bull : DashboardTone.Bear);
+		}
+
+		if (snapshot.BalanceHigh is { } balanceHigh && snapshot.BalanceLow is { } balanceLow)
+		{
+			section.Add(
+				"BALANCE",
+				Price(balanceHigh) + "  " + Price(balanceLow),
+				string.Empty,
+				DashboardTone.Normal);
+		}
 
 		if (snapshot.Overnight.IsFormed && snapshot.Overnight.IsComplete)
 		{
@@ -140,6 +159,15 @@ public static class DashboardBuilder
 
 		if (snapshot.InitialBalanceSizeClass != RangeSizeClass.Unknown)
 			section.Add("IB RANGE", RangeSizeClassifier.ToLabel(snapshot.InitialBalanceSizeClass));
+
+		if (snapshot.InitialBalance.IsFormed && snapshot.InitialBalance.IsComplete)
+		{
+			section.Add(
+				"NORMAL DAY",
+				snapshot.NormalDay ? "YES" : "NO",
+				string.Empty,
+				snapshot.NormalDay ? DashboardTone.Warn : DashboardTone.Muted);
+		}
 
 		if (snapshot.Gap.IsValid)
 		{
@@ -248,6 +276,40 @@ public static class DashboardBuilder
 			: price < range.Low
 				? "BELOW"
 				: "INSIDE";
+
+	private static string OpeningTypeLabel(OpeningType type) => type switch
+	{
+		OpeningType.OpenDriveUp => "OPEN DRIVE UP",
+		OpeningType.OpenDriveDown => "OPEN DRIVE DN",
+		OpeningType.OrrUp => "ORR UP",
+		OpeningType.OrrDown => "ORR DN",
+		OpeningType.OpenAuction => "OPEN AUCTION",
+		_ => "-"
+	};
+
+	private static DashboardTone OpeningTypeTone(OpeningType type) => type switch
+	{
+		OpeningType.OpenDriveUp or OpeningType.OrrUp => DashboardTone.Bull,
+		OpeningType.OpenDriveDown or OpeningType.OrrDown => DashboardTone.Bear,
+		OpeningType.OpenAuction => DashboardTone.Warn,
+		_ => DashboardTone.Muted
+	};
+
+	private static string MarketPhaseLabel(MarketPhase phase) => phase switch
+	{
+		MarketPhase.TrendUp => "TREND UP",
+		MarketPhase.TrendDown => "TREND DOWN",
+		MarketPhase.Balance => "BALANCE",
+		_ => "UNDETERMINED"
+	};
+
+	private static DashboardTone MarketPhaseTone(MarketPhase phase) => phase switch
+	{
+		MarketPhase.TrendUp => DashboardTone.Bull,
+		MarketPhase.TrendDown => DashboardTone.Bear,
+		MarketPhase.Balance => DashboardTone.Normal,
+		_ => DashboardTone.Muted
+	};
 
 	public static string Price(decimal value) => value.ToString("0.00", CultureInfo.InvariantCulture);
 

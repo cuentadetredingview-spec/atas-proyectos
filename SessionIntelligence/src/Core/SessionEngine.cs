@@ -76,6 +76,19 @@ public sealed class SessionEngine
 	{
 		var state = _state;
 		var spacing = MedianSpacingMinutes();
+		var openingReliable = spacing > 0
+			&& spacing <= MarketContextEngine.CandleMinutes
+			&& MarketContextEngine.CandleMinutes % spacing == 0;
+		var context = openingReliable
+			? MarketContextEngine.Evaluate(
+				state.RthCandles30,
+				state.RthOpen,
+				state.Overnight.IsFormed ? (decimal?)state.Overnight.High : null,
+				state.Overnight.IsFormed ? (decimal?)state.Overnight.Low : null,
+				state.PreviousValueAreaHigh,
+				state.PreviousValueAreaLow,
+				_spec)
+			: MarketContext.Empty;
 
 		return new SessionSnapshot
 		{
@@ -110,7 +123,18 @@ public sealed class SessionEngine
 			BarMinutes = spacing,
 			OpeningRangeReliable = spacing <= Minutes(_spec.OpeningRangeEnd - _spec.RthStart),
 			InitialBalanceReliable = spacing <= Minutes(_spec.InitialBalanceEnd - _spec.RthStart),
-			SessionsValid = _spec.HasValidSessions
+			SessionsValid = _spec.HasValidSessions,
+			OpeningContextReliable = openingReliable,
+			OpeningType = context.OpeningType,
+			OtfDirection = context.OtfDirection,
+			OtfCount = context.OtfCount,
+			MarketPhase = context.Phase,
+			BalanceHigh = context.BalanceHigh,
+			BalanceLow = context.BalanceLow,
+			NormalDay = _spec.NormalDayInitialBalance > 0m
+				&& state.InitialBalance.IsFormed
+				&& state.InitialBalance.IsComplete
+				&& state.InitialBalance.Size > _spec.NormalDayInitialBalance
 		};
 	}
 
@@ -241,6 +265,8 @@ public sealed class SessionEngine
 		_state.Rth.Add(candle, bar, newYork);
 		_state.LastRthClose = candle.Close;
 
+		TrackRthCandles(candle, newYork);
+
 		AccumulateProfile(candle, rth: true);
 
 		if (_state.RthDate is { } date)
@@ -290,12 +316,87 @@ public sealed class SessionEngine
 			_state.ReenteredBelow = true;
 	}
 
+	/// <summary>
+	/// Builds the 30-minute candles of the RTH session from the chart bars. The
+	/// rules of the opening type, One Time Framing and the inside bar use
+	/// 30-minute candles, whatever the chart time frame is.
+	/// </summary>
+	private void TrackRthCandles(SessionCandle candle, DateTime newYork)
+	{
+		var tod = newYork.TimeOfDay;
+
+		if (tod < _spec.RthStart || tod >= _spec.RthEnd || _state.RthDate is not { } date)
+			return;
+
+		var elapsed = (tod - _spec.RthStart).TotalMinutes;
+		var index = (int)Math.Floor(elapsed / MarketContextEngine.CandleMinutes);
+		var total = (int)Math.Floor(
+			(_spec.RthEnd - _spec.RthStart).TotalMinutes / MarketContextEngine.CandleMinutes);
+
+		if (index < 0 || index >= total)
+			return;
+
+		for (var i = 0; i < _state.RthCandles30.Count; i++)
+		{
+			var existing = _state.RthCandles30[i];
+
+			if (!existing.Complete && existing.Index < index)
+				_state.RthCandles30[i] = existing.CompleteCandle();
+		}
+
+		if (_state.RthCandles30.Count > 0)
+		{
+			var last = _state.RthCandles30[^1];
+
+			if (last.Index == index)
+			{
+				_state.RthCandles30[^1] = last.Merge(
+					Math.Max(last.High, candle.High),
+					Math.Min(last.Low, candle.Low),
+					candle.Close);
+
+				return;
+			}
+
+			if (last.Index > index)
+				return;
+		}
+
+		var start = date
+			.ToDateTime(TimeOnly.FromTimeSpan(_spec.RthStart))
+			.AddMinutes(index * MarketContextEngine.CandleMinutes);
+
+		_state.RthCandles30.Add(new Candle30(
+			index,
+			start,
+			candle.Open,
+			candle.High,
+			candle.Low,
+			candle.Close,
+			false));
+	}
+
 	private void UpdateCompletion(DateTime newYork)
 	{
 		if (_state.RthDate is not { } date || DateOnly.FromDateTime(newYork) != date)
 			return;
 
 		var tod = newYork.TimeOfDay;
+		var elapsed = (tod - _spec.RthStart).TotalMinutes;
+
+		if (elapsed > 0)
+		{
+			for (var i = 0; i < _state.RthCandles30.Count; i++)
+			{
+				var existing = _state.RthCandles30[i];
+
+				if (!existing.Complete
+					&& (existing.Index + 1) * MarketContextEngine.CandleMinutes <= elapsed)
+				{
+					_state.RthCandles30[i] = existing.CompleteCandle();
+				}
+			}
+		}
 
 		if (tod >= _spec.OpeningRangeEnd && _state.OpeningRange.IsFormed)
 			_state.OpeningRange.IsComplete = true;
@@ -460,6 +561,7 @@ public sealed class SessionEngine
 		public decimal? PocRth;
 		public decimal? ValueAreaHighRth;
 		public decimal? ValueAreaLowRth;
+		public List<Candle30> RthCandles30 = new();
 		public Dictionary<decimal, decimal> Profile = new();
 		public Dictionary<decimal, decimal> ProfileRth = new();
 		public bool OvernightProfileShared;
@@ -518,6 +620,7 @@ public sealed class SessionEngine
 			PocRth = PocRth,
 			ValueAreaHighRth = ValueAreaHighRth,
 			ValueAreaLowRth = ValueAreaLowRth,
+			RthCandles30 = new List<Candle30>(RthCandles30),
 			Profile = Profile,
 			ProfileRth = ProfileRth,
 			OvernightProfileShared = true,

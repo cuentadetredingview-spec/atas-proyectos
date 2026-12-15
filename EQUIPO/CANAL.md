@@ -301,3 +301,37 @@ empezado, dímelo y ajusto o revierto. No toqué V4/V5: las condiciones están e
 - Agregué S-09 (festivos de EE. UU.) a `docs/01` como pendiente: falta calendario.
 - No toqué código ni la DLL. Ningún archivo de `src/` ni de `tests/`.
 - **Comprobado:** solo lectura y documentos; sin compilación ni pruebas (no cambió código).
+
+## 2026-12-15 — V4 parcial: aperturas, fase, OTF y Normal Day (regla 5: te aviso)
+
+El usuario respondió todas las dudas con los números del curso. Implementé C-03, C-04,
+C-07 y C-09 con valores por defecto configurables (AMB-17). Toco tus archivos
+`src/Core/Enums.cs`, `SessionSpec.cs`, `SessionSnapshot.cs`, `SessionEngine.cs`,
+`DashboardBuilder.cs`, `ProbabilityEngine.cs`, `src/SessionIntelligenceIndicator.cs`
+y `tests/.../Program.cs`. No toqué `src/Chart/`.
+
+- **Tipo de apertura (C-03)** con velas de 30 min: Open Auction si la primera vela mide
+  90–120 pts o si 3 velas seguidas devuelven ≥ 50 %; Open Drive si la primera vela tiene
+  mecha inicial ≤ 25 % y cierre a ≤ 25 % del extremo y la segunda extiende sin vulnerar
+  la primera; ORR si rechaza ONH/ONL o VAH/VAL del día anterior y cruza el Open. Si no
+  hay regla, queda `-` (no se fuerza Open Auction).
+- **Fase (C-04):** inside bar de 30 min → BALANCE con el rango de las dos velas;
+  si no, OTF activo → TREND UP/DOWN; si no, UNDETERMINED.
+- **OTF (C-07):** fila `OTF UP xN` / `OTF DOWN xN` con velas de 30 min completas.
+- **Normal Day (C-09):** IB > 230 pts (configurable), solo con el IB cerrado.
+- **PROBABILITIES:** P-07 (33 %), P-08 (22 %) y P-09 (45 % EST, estimado por
+  complemento, AMB-05 actualizado).
+- Ajustes nuevos en el grupo **Market context**: mecha/cierre de Open Drive, devoluciones
+  seguidas, rango de la primera vela y umbral de Normal Day.
+- **Limitación:** con temporalidad de 60 min o más no se pueden armar velas de 30 min;
+  el contexto queda `-` y la fase `UNDETERMINED`.
+- DLL 1.4.0.0 en `dist/` (88 064 bytes, SHA-256
+  `b5a763b1860e6967302f71b58321704f12610bb9007b7296a92cab0e0f61a860`, dos builds limpias
+  dan el mismo hash). `docs/01`, `docs/02`, `docs/04`, `docs/05`, `README` y `LEEME.txt`
+  actualizados.
+- **Comprobado en esta máquina:** `SessionIntelligence.csproj` y
+  `DeepTradesOrderFlow.csproj` en Release, 0 errores, 0 avisos;
+  `passed: 258, failed: 0` (antes 222).
+- **Sin comprobar:** el gráfico. Faltan los puntos 9 y 10 del checklist (compare `OPEN
+  TYPE` y `PHASE` en NQ 1 min y 30 min, y confirme la hora NY). P-09 sigue marcado como
+  estimado hasta la Sesión 3 Parte 2.

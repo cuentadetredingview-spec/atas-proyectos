@@ -41,6 +41,7 @@ internal static class Program
 		HalfGapEvent();
 		DashboardShowsV2Blocks();
 		ProbabilityStatistics();
+		OpeningTypesAndContext();
 		LongHistoryPerformance();
 
 		Console.WriteLine();
@@ -1024,7 +1025,7 @@ internal static class Program
 
 		// --- the whole catalog is not usable yet: those rows wait for V4 / V5
 		var shown = ProbabilityEngine.Build(engine.Snapshot());
-		var waiting = new[] { "P-07", "P-08", "P-09", "P-10", "P-11", "P-12", "P-13", "P-17", "P-23" };
+		var waiting = new[] { "P-10", "P-11", "P-12", "P-13", "P-17", "P-23" };
 
 		Check("figures that need a day type stay hidden", waiting.All(id => !Has(shown, id)));
 		Check("every figure shows a percent value", shown.All(stat => stat.Value.Contains('%')));
@@ -1073,6 +1074,185 @@ internal static class Program
 
 	private static CourseStat Stat(IReadOnlyList<CourseStat> stats, string id) =>
 		stats.First(stat => stat.Id == id);
+
+	/// <summary>
+	/// V4: opening type (C-03), One Time Framing (C-07), inside bar / balance
+	/// phase (C-04) and Normal Day (C-09), from the 30-minute candles.
+	/// </summary>
+	private static void OpeningTypesAndContext()
+	{
+		var spec = SessionSpec.Default;
+
+		Check("opening candle is 30 minutes", MarketContextEngine.CandleMinutes == 30);
+		Check("normal day threshold is 230 points", spec.NormalDayInitialBalance == 230m);
+		Check("auction first candle range is 90-120 points",
+			spec.AuctionFirstCandleMin == 90m && spec.AuctionFirstCandleMax == 120m);
+		Check("auction needs three returns in a row", spec.AuctionReturnCount == 3);
+
+		// --- Open Drive up: small first wick, close at the high, second candle extends
+		var up = Engine();
+		var bar = 0;
+
+		FeedCandle(up, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_120m, 19_995m, 20_115m);
+		var firstOnly = up.Snapshot();
+
+		Check("opening type waits for two 30m candles", firstOnly.OpeningType == OpeningType.Unknown);
+		Check("opening figures stay hidden before the first hour",
+			ProbabilityEngine.Build(firstOnly).All(stat => stat.Id != "P-07" && stat.Id != "P-08" && stat.Id != "P-09"));
+
+		FeedCandle(up, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_115m, 20_180m, 20_110m, 20_175m);
+		FeedCandle(up, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_175m, 20_260m, 20_170m, 20_250m);
+
+		var drive = up.Snapshot();
+		var driveStats = ProbabilityEngine.Build(drive);
+		var driveRows = DashboardBuilder.Build(new DashboardOptions(), "NQ", drive)
+			.SelectMany(section => section.Rows)
+			.ToList();
+
+		Check("open drive up is classified", drive.OpeningType == OpeningType.OpenDriveUp);
+		Check("open drive shows P-07", Has(driveStats, "P-07"));
+		Check("open drive hides P-08 and P-09", !Has(driveStats, "P-08") && !Has(driveStats, "P-09"));
+		Check("dashboard shows open drive up",
+			driveRows.Any(row => row.Label == "OPEN TYPE" && row.Value == "OPEN DRIVE UP"));
+		Check("dashboard shows the trend phase",
+			driveRows.Any(row => row.Label == "PHASE" && row.Value == "TREND UP"));
+		Check("one time framing counts two completed candles",
+			drive.OtfDirection == OtfDirection.Up && drive.OtfCount == 2);
+		Check("dashboard shows the one time framing count",
+			driveRows.Any(row => row.Label == "OTF" && row.Value == "UP x2"));
+
+		// --- Open Drive down
+		var down = Engine();
+		bar = 0;
+		FeedCandle(down, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_100m, 20_105m, 20_025m, 20_030m);
+		FeedCandle(down, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_030m, 20_035m, 19_950m, 19_960m);
+		FeedCandle(down, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 19_960m, 19_965m, 19_880m, 19_890m);
+
+		Check("open drive down is classified", down.Snapshot().OpeningType == OpeningType.OpenDriveDown);
+
+		// --- Inside bar after the trend: balance phase and end of One Time Framing
+		FeedCandle(up, bar, new DateTime(2026, 3, 11, 11, 0, 0), 20_230m, 20_250m, 20_190m, 20_210m);
+		bar++;
+
+		var extended = up.Snapshot();
+
+		Check("one time framing counts three candles after the third closes",
+			extended.OtfDirection == OtfDirection.Up && extended.OtfCount == 3);
+
+		FeedCandle(up, bar, new DateTime(2026, 3, 11, 11, 30, 0), 20_210m, 20_220m, 20_180m, 20_190m);
+		bar++;
+
+		var balance = up.Snapshot();
+		var balanceRows = DashboardBuilder.Build(new DashboardOptions(), "NQ", balance)
+			.SelectMany(section => section.Rows)
+			.ToList();
+
+		Check("inside bar starts the balance phase", balance.MarketPhase == MarketPhase.Balance);
+		Check("balance range is the range of the two candles",
+			balance.BalanceHigh == 20_260m && balance.BalanceLow == 20_170m);
+		Check("inside bar ends the one time framing", balance.OtfDirection == OtfDirection.None);
+		Check("dashboard shows the balance phase",
+			balanceRows.Any(row => row.Label == "PHASE" && row.Value == "BALANCE"));
+		Check("dashboard shows the balance range",
+			balanceRows.Any(row => row.Label == "BALANCE" && row.Value == "20260.00  20170.00"));
+
+		// --- Open Auction by the range of the first 30m candle (90-120 points)
+		var auction = Engine();
+		bar = 0;
+		FeedCandle(auction, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_060m, 19_960m, 20_020m);
+		FeedCandle(auction, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_020m, 20_040m, 19_980m, 20_000m);
+		FeedCandle(auction, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_000m, 20_020m, 19_980m, 20_010m);
+
+		var auctionSnapshot = auction.Snapshot();
+		var auctionStats = ProbabilityEngine.Build(auctionSnapshot);
+
+		Check("wide first candle is open auction", auctionSnapshot.OpeningType == OpeningType.OpenAuction);
+		Check("open auction shows the estimated P-09",
+			Has(auctionStats, "P-09") && Stat(auctionStats, "P-09").Value == "45 % EST");
+		Check("open auction hides P-07 and P-08", !Has(auctionStats, "P-07") && !Has(auctionStats, "P-08"));
+
+		// --- Open Auction by three returns of 50 % or more in a row
+		var returns = Engine();
+		bar = 0;
+		FeedCandle(returns, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_070m, 19_990m, 20_005m);
+		FeedCandle(returns, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_005m, 20_075m, 19_995m, 20_010m);
+		FeedCandle(returns, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_010m, 20_080m, 20_000m, 20_015m);
+
+		Check("two returns in a row are not enough", returns.Snapshot().OpeningType == OpeningType.Unknown);
+
+		FeedCandle(returns, bar++, new DateTime(2026, 3, 11, 11, 0, 0), 20_015m, 20_040m, 20_010m, 20_035m);
+
+		Check("three returns in a row are open auction",
+			returns.Snapshot().OpeningType == OpeningType.OpenAuction);
+
+		var twoSpec = SessionSpec.Default;
+		twoSpec.AuctionReturnCount = 2;
+		var twoEngine = new SessionEngine(twoSpec);
+		bar = 0;
+		FeedCandle(twoEngine, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_070m, 19_990m, 20_005m);
+		FeedCandle(twoEngine, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_005m, 20_075m, 19_995m, 20_010m);
+		FeedCandle(twoEngine, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_010m, 20_030m, 20_000m, 20_025m);
+
+		Check("the return count is configurable",
+			twoEngine.Snapshot().OpeningType == OpeningType.OpenAuction);
+
+		// --- ORR down: rejects the overnight high and closes below the open
+		var orr = Engine();
+		bar = 0;
+		FeedCandle(orr, bar++, new DateTime(2026, 3, 10, 19, 0, 0), 20_000m, 20_050m, 19_950m, 20_000m);
+		FeedCandle(orr, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_060m, 19_995m, 20_020m);
+		FeedCandle(orr, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_020m, 20_030m, 19_900m, 19_910m);
+		FeedCandle(orr, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 19_910m, 19_920m, 19_880m, 19_890m);
+
+		var orrSnapshot = orr.Snapshot();
+
+		Check("orr down is classified", orrSnapshot.OpeningType == OpeningType.OrrDown);
+		Check("orr shows P-08", Has(ProbabilityEngine.Build(orrSnapshot), "P-08"));
+		Check("orr hides P-07 and P-09",
+			!Has(ProbabilityEngine.Build(orrSnapshot), "P-07") && !Has(ProbabilityEngine.Build(orrSnapshot), "P-09"));
+
+		// --- Normal Day: initial balance above 230 points, only after the first hour
+		var normal = Engine();
+		bar = 0;
+		FeedCandle(normal, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_150m, 19_900m, 20_140m);
+		FeedCandle(normal, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_140m, 20_145m, 19_910m, 20_130m);
+
+		Check("normal day waits for the end of the first hour", !normal.Snapshot().NormalDay);
+
+		FeedCandle(normal, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_130m, 20_140m, 19_920m, 20_135m);
+
+		var normalSnapshot = normal.Snapshot();
+		var normalRows = DashboardBuilder.Build(new DashboardOptions(), "NQ", normalSnapshot)
+			.SelectMany(section => section.Rows)
+			.ToList();
+
+		Check("normal day needs more than 230 points", normalSnapshot.NormalDay);
+		Check("dashboard shows the normal day flag",
+			normalRows.Any(row => row.Label == "NORMAL DAY" && row.Value == "YES"));
+
+		var exact = Engine();
+		bar = 0;
+		FeedCandle(exact, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_130m, 19_900m, 20_120m);
+		FeedCandle(exact, bar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_120m, 20_125m, 19_910m, 20_118m);
+		FeedCandle(exact, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_118m, 20_120m, 19_920m, 20_110m);
+
+		Check("an initial balance of exactly 230 points is not a normal day",
+			!exact.Snapshot().NormalDay && exact.Snapshot().InitialBalance.Size == 230m);
+
+		// --- A time frame larger than 30 minutes cannot build the 30m context
+		var hourly = Engine();
+		bar = 0;
+		FeedCandle(hourly, bar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_100m, 19_900m, 20_090m);
+		FeedCandle(hourly, bar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_090m, 20_200m, 20_000m, 20_190m);
+		FeedCandle(hourly, bar++, new DateTime(2026, 3, 11, 11, 30, 0), 20_190m, 20_300m, 20_100m, 20_290m);
+
+		var hourlySnapshot = hourly.Snapshot();
+
+		Check("hourly bars do not classify the opening", hourlySnapshot.OpeningType == OpeningType.Unknown);
+		Check("hourly bars do not invent a phase", hourlySnapshot.MarketPhase == MarketPhase.Undetermined);
+		Check("hourly bars hide the opening figures",
+			ProbabilityEngine.Build(hourlySnapshot).All(stat => stat.Id != "P-07" && stat.Id != "P-08" && stat.Id != "P-09"));
+	}
 
 	private static void LongHistoryPerformance()
 	{
@@ -1165,6 +1345,17 @@ internal static class Program
 		decimal high,
 		decimal low)
 		=> engine.Apply(Bar(ToBarTime(newYorkTime), open, high, low), bar);
+
+	/// <summary>One bar with an explicit close, for the 30-minute context rules.</summary>
+	private static void FeedCandle(
+		SessionEngine engine,
+		int bar,
+		DateTime newYorkTime,
+		decimal open,
+		decimal high,
+		decimal low,
+		decimal close)
+		=> engine.Apply(new SessionCandle(ToBarTime(newYorkTime), open, high, low, close, 100m), bar);
 
 	private static SessionCandle Bar(DateTime time, decimal open, decimal high, decimal low) =>
 		new(time, open, high, low, open, 100m);

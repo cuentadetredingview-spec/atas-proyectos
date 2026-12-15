@@ -58,13 +58,13 @@ ver `02-ambiguedades.md`. El material base del curso está en
 |---|---|---|
 | C-01 | Apertura dentro / encima / debajo del rango RTH anterior | V1 |
 | C-02 | Inventario OVN: balance (D) / desequilibrio alcista (P) / bajista (b), por distribución de volumen | V1 + AMB-04 |
-| C-03 | Tipo de apertura: Open Drive / ORR / Open Auction | V4 |
-| C-04 | Fase del mercado: balance / trend / undetermined | V4 |
+| C-03 | Tipo de apertura: Open Drive / ORR / Open Auction (velas de 30 min) | V4 (umbrales en AMB-17) |
+| C-04 | Fase del mercado: balance / trend / undetermined (inside bar de 30 min = inicio de balance) | V4 (AMB-17) |
 | C-05 | Migración del área de valor | V4 |
-| C-06 | Regla del 50 % (vela que devuelve ≥ 50 % de su recorrido) | V5 |
-| C-07 | One Time Framing | V4 |
+| C-06 | Regla del 50 % (vela que devuelve ≥ 50 % de su recorrido) | V4 parcial (dentro de C-03; uso general en V5) |
+| C-07 | One Time Framing (secuencia de extremos de 30 min que no vulneran la vela anterior) | V4 (AMB-17) |
 | C-08 | Normal Variation Day (3 filtros) | V4 |
-| C-09 | Normal Day (> 230 pts primera hora) | V4 |
+| C-09 | Normal Day (rango del IB > 230 pts) | V4 (umbral configurable) |
 | C-10 | Neutral Day (expansión, fallo, reingreso, extremo opuesto) | V4 |
 
 ## E. Estadísticas del curso
@@ -81,9 +81,9 @@ empírico (V3) tenga muestras, se mostrarán por separado y nunca se mezclarán.
 | P-04 | Overnight en balance | inventario D | 75 % | **V3** |
 | P-05 | Overnight en desequilibrio | inventario P o b | 25 % | **V3** |
 | P-06 | Corrección del inventario | tras OVN desequilibrado | 75 % | **V3** |
-| P-07 | Open Drive | sesión RTH | 33 % | V4 (necesita el tipo de apertura, C-03) |
-| P-08 | Open Rejection Reverse | sesión RTH | 22 % | V4 (necesita C-03) |
-| P-09 | Open Auction | sesión RTH | *pendiente en los apuntes* | V4 + AMB-05 |
+| P-07 | Open Drive | sesión RTH | 33 % | **V4** (con C-03) |
+| P-08 | Open Rejection Reverse | sesión RTH | 22 % | **V4** (con C-03) |
+| P-09 | Open Auction | sesión RTH | 45 % (estimado) | **V4** + AMB-05 (falta Sesión 3 Parte 2) |
 | P-10 | Trend Day | sesión completa | 4 % | V4 (necesita la fase, C-04) |
 | P-11 | Estructuras rotacionales | sesión completa | 96 % | V4 (necesita C-04) |
 | P-12 | Normal Variation Day | 3 filtros | 42 % promedio | V4 (necesita C-08) |

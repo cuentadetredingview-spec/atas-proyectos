@@ -2,9 +2,9 @@ SESSION INTELLIGENCE — ATAS
 ===========================
 
 Archivo: SessionIntelligence.dll
-Version: 1.3.0.0   (V3 + targets automaticos por niveles)
-Tamano:  76 800 bytes
-SHA-256: 9691d950dc6d5ca5487bb725fefbce436e812b457caeddf892410ebadac7cf09
+Version: 1.4.0.0   (V3 + V4 parcial: aperturas, OTF, fase, Normal Day)
+Tamano:  88 064 bytes
+SHA-256: b5a763b1860e6967302f71b58321704f12610bb9007b7296a92cab0e0f61a860
 Requisito: ATAS 8.0.16 o mas nuevo (compilado contra ATAS.Indicators 8.0.16.689)
 
 DONDE COPIARLO
@@ -32,6 +32,23 @@ izquierda) y elige este archivo.
 
 Luego, en el grafico de NQ o MNQ, abre la lista de indicadores y agrega
 "Session Intelligence". Esta en el grupo Clusters / Profiles / Levels.
+
+NOVEDADES DE LA 1.4
+--------------------
+- Tipo de apertura de la sesion RTH (velas de 30 min): OPEN DRIVE, ORR u OPEN
+  AUCTION. Aparece en MARKET CONTEXT como OPEN TYPE.
+- Open Auction: primera vela de 30 min con rango 90-120 pts, o 3 velas seguidas
+  que devuelven 50 % o mas de su recorrido.
+- Fase del dia en MARKET STATUS (PHASE): TREND UP / TREND DOWN / BALANCE /
+  UNDETERMINED. Una vela de 30 min dentro de la anterior inicia BALANCE y su
+  rango se muestra en la fila BALANCE.
+- One Time Framing: fila OTF con direccion y numero de velas de 30 min.
+- Normal Day: fila NORMAL DAY YES cuando el IB (primera hora) supera 230 pts.
+- Cifras P-07 (Open Drive 33 %), P-08 (ORR 22 %) y P-09 (Open Auction 45 % EST,
+  estimado hasta la Sesion 3 Parte 2) en el bloque PROBABILITIES.
+- Ajustes nuevos en el grupo Market context: mecha y cierre de Open Drive (25 %),
+  devoluciones seguidas (3), rango de la primera vela (90-120) y umbral de Normal
+  Day (230). Con barras de 60 min o mas el contexto queda sin calcular.
 
 NOVEDADES DE LA 1.3
 --------------------
@@ -76,5 +93,5 @@ el value area del RTH, el gap, los targets manuales y las cifras del curso que a
 con un dashboard de contexto.
 
 No envia ordenes. Es una herramienta de lectura de mercado.
-La logica tiene 222 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
+La logica tiene 258 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
 nadie lo ha visto todavia en un grafico real.

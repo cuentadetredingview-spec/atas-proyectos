@@ -218,6 +218,26 @@ public class SessionIntelligenceIndicator : Indicator
 	[Display(Name = "Balance: POC band (%)", GroupName = "Profile", Order = 30)]
 	public int BalancePocBandPercent { get; set; } = 35;
 
+	// ----------------------------------------------------------- market context
+
+	[Display(Name = "Open Drive max first wick (%)", GroupName = "Market context", Order = 10)]
+	public int OpenDriveMaxWickPercent { get; set; } = 25;
+
+	[Display(Name = "Open Drive close near extreme (%)", GroupName = "Market context", Order = 20)]
+	public int OpenDriveCloseExtremePercent { get; set; } = 25;
+
+	[Display(Name = "Open Auction: returns in a row", GroupName = "Market context", Order = 30)]
+	public int AuctionReturnCount { get; set; } = 3;
+
+	[Display(Name = "Open Auction: first candle min (pts)", GroupName = "Market context", Order = 40)]
+	public decimal AuctionFirstCandleMin { get; set; } = 90m;
+
+	[Display(Name = "Open Auction: first candle max (pts)", GroupName = "Market context", Order = 50)]
+	public decimal AuctionFirstCandleMax { get; set; } = 120m;
+
+	[Display(Name = "Normal Day: IB min (pts)", GroupName = "Market context", Order = 60)]
+	public decimal NormalDayInitialBalance { get; set; } = 230m;
+
 	protected override void OnInitialize()
 	{
 		_engine = null;
@@ -430,7 +450,13 @@ public class SessionIntelligenceIndicator : Indicator
 			InitialBalanceLarge = InitialBalanceLarge,
 			ValueAreaPercent = Math.Clamp(ProfileValueAreaPercent, 1, 100),
 			BalanceMinValueAreaRatio = Math.Clamp(BalanceValueAreaRatioPercent, 1, 100) / 100d,
-			BalancePocBand = Math.Clamp(BalancePocBandPercent, 5, 45) / 100d
+			BalancePocBand = Math.Clamp(BalancePocBandPercent, 5, 45) / 100d,
+			OpenDriveMaxWickRatio = Math.Clamp(OpenDriveMaxWickPercent, 1, 100) / 100d,
+			OpenDriveCloseExtremeRatio = Math.Clamp(OpenDriveCloseExtremePercent, 1, 100) / 100d,
+			AuctionReturnCount = Math.Clamp(AuctionReturnCount, 1, 20),
+			AuctionFirstCandleMin = Math.Max(0m, AuctionFirstCandleMin),
+			AuctionFirstCandleMax = Math.Max(0m, AuctionFirstCandleMax),
+			NormalDayInitialBalance = Math.Max(0m, NormalDayInitialBalance)
 		};
 	}
 

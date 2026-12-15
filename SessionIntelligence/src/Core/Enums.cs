@@ -98,3 +98,31 @@ public enum DashboardTone
 	Bear,
 	Warn
 }
+
+/// <summary>Opening type of the RTH session (C-03), from the 30-minute candles.</summary>
+public enum OpeningType
+{
+	Unknown,
+	OpenDriveUp,
+	OpenDriveDown,
+	OrrUp,
+	OrrDown,
+	OpenAuction
+}
+
+/// <summary>Direction of the One Time Framing sequence (C-07).</summary>
+public enum OtfDirection
+{
+	None,
+	Up,
+	Down
+}
+
+/// <summary>Market phase of the session (C-04).</summary>
+public enum MarketPhase
+{
+	Undetermined,
+	TrendUp,
+	TrendDown,
+	Balance
+}

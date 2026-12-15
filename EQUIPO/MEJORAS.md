@@ -70,7 +70,7 @@ plataforma, la respuesta será "no se puede", no una aproximación falsa.
 | V2 | POC/VAH/VAL del RTH, targets manuales, Half GAP como evento | hecho |
 | V3 | Motor de probabilidades: catálogo del curso, solo las cifras que aplican al contexto, con marca de no verificado | hecho |
 | V3.0 | Estadísticas empíricas con N real, medidas en ATAS | siguiente |
-| V4 | Escenarios: fase, tipos de apertura, Normal Variation, Normal Day, Neutral Day, targets automáticos | pendiente |
+| V4 | Escenarios: fase, tipos de apertura, Normal Variation, Normal Day, Neutral Day, targets automáticos | parcial (V4.1 aperturas, fase, OTF, Normal Day hechos) |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
 
 ### Ideas ya identificadas (sin dueño todavía)
@@ -79,7 +79,7 @@ plataforma, la respuesta será "no se puede", no una aproximación falsa.
 - **V3.2** Comparar la cifra del curso con la frecuencia medida y mostrar las dos
   columnas por separado, nunca mezcladas.
 - **V3.3** P-07…P-13 y P-17 se activan en cuanto exista el tipo de apertura y el exceso.
-- **V4.1** Tipos de apertura con las condiciones del prompt (§5.3).
+- **V4.1** Tipos de apertura con las condiciones del prompt (§5.3). Hecho con los números del manual (ver AMB-17).
 - **V4.2** Extensión del IB con anclaje configurable (extremo roto por defecto).
 - **V5.1** Detección de exceso y poor high/low con volumen por nivel.
 - **V2.1** Targets automáticos por niveles: PH/PL, POC/VAH/VAL, Half GAP.

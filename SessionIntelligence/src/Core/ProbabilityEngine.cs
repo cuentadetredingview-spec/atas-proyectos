@@ -67,6 +67,7 @@ public static class ProbabilityEngine
 			return stats;
 
 		AddOpening(snapshot, stats);
+		AddOpeningType(snapshot, stats);
 		AddInventory(snapshot, stats);
 		AddExtremes(snapshot, stats);
 		AddGap(snapshot, stats);
@@ -145,6 +146,43 @@ public static class ProbabilityEngine
 			OpeningLocation.BelowRange => snapshot.Rth.High >= snapshot.PreviousRth.Low,
 			_ => false
 		};
+	}
+
+	// ------------------------------------------------------------- opening type
+
+	/// <summary>
+	/// P-07, P-08 and P-09: only when the opening type of the session is known.
+	/// P-09 is an estimate (45 % = 100 - 33 - 22) until Session 3 Part 2 arrives.
+	/// </summary>
+	private static void AddOpeningType(SessionSnapshot snapshot, List<CourseStat> stats)
+	{
+		switch (snapshot.OpeningType)
+		{
+			case OpeningType.OpenDriveUp:
+				Add(stats, "P-07", "OPEN DRIVE", "33 %", string.Empty, DashboardTone.Bull);
+
+				break;
+
+			case OpeningType.OpenDriveDown:
+				Add(stats, "P-07", "OPEN DRIVE", "33 %", string.Empty, DashboardTone.Bear);
+
+				break;
+
+			case OpeningType.OrrUp:
+				Add(stats, "P-08", "ORR", "22 %", string.Empty, DashboardTone.Bull);
+
+				break;
+
+			case OpeningType.OrrDown:
+				Add(stats, "P-08", "ORR", "22 %", string.Empty, DashboardTone.Bear);
+
+				break;
+
+			case OpeningType.OpenAuction:
+				Add(stats, "P-09", "OPN AUCT", "45 % EST", string.Empty, DashboardTone.Warn);
+
+				break;
+		}
 	}
 
 	// ---------------------------------------------------------------- inventory

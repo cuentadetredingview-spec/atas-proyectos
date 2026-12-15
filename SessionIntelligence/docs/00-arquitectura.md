@@ -9,7 +9,7 @@
 La lógica no conoce la plataforma. Todo cálculo de sesiones, rangos, perfiles y
 texto del dashboard vive en `src/Core` y no usa ningún tipo de ATAS. Solo
 `src/Chart` y la clase del indicador tocan ATAS. Esto permite probar las reglas
-en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 56 comprobaciones).
+en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 258 comprobaciones).
 
 ## 2. Módulos
 
@@ -19,7 +19,7 @@ El diseño del prompt (§2) se reparte así:
 |---|---|---|
 | A. Session Engine | **V1 hecho** | `src/Core/SessionEngine.cs`, `SessionClock.cs`, `SessionRange.cs` |
 | B. Level Engine | **V1 parcial** (OVN, IB, ORB, PH/PL/PC, POC*) | `src/Core/SessionEngine.cs` + `src/Chart/ChartProjection.cs` |
-| C. Market Context Engine | V1 mínimo (sesión, apertura dentro/fuera, inventario OVN). Fase balance/trend → V4 | `src/Core/ProfileClassifier.cs`, `DashboardBuilder.cs` |
+| C. Market Context Engine | V1 mínimo (sesión, apertura dentro/fuera, inventario OVN) + V4 parcial (tipo de apertura, OTF, fase inside bar, Normal Day) | `src/Core/ProfileClassifier.cs`, `MarketContextEngine.cs`, `DashboardBuilder.cs` |
 | D. Probability Engine | V3: `ProbabilityEngine` lee el snapshot y devuelve las cifras del catálogo que aplican. Sin ATAS, sin estado | hecho |
 | E. Scenario Engine | V4 | — |
 | F. Target Engine | V2 (manuales) / V4 (automáticos por escenario) | — |
@@ -58,6 +58,7 @@ SessionSnapshot  (inmutable, todo lo que se dibuja)
 | `SessionRange` | High/Low/Mid/Size de una ventana, con barras de inicio y fin. |
 | `RangeSizeClassifier` | Clasifica tamaño: below normal / normal / above normal / large. |
 | `ProfileClassifier` | POC, value area al 70 % y forma del perfil (D, P, b). |
+| `MarketContextEngine` | Velas de 30 min: tipo de apertura (C-03), One Time Framing (C-07), fase / inside bar (C-04) y rango de balance. |
 | `SessionEngine` | Máquina de estados por barra. Es el único módulo que acumula. |
 | `SessionSnapshot` | Foto de todo lo calculado. Nadie dibuja leyendo el motor. |
 | `DashboardBuilder` | Texto del dashboard (probable y testeable). |

@@ -3,9 +3,10 @@
 Indicador para **ATAS X** (NQ / MNQ) que dibuja las sesiones de la metodología y muestra
 un dashboard de contexto de mercado.
 
-Proyecto en curso, por versiones. **Esta entrega es la V3**: sesiones, rangos, niveles,
-dibujo, value area del RTH, targets manuales, Half GAP y el motor de probabilidades del
-curso. Los escenarios (fase, tipos de apertura, tipos de día) llegan en V4.
+Proyecto en curso, por versiones. **Esta entrega es la V3 más la primera parte de la V4**:
+sesiones, rangos, niveles, dibujo, value area del RTH, targets manuales, Half GAP, motor
+de probabilidades del curso, tipos de apertura, fase (inside bar / One Time Framing),
+Normal Day y las cifras P-07, P-08 y P-09.
 
 ## Estado por versiones
 
@@ -15,7 +16,8 @@ curso. Los escenarios (fase, tipos de apertura, tipos de día) llegan en V4.
 | **V2** | POC/VAH/VAL del RTH en gráfico y dashboard, targets manuales T1–T3 por precio o distancia, Half GAP como evento propio | **hecho** |
 | **V2.1** | Targets automáticos por niveles: PH, PL, PC, POC/VAH/VAL del día anterior y Half GAP, con estado pendiente/alcanzado y ajuste propio | **hecho** |
 | **V3** | Motor de probabilidades: las cifras del catálogo que aplican al contexto, con marca `COURSE REFERENCE — NOT VERIFIED` y estado `DONE` / `NOT YET`; POC/VAH/VAL del día anterior | **hecho** |
-| V4 | Escenarios (fase, tipos de apertura, Normal Variation, Normal Day, Neutral Day), targets automáticos | pendiente |
+| **V4 parcial** | Tipos de apertura (Open Drive, ORR, Open Auction), fase (inside bar / OTF), Normal Day y cifras P-07/P-08/P-09 en el dashboard | **hecho** |
+| V4 (resto) | Normal Variation Day, Neutral Day, extensión del IB por escenario | pendiente |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
 
 ## Comunicación del equipo
@@ -56,9 +58,10 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-222 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+258 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
 value area del RTH, targets manuales y por niveles, Half GAP, motor de probabilidades,
-POC del día anterior, dashboard, relleno desde la barra 0 y cinco sesiones completas.
+POC del día anterior, tipos de apertura, One Time Framing, fase, Normal Day, dashboard,
+relleno desde la barra 0 y cinco sesiones completas.
 
 ## Instalar sin compilar (DLL listo)
 
@@ -90,8 +93,8 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.16 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.16.689`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.3.0.0, 76 800 bytes.
-**SHA-256:** `9691d950dc6d5ca5487bb725fefbce436e812b457caeddf892410ebadac7cf09`
+**Versión del archivo:** 1.4.0.0, 88 064 bytes.
+**SHA-256:** `b5a763b1860e6967302f71b58321704f12610bb9007b7296a92cab0e0f61a860`
 
 La compilación es reproducible: dos compilaciones limpias del mismo código dan el
 mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).
@@ -135,6 +138,10 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 | Behavioral notes | Ruptura del OVN = cierre fuera de ONH/ONL; reingreso = cierre de vuelta dentro | fijo, ver AMB-11 |
 | Reference metrics | IB normal 120–150, grande 180 | configurable |
 | Profile | Value area % / balance VA-ratio % / POC band % | 70 / 50 / 35 |
+| Market context | Open Drive max first wick / close near extreme (%) | 25 / 25 |
+| Market context | Open Auction: returns in a row | 3 |
+| Market context | Open Auction: first candle min–max (pts) | 90 – 120 |
+| Market context | Normal Day: IB min (pts) | 230 |
 
 ## Cosas importantes
 
@@ -149,6 +156,11 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
   describe el día, no cambia la cifra.
 - **POC del día anterior:** sale del perfil del RTH cerrado. Si el gráfico no trae
   volumen por precio, no hay POC del día anterior y P-20/P-21 usan solo el cierre.
+- **Contexto de 30 minutos:** el tipo de apertura, el One Time Framing y la fase usan
+  velas de 30 min construidas desde el gráfico (1, 5, 15, 30 min sirven; 60 min o más
+  deja el contexto en `-` / `UNDETERMINED`). Ver AMB-17.
+- **P-09 es estimado:** el 45 % de Open Auction es 100 − 33 − 22, pendiente de la
+  Sesión 3 Parte 2; se muestra como `45 % EST`.
 - **No envía órdenes.** Es una herramienta de lectura de mercado.
 - El indicador dibuja la sesión activa y los niveles del día anterior. No dibuja
   sesiones antiguas al navegar hacia atrás.

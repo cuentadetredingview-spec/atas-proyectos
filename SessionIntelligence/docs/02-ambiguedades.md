@@ -61,8 +61,10 @@ datos de NQ.
 
 ## AMB-05 — Porcentaje de Open Auction
 
-**Falta en los apuntes.** No se inventa. La fila existe en el catálogo (P-09) con la
-marca «pendiente en los apuntes» y no se mostrará hasta que se conozca el valor.
+**Falta en los apuntes** (Sesión 3, Parte 2). El usuario autorizó un valor estimado por
+complemento: 100 − 33 (Open Drive) − 22 (Open Rejection Reverse) = **45 %**. La fila
+P-09 se muestra como `45 % EST` y el catálogo dice «estimado, pendiente Sesión 3 Parte 2».
+No es una cifra del curso: se cambia en cuanto llegue la clase.
 
 ## AMB-06 — Porcentajes de apertura 64–70 %
 
@@ -122,8 +124,8 @@ apertura fuera.
 - P-15 solo con OVN en balance **y** tamaño normal (80–120).
 - P-19 solo cuando un PH/PL ya se testeó.
 - P-14, P-16, P-18 y P-22 solo cuando el rango que comparan ya está formado.
-- P-07 a P-13, P-17 y P-23 necesitan el tipo de apertura, la fase del día o el exceso
-  (V4 y V5). No se muestran y el catálogo dice por qué.
+- P-07, P-08 y P-09 se muestran cuando C-03 conoce el tipo de apertura. P-10 a P-13,
+  P-17 y P-23 esperan a la fase completa, el exceso o el tipo de día (V4 y V5).
 
 Ninguna cifra se inventa para rellenar un bloque.
 
@@ -163,3 +165,49 @@ target porque se mueve con cada barra. Si un precio ya es un target manual o de 
 nivel, no se repite. Se pueden apagar con el ajuste `Show level targets`. El estado
 (pendiente / alcanzado) es el mismo que en los manuales: alcanzado si el rango RTH lo
 tocó. Sin probabilidad propia (T-06).
+
+## AMB-17 — Parámetros de V4 (apertura, OTF, fase, Normal Day)
+
+El manual del curso describe las reglas con palabras y el usuario autorizó fijar valores
+por defecto configurables. Todo se mide con **velas de 30 minutos** construidas desde
+las barras del gráfico (cualquier temporalidad que divida 30 minutos: 1, 2, 3, 5, 6,
+10, 15 o 30). Con barras de 60 minutos o más el contexto queda `-` / `UNDETERMINED`.
+
+**C-03, tipo de apertura.** Se calcula con las dos primeras velas de 30 min completas
+(09:30–10:00 y 10:00–10:30) y se recalcula al cerrar cada vela nueva. Orden de prioridad:
+
+1. **Open Auction por agotamiento:** rango de la primera vela de 30 min entre 90 y 120
+   puntos (ambos incluidos). Parámetros `Open Auction: first candle min/max`.
+2. **Open Auction por regla del 50 %:** 3 velas de 30 min seguidas que devuelven ≥ 50 %
+   de su recorrido. «Devuelve ≥ 50 %» = la mecha contra la dirección del cuerpo cubre
+   al menos la mitad del rango de la vela (alcista: máximo − cierre; bajista: cierre −
+   mínimo). Si aparece después, invalida Open Drive/ORR y cambia el tipo a Open Auction.
+   Parámetro `Open Auction: returns in a row` (3 por defecto; 2 también se puede poner).
+3. **Open Drive:** primera vela direccional con mecha inicial ≤ 25 % del rango y cierre
+   a ≤ 25 % del extremo; ninguna de las dos primeras velas devuelve ≥ 50 %; la segunda
+   vela extiende el extremo en la misma dirección sin vulnerar el extremo opuesto de la
+   primera (OTF). Parámetros `Open Drive max first wick` y `close near extreme` (25 %).
+   El 25 % y el «cierre cerca del extremo» son nuestros: el curso no da el número.
+4. **Open Rejection Reverse (ORR):** en las dos primeras velas el precio toca un nivel
+   clave por encima del Open (ONH o VAH del día anterior) y la segunda vela cierra por
+   debajo del nivel y del Open (ORR bajista); o toca un nivel por debajo (ONL o VAL del
+   día anterior) y cierra por encima del nivel y del Open (ORR alcista). Si no hay
+   ningún nivel clave disponible, no se clasifica.
+
+Si ninguna regla se cumple, el tipo queda `-` (desconocido). No se fuerza Open Auction.
+
+**C-07, One Time Framing.** Secuencia de velas de 30 min completas: alza = máximo mayor
+y mínimo no menor que la vela anterior; baja = mínimo menor y máximo no mayor. El
+dashboard muestra la dirección y el número de velas de la racha (`OTF UP x3`).
+
+**C-04, fase.** Con la última pareja de velas de 30 min completas:
+
+- vela dentro de la anterior (máximo ≤ máximo previo y mínimo ≥ mínimo previo) →
+  `BALANCE`; el rango de las dos velas (máximo y mínimo de la anterior) es el rango
+  inicial de balance y se muestra en la fila `BALANCE`;
+- si no, y hay OTF activo → `TREND UP` / `TREND DOWN`;
+- si no → `UNDETERMINED`.
+
+**C-09, Normal Day.** Rango del IB (primera hora) **mayor** que 230 puntos, solo cuando
+el IB ya cerró (10:30 NY). Parámetro `Normal Day: IB min` (230). Exactamente 230 no es
+Normal Day.

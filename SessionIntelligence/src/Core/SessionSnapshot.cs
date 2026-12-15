@@ -112,6 +112,21 @@ public sealed class SessionSnapshot
 	/// <summary>False when the configured windows contradict each other.</summary>
 	public bool SessionsValid { get; init; } = true;
 
+	// ---- V4 market context (30-minute candles) ----
+
+	public OpeningType OpeningType { get; init; }
+	public OtfDirection OtfDirection { get; init; }
+	public int OtfCount { get; init; }
+	public MarketPhase MarketPhase { get; init; }
+	public decimal? BalanceHigh { get; init; }
+	public decimal? BalanceLow { get; init; }
+
+	/// <summary>Initial balance above the Normal Day threshold, once the first hour closed.</summary>
+	public bool NormalDay { get; init; }
+
+	/// <summary>True when the chart bars can build 30-minute candles (C-03, C-04, C-07).</summary>
+	public bool OpeningContextReliable { get; init; }
+
 	public decimal? OvernightMidpoint => Overnight.IsFormed ? Overnight.Midpoint : null;
 	public decimal? InitialBalanceMidpoint => InitialBalance.IsFormed ? InitialBalance.Midpoint : null;
 	public decimal? OpeningRangeMidpoint => OpeningRange.IsFormed ? OpeningRange.Midpoint : null;

@@ -14,7 +14,7 @@ pequeña (8,5 por defecto) y un color reservado solo para estados con significad
 │ PRICE                            21 345.25     │
 │ NEW YORK                             14:05     │
 │ SESSION                                 RTH    │
-│ PHASE                           UNDETERMINED    │  ← V4 todavía
+│ PHASE                            UNDETERMINED    │  ← hasta tener 30 min completos
 ├────────────────────────────────────────────────┤
 │ SESSION RANGES                                 │
 │                                     HIGH        LOW      SIZE
@@ -33,7 +33,9 @@ pequeña (8,5 por defecto) y un color reservado solo para estados con significad
 ├────────────────────────────────────────────────┤
 │ MARKET CONTEXT                                 │
 │ OPEN LOCATION                       INSIDE PREV
+│ OPEN TYPE                                 ORR DN
 │ OVN INVENTORY                         BALANCED
+│ OTF                                      DOWN x2
 │ OVN BREAK                           ABOVE ONH
 │ OVN REENTRY                                 YES
 │ OVN RANGE                                NORMAL
@@ -65,10 +67,10 @@ CL/POC`), para que el bloque quepa en el gráfico sin taparlo.
 
 | Bloque | V1 |
 |---|---|
-| 1. MARKET STATUS | hecho (instrumento, precio, hora NY, sesión). `PHASE` sale `UNDETERMINED` hasta V4. |
+| 1. MARKET STATUS | hecho (instrumento, precio, hora NY, sesión, fase). `PHASE` sale `TREND UP`, `TREND DOWN`, `BALANCE` o `UNDETERMINED`. |
 | 2. SESSION RANGES | hecho (OVN, IB, ORB, PREV + precio frente a cada rango + POC/VAH/VAL del RTH) |
-| 3. MARKET CONTEXT | hecho (apertura, inventario OVN, ruptura y reingreso del OVN, tamaño, GAP y mitad del GAP, tamaño de barra, avisos) |
-| 4. ACTIVE SCENARIO | V4 |
+| 3. MARKET CONTEXT | hecho (apertura, tipo de apertura, OTF, balance, inventario OVN, Normal Day, ruptura y reingreso del OVN, tamaño, GAP y mitad del GAP, tamaño de barra, avisos) |
+| 4. ACTIVE SCENARIO | V4 parcial: tipo de apertura, fase (inside bar / OTF) y Normal Day. Faltan Normal Variation, Neutral Day y la extensión del IB. |
 | 5. PROBABILITY STATISTICS | hecho: bloque `PROBABILITIES` con las cifras del catálogo que aplican al contexto, siempre bajo `COURSE REFERENCE — NOT VERIFIED` |
 | 6. TARGETS | hecho para manuales (T1–T3, precio o distancia, estado pendiente/alcanzado) y para niveles automáticos (PH, PL, PC, POC/VAH/VAL del día anterior, Half GAP). Por escenario en V4. |
 | 7. CONFIRMATIONS | V4–V5 |
@@ -102,6 +104,10 @@ neutro. Opacidad del relleno 18 % por defecto.
 | Show probabilities block | sí |
 | Show targets block | sí |
 | Show level targets (grupo Targets) | sí |
+| Market context: Open Drive max first wick / close near extreme (%) | 25 / 25 |
+| Market context: Open Auction returns in a row | 3 |
+| Market context: Open Auction first candle min–max (pts) | 90 – 120 |
+| Market context: Normal Day IB min (pts) | 230 |
 
 Cada bloque se apaga sin afectar a los demás. Si el ancho del panel supera el del
 gráfico, el panel se recorta al ancho disponible.
@@ -110,11 +116,13 @@ gráfico, el panel se recorta al ancho disponible.
 
 - Una cifra del curso nunca aparece sola: lleva la etiqueta del evento y el bloque
   empieza con `COURSE REFERENCE` / `NOT VERIFIED`.
-- Una cifra solo se pinta si su condición existe. P-07…P-13, P-17 y P-23 esperan a V4
-  y V5 (ver AMB-14 y AMB-15).
+- Una cifra solo se pinta si su condición existe. P-07, P-08 y P-09 salen cuando C-03
+  conoce el tipo de apertura (P-09 lleva `45 % EST`). P-10…P-13, P-17 y P-23 esperan a
+  V4/V5 (ver AMB-14 y AMB-15).
 - El estado de cada fila (`DONE`, `NOT YET`) describe el día en curso. No cambia la cifra:
   la cifra es una referencia del curso, no un resultado medido en ATAS.
-- `UNDETERMINED` es una respuesta válida y se usa mientras falte la regla.
+- `UNDETERMINED` es una respuesta válida y se usa cuando no hay 30 minutos completos
+  o la temporalidad no permite construir velas de 30 min.
 - `-` significa «sin datos», no «cero».
 - Configuración imposible (por ejemplo, inicio del RTH después de su fin): el dashboard
   muestra `CHECK SESSION HOURS` y no se calcula ningún rango.

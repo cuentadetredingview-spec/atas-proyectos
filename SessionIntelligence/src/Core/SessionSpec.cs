@@ -34,6 +34,25 @@ public sealed class SessionSpec
 	/// <summary>Half width of the central band where the POC may sit in balance (0.35 = central 70%).</summary>
 	public double BalancePocBand { get; set; } = 0.35;
 
+	// ---- V4 market context (30-minute candles) ----
+
+	/// <summary>Open Drive: maximum first wick, as a fraction of the first 30m candle range.</summary>
+	public double OpenDriveMaxWickRatio { get; set; } = 0.25;
+
+	/// <summary>Open Drive: maximum distance from the close to the extreme, as a fraction of the range.</summary>
+	public double OpenDriveCloseExtremeRatio { get; set; } = 0.25;
+
+	/// <summary>Consecutive 30m candles that return 50 % or more of their range: Open Auction.</summary>
+	public int AuctionReturnCount { get; set; } = 3;
+
+	/// <summary>First 30m candle range that signals exhaustion and Open Auction (points).</summary>
+	public decimal AuctionFirstCandleMin { get; set; } = 90m;
+
+	public decimal AuctionFirstCandleMax { get; set; } = 120m;
+
+	/// <summary>Initial balance above this size marks a Normal Day (points).</summary>
+	public decimal NormalDayInitialBalance { get; set; } = 230m;
+
 	public static SessionSpec Default => new();
 
 	/// <summary>True when the session clock that uses this spec is coherent.</summary>
