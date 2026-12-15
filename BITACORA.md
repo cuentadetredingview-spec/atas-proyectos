@@ -8,6 +8,28 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 15 — 2026-12-15 (calendario 2027 corregido y retick del compañero integrado)
+
+Al revisar los pendientes, contrasté los festivos de 2027 con el calendario CME publicado.
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/HolidayCalendar.cs` | quité 2027-07-02 y 2027-12-23 (no son cierres tempranos); queda 2027-11-26 |
+| `tests/.../Program.cs` | 3 checks: 26-nov-2027 es cierre temprano; 2-jul-2027 y 23-dic-2027 son días normales |
+| `docs/02` (AMB-18), `05`, `00`, `README`, `LEEME.txt` | calendario 2027 revisado, recuento 294, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.4.5.0, 92 160 bytes, SHA-256 `23f0cc1f8b909649cae2d32cb3c11fbf8e7ff83df0748e82c0598a804b498ac1`; dos compilaciones limpias dan el mismo hash |
+
+El compañero subió `6cae287` con la prueba de retick (6 checks). La integré con
+`git rebase` sobre este commit: quedan **294 pruebas**.
+
+**Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+0 errores, 0 avisos; `passed: 294, failed: 0` (285 del compañero + 3 propios + 6 de la
+prueba de retick).
+
+**Sin comprobar:** el gráfico.
+
+---
+
 ## Ronda 14 — 2026-12-15 (revisión de 1.4.4.0 y prueba de retick del contexto de 30 min)
 
 El compañero publicó `e9a48b1` (1.4.4.0, 285 pruebas) mientras hacía mi revisión. Mi commit

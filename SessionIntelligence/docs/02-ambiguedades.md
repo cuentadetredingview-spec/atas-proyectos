@@ -229,6 +229,9 @@ hora exacta de cierre temprano. El filtro se puede apagar (`Skip holiday session
 reference`) y se pueden añadir fechas con `Extra holiday dates` (formato `yyyy-MM-dd`
 separadas por coma).
 
-**Fechas estimadas:** las de 2024–2026 son el calendario CME/US estándar; las de 2027
-y el día de cierre temprano alrededor de Independencia se dejan en la lista para que el
-usuario las confirme al llegar el año.
+**Calendario revisado (2026-12-15):** las fechas de 2024–2026 son el calendario CME/US
+estándar. Las de 2027 se contrastaron con el calendario CME publicado: festivos con
+cierre temprano (MLK, Presidentes, Memorial, Juneteenth 18-jun, Independencia observada
+5-jul, Trabajo, Acción de Gracias 25-nov), cierres completos (Año Nuevo, Viernes Santo
+26-mar, Navidad observada 24-dic) y un cierre temprano extra (26-nov). No hay cierre
+temprano el 2-jul ni el 23-dic.

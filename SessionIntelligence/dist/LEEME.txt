@@ -2,9 +2,9 @@ SESSION INTELLIGENCE — ATAS
 ===========================
 
 Archivo: SessionIntelligence.dll
-Version: 1.4.4.0   (V3 + V4 parcial: aperturas, OTF, fase, Normal Day, festivos, debug)
-Tamano:  92 672 bytes
-SHA-256: d09081b7483cab867bdfd94c0d26e6c2721db89080eaa85feb336f5fdff2d22f
+Version: 1.4.5.0   (V3 + V4 parcial: aperturas, OTF, fase, Normal Day, festivos, debug)
+Tamano:  92 160 bytes
+SHA-256: 23f0cc1f8b909649cae2d32cb3c11fbf8e7ff83df0748e82c0598a804b498ac1
 Requisito: ATAS 8.0.16 o mas nuevo (compilado contra ATAS.Indicators 8.0.16.689)
 
 DONDE COPIARLO
@@ -102,5 +102,5 @@ el value area del RTH, el gap, los targets manuales y las cifras del curso que a
 con un dashboard de contexto.
 
 No envia ordenes. Es una herramienta de lectura de mercado.
-La logica tiene 291 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
+La logica tiene 294 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
 nadie lo ha visto todavia en un grafico real.

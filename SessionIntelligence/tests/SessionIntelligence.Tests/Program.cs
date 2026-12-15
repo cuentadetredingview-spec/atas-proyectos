@@ -1457,6 +1457,9 @@ internal static class Program
 		Check("day after thanksgiving 2026 is an early close", HolidayCalendar.IsNonReference(new DateOnly(2026, 11, 27)));
 		Check("christmas eve 2026 is an early close", HolidayCalendar.IsNonReference(new DateOnly(2026, 12, 24)));
 		Check("a normal wednesday is a reference day", !HolidayCalendar.IsNonReference(new DateOnly(2026, 3, 11)));
+		Check("day after thanksgiving 2027 is an early close", HolidayCalendar.IsNonReference(new DateOnly(2027, 11, 26)));
+		Check("july 2 2027 is a normal trading day", !HolidayCalendar.IsNonReference(new DateOnly(2027, 7, 2)));
+		Check("december 23 2027 is a normal trading day", !HolidayCalendar.IsNonReference(new DateOnly(2027, 12, 23)));
 
 		var engine = Engine();
 		FeedHolidayWeek(engine);

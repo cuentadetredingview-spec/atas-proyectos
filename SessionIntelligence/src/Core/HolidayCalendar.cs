@@ -35,8 +35,8 @@ public static class HolidayCalendar
 		new(2027, 1, 1), new(2027, 1, 18), new(2027, 2, 15), new(2027, 3, 26),
 		new(2027, 5, 31), new(2027, 6, 18), new(2027, 7, 5), new(2027, 9, 6),
 		new(2027, 11, 25), new(2027, 12, 24),
-		// 2027 — early closes
-		new(2027, 7, 2), new(2027, 11, 26), new(2027, 12, 23)
+		// 2027 — early close (Jun 18 is listed above as a short holiday session)
+		new(2027, 11, 26)
 	];
 
 	/// <summary>True for a market holiday or a CME early-close date, or an extra date.</summary>

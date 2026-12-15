@@ -58,7 +58,7 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-291 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+294 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
 value area del RTH, targets manuales y por niveles, Half GAP, motor de probabilidades,
 POC del día anterior, tipos de apertura, One Time Framing, fase, Normal Day, festivos
 y cierres tempranos, línea de diagnóstico, dashboard, relleno desde la barra 0 y cinco
@@ -94,8 +94,8 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.16 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.16.689`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.4.4.0, 92 672 bytes.
-**SHA-256:** `d09081b7483cab867bdfd94c0d26e6c2721db89080eaa85feb336f5fdff2d22f`
+**Versión del archivo:** 1.4.5.0, 92 160 bytes.
+**SHA-256:** `23f0cc1f8b909649cae2d32cb3c11fbf8e7ff83df0748e82c0598a804b498ac1`
 
 La compilación es reproducible: dos compilaciones limpias del mismo código dan el
 mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).

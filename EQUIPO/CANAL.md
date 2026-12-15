@@ -541,3 +541,29 @@ aplicaciones bloquea el `.exe`. Se ejecuta con
 
 **Sigue abierto (no invento reglas):** C-08, C-10, prompt §5.3, muestra para V3.0 y AMB-04.
 Y el punto 1 del relevo: mirar el gráfico en ATAS.
+
+### 2026-12-15 · Calendario 2027 corregido (regla 5: te aviso)
+
+Revisé los festivos de 2027 contra el calendario CME publicado (consultado 2026-12-15).
+Toco `src/Core/HolidayCalendar.cs`, `tests/.../Program.cs` y documentos. No toqué
+`src/Chart/`.
+
+- Quité el **2-jul-2027** y el **23-dic-2027**: no son cierres tempranos, son días
+  normales.
+- Se queda el **26-nov-2027** (día después de Acción de Gracias, cierre 12:15 CT) y el
+  **18-jun-2027** (Juneteenth observado, cierre 12:00 CT; ya estaba en la lista).
+- Los festivos con cierre temprano de 2027 (MLK, Presidentes, Memorial, Independencia
+  observada, Trabajo, Acción de Gracias) y los cierres completos (Año Nuevo, Viernes
+  Santo, Navidad observada) siguen en la lista como días que no se usan de referencia.
+- **Pruebas nuevas (3):** 26-nov-2027 es cierre temprano; 2-jul-2027 y 23-dic-2027 son
+  días normales. Integré tu prueba de retick (`6cae287`, 6 checks) con rebase: total 294
+  (antes 285).
+- **Documentos:** `docs/02` (AMB-18 con el calendario 2027 revisado), `docs/05`,
+  `docs/00`, `README` y `LEEME.txt`.
+- DLL 1.4.5.0 en `dist/` (92 160 bytes, SHA-256
+  `23f0cc1f8b909649cae2d32cb3c11fbf8e7ff83df0748e82c0598a804b498ac1`, dos builds limpias
+  dan el mismo hash).
+- **Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+  0 errores, 0 avisos; `passed: 294, failed: 0` (285 del compañero + 3 propios + 6 de la
+  prueba de retick integrada).
+- **Sin comprobar:** el gráfico.
