@@ -73,6 +73,19 @@ plataforma, la respuesta será "no se puede", no una aproximación falsa.
 | V4 | Escenarios: fase, tipos de apertura, Normal Variation, Normal Day, Neutral Day, targets automáticos | parcial (V4.1 aperturas, fase, OTF, Normal Day hechos) |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
 
+### Pendientes que necesitan una decisión antes de programarse
+
+- **C-08 Normal Variation:** ¿el tipo de apertura se congela a las 10:30 o vale el tipo
+  vivo? ¿Qué cuenta como exceso entre la 1.ª y la 2.ª vela de 30 min (mecha, cuerpo,
+  mínimo de ticks)?
+- **C-10 Neutral Day:** condiciones exactas de falla del extremo del IB, cómo se anula
+  un exceso previo y cuándo termina el escenario.
+- **R-12 / C-06:** umbrales de exceso, poor/weak high-low y cuántas veces es
+  «repetidamente».
+- **V3.0:** origen de los casos y muestra mínima (N ≥ 30 sugerido).
+- **AMB-04:** calibrar los cortes del inventario OVN con días reales de NQ.
+- **P-09:** porcentaje formal de Open Auction (falta la Sesión 3 Parte 2; hoy 45 % EST).
+
 ### Ideas ya identificadas (sin dueño todavía)
 
 - **V3.1** Guardar los casos históricos de cada estadística para calcular N propio.

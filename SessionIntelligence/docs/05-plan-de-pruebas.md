@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 278 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 285 comprobaciones, 0 fallos.**
 
 > En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
 > aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde
@@ -58,6 +58,7 @@ alguna falla. **Estado actual: 278 comprobaciones, 0 fallos.**
 | Targets automáticos por niveles | PH/PL/PC/P-POC/P-VAH/P-VAL/HG con el precio del snapshot; PC alcanzado y PH pendiente; sin día anterior ni GAP no hay niveles; un manual del mismo precio oculta el nivel | probado (V2.1) |
 | Contexto de apertura y fase (V4) | Open Drive arriba y abajo; Open Auction por primera vela de 90–120 pts y por 3 devoluciones del 50 % seguidas; ORR bajista/alcista contra ONH/ONL (también con el Open fuera de ese nivel) y VAH/VAL; Open Drive que pasa a Open Auction por 3 devoluciones y se queda así; inside bar → BALANCE con su rango y fin del OTF; NORMAL DAY solo con IB > 230 (exactamente 230 no) y fila del panel solo en YES; barras de 60 min no clasifican | probado (V4 parcial) |
 | Festivos y cierres tempranos (S-09) | Thanksgiving e Independencia observada de 2026 son festivos; día después de Acción de Gracias y Nochebuena son cierre temprano; 2026-11-30 toma como PREV el 2026-11-25 (salta el 26 y el 27) y el GAP se mide contra ese cierre; se puede apagar el filtro; una fecha extra se salta | probado (V4) |
+| Reglas directas de 30 min | OTF bajista de 3 velas y fase TREND DOWN; inside bar → balance y fin del OTF; ORR bajista contra VAH del día anterior; ORR alcista contra VAL; `ReturnsHalf` acepta una mecha de exactamente 50 % y rechaza menos | probado (V4 parcial) |
 
 ## 4. Pruebas en ATAS (pendiente, checklist)
 

@@ -215,6 +215,21 @@ public sealed class SessionEngine
 		};
 	}
 
+	/// <summary>Marks every 30-minute candle up to <paramref name="upToIndex"/> as complete.</summary>
+	private void MarkRthCandlesComplete(int upToIndex)
+	{
+		if (upToIndex < 0)
+			return;
+
+		for (var i = 0; i < _state.RthCandles30.Count; i++)
+		{
+			var existing = _state.RthCandles30[i];
+
+			if (!existing.Complete && existing.Index <= upToIndex)
+				_state.RthCandles30[i] = existing.CompleteCandle();
+		}
+	}
+
 	/// <summary>
 	/// S-09: a holiday or early-close session is not used as the previous day.
 	/// The next session keeps the previous normal american session as reference.
@@ -333,7 +348,7 @@ public sealed class SessionEngine
 	{
 		var tod = newYork.TimeOfDay;
 
-		if (tod < _spec.RthStart || tod >= _spec.RthEnd || _state.RthDate is not { } date)
+		if (tod < _spec.RthStart || tod >= _spec.RthEnd || _state.RthDate is null)
 			return;
 
 		var elapsed = (tod - _spec.RthStart).TotalMinutes;
@@ -343,14 +358,6 @@ public sealed class SessionEngine
 
 		if (index < 0 || index >= total)
 			return;
-
-		for (var i = 0; i < _state.RthCandles30.Count; i++)
-		{
-			var existing = _state.RthCandles30[i];
-
-			if (!existing.Complete && existing.Index < index)
-				_state.RthCandles30[i] = existing.CompleteCandle();
-		}
 
 		if (_state.RthCandles30.Count > 0)
 		{
@@ -370,13 +377,8 @@ public sealed class SessionEngine
 				return;
 		}
 
-		var start = date
-			.ToDateTime(TimeOnly.FromTimeSpan(_spec.RthStart))
-			.AddMinutes(index * MarketContextEngine.CandleMinutes);
-
 		_state.RthCandles30.Add(new Candle30(
 			index,
-			start,
 			candle.Open,
 			candle.High,
 			candle.Low,
@@ -393,18 +395,7 @@ public sealed class SessionEngine
 		var elapsed = (tod - _spec.RthStart).TotalMinutes;
 
 		if (elapsed > 0)
-		{
-			for (var i = 0; i < _state.RthCandles30.Count; i++)
-			{
-				var existing = _state.RthCandles30[i];
-
-				if (!existing.Complete
-					&& (existing.Index + 1) * MarketContextEngine.CandleMinutes <= elapsed)
-				{
-					_state.RthCandles30[i] = existing.CompleteCandle();
-				}
-			}
-		}
+			MarkRthCandlesComplete((int)Math.Floor(elapsed / MarketContextEngine.CandleMinutes) - 1);
 
 		if (tod >= _spec.OpeningRangeEnd && _state.OpeningRange.IsFormed)
 			_state.OpeningRange.IsComplete = true;

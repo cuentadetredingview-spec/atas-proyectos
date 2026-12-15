@@ -43,6 +43,7 @@ internal static class Program
 		ProbabilityStatistics();
 		OpeningTypesAndContext();
 		HolidaySessionsAreIgnored();
+		MarketContextDirectRules();
 		LongHistoryPerformance();
 
 		Console.WriteLine();
@@ -1319,6 +1320,71 @@ internal static class Program
 		Check("diagnostic line marks an unreliable context",
 			SessionDiagnostics.Describe(hourlySnapshot, 3).Contains("context reliable no"));
 	}
+
+	/// <summary>
+	/// Direct checks of the 30-minute context rules: down framing, inside bar,
+	/// previous value area levels for ORR and the 50 % return of a candle.
+	/// </summary>
+	private static void MarketContextDirectRules()
+	{
+		var spec = SessionSpec.Default;
+
+		var downCandles = new[]
+		{
+			CompletedCandle(0, 20_200m, 20_210m, 20_100m, 20_110m),
+			CompletedCandle(1, 20_110m, 20_120m, 20_000m, 20_010m),
+			CompletedCandle(2, 20_010m, 20_020m, 19_900m, 19_910m)
+		};
+
+		var down = MarketContextEngine.Evaluate(downCandles, 20_200m, null, null, null, null, spec);
+
+		Check("one time framing down counts three candles",
+			down.OtfDirection == OtfDirection.Down && down.OtfCount == 3);
+		Check("lower highs and lower lows show a down trend phase", down.Phase == MarketPhase.TrendDown);
+
+		var insideCandles = new[]
+		{
+			downCandles[0],
+			downCandles[1],
+			CompletedCandle(2, 20_010m, 20_115m, 20_005m, 20_050m)
+		};
+
+		var inside = MarketContextEngine.Evaluate(insideCandles, 20_200m, null, null, null, null, spec);
+
+		Check("inside bar starts balance with the previous range",
+			inside.Phase == MarketPhase.Balance && inside.BalanceHigh == 20_120m && inside.BalanceLow == 20_000m);
+		Check("inside bar ends the one time framing", inside.OtfDirection == OtfDirection.None);
+
+		var vahCandles = new[]
+		{
+			CompletedCandle(0, 20_000m, 20_060m, 19_990m, 20_020m),
+			CompletedCandle(1, 20_020m, 20_030m, 19_950m, 19_960m)
+		};
+
+		Check("orr down reads the previous value area high",
+			MarketContextEngine.Evaluate(vahCandles, 20_000m, null, null, 20_050m, 19_950m, spec).OpeningType == OpeningType.OrrDown);
+
+		var valCandles = new[]
+		{
+			CompletedCandle(0, 20_000m, 20_010m, 19_940m, 19_980m),
+			CompletedCandle(1, 19_980m, 20_050m, 19_970m, 20_040m)
+		};
+
+		Check("orr up reads the previous value area low",
+			MarketContextEngine.Evaluate(valCandles, 20_000m, null, null, 20_050m, 19_950m, spec).OpeningType == OpeningType.OrrUp);
+
+		Check("returns half counts a wick of exactly 50 % and rejects less",
+			MarketContextEngine.ReturnsHalf(CompletedCandle(0, 100m, 110m, 90m, 100m))
+			&& !MarketContextEngine.ReturnsHalf(CompletedCandle(0, 100m, 110m, 90m, 101m)));
+	}
+
+	private static Candle30 CompletedCandle(
+		int index,
+		decimal open,
+		decimal high,
+		decimal low,
+		decimal close) =>
+		new(index, open, high, low, close, true);
 
 	/// <summary>
 	/// S-09: holiday and early-close sessions are not used as the previous day.

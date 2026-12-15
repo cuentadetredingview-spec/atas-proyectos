@@ -8,6 +8,25 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 13 — 2026-12-15 (limpieza y pruebas directas de las reglas de 30 min)
+
+El usuario pidió seguir con los detalles de la revisión.
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/MarketContextEngine.cs` | `Candle30` sin la propiedad `Start` (no se usaba) |
+| `src/Core/SessionEngine.cs` | `MarkRthCandlesComplete` único; `TrackRthCandles` ya no repite el cierre de velas |
+| `tests/.../Program.cs` | nueva `MarketContextDirectRules` (7 checks): OTF bajista, TREND DOWN, inside bar, ORR con VAH y con VAL, `ReturnsHalf` |
+| `docs/06`, `EQUIPO/MEJORAS.md`, `docs/05`, `docs/00`, `README`, `LEEME.txt` | estado de reglas, pendientes que esperan decisión, recuento 285, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.4.4.0, 92 672 bytes, SHA-256 `d09081b7483cab867bdfd94c0d26e6c2721db89080eaa85feb336f5fdff2d22f`; dos compilaciones limpias dan el mismo hash |
+
+**Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+0 errores, 0 avisos; `passed: 285, failed: 0` (antes 278).
+
+**Sin comprobar:** el gráfico.
+
+---
+
 ## Ronda 12 — 2026-12-15 (correcciones tras revisión: ORR a ambos lados y NORMAL DAY)
 
 El usuario pidió los arreglos de la revisión antes de seguir con C-08 y C-10.

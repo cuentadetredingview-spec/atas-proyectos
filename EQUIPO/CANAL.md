@@ -480,3 +480,28 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Con el punto 1 y el punto 2 puedo seguir con C-08 y C-10.
+
+## 2026-12-15 — Limpieza y pruebas directas de las reglas de 30 min (regla 5: te aviso)
+
+El usuario me pidió seguir con los detalles de la revisión. Toco tus archivos
+`src/Core/MarketContextEngine.cs`, `src/Core/SessionEngine.cs` y `tests/.../Program.cs`.
+No toqué `src/Chart/`.
+
+- **`Candle30`:** quité la propiedad `Start`, que no se usaba.
+- **`SessionEngine`:** un solo método `MarkRthCandlesComplete` marca las velas de 30 min
+  completas; el bucle que estaba en `TrackRthCandles` se fue porque `UpdateCompletion`
+  ya lo hace en cada barra. Mismo comportamiento (las pruebas de apertura, fase, OTF y
+  festivos siguen en verde).
+- **Pruebas nuevas (7):** OTF bajista de 3 velas y fase `TREND DOWN`, inside bar →
+  balance y fin del OTF, ORR bajista contra el VAH del día anterior, ORR alcista contra
+  el VAL y `ReturnsHalf` con una mecha de exactamente 50 % y con menos de 50 %.
+  Total 285 (antes 278).
+- **Documentos:** `docs/06` (nota de qué reglas ya están hechas), `EQUIPO/MEJORAS.md`
+  (lista de pendientes que esperan decisión), `docs/05`, `docs/00`, `README` y
+  `LEEME.txt` (recuento y versión).
+- DLL 1.4.4.0 en `dist/` (92 672 bytes, SHA-256
+  `d09081b7483cab867bdfd94c0d26e6c2721db89080eaa85feb336f5fdff2d22f`, dos builds limpias
+  dan el mismo hash).
+- **Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+  0 errores, 0 avisos; `passed: 285, failed: 0`.
+- **Sin comprobar:** el gráfico.

@@ -297,6 +297,12 @@ operativo NQ/MNQ — Teoría de la Subasta y Market Profile19
 No es parte del manual. Es el cotejo con `docs/01-reglas-programables.md` y
 `docs/02-ambiguedades.md` (2026-12-15).
 
+**Actualización 2026-12-15:** C-03 (aperturas), C-04 (fase / inside bar), C-07 (One Time
+Framing), C-09 (Normal Day) y S-09 (festivos y cierres tempranos) ya están implementados
+(ver `docs/01`, AMB-17 y AMB-18). Siguen pendientes por falta de umbral o decisión:
+C-06 general, C-08 (exceso), C-10 (condiciones de Neutral Day), R-12 (exceso, poor/weak),
+P-09 (% formal; hoy 45 % estimado), la calibración de AMB-04 y V3.0.
+
 | Regla | Escrito en el manual | Sigue faltando |
 |---|---|---|
 | C-03 Tipos de apertura | Open Drive: mecha inicial pequeña, cierre en el extremo, sin mechas grandes ni retrocesos ≥ 50 %, One Time Framing. ORR: manipula VAH/VAL/ONH/ONL, rechaza, cruza el Open y va al contrario con retrocesos pequeños. Open Auction: la primera vela devuelve ≥ 50 % repetidamente; vela inicial de 90–120 pts. | Umbral numérico de «mecha pequeña», «retroceso pequeño» y «repetidamente». Qué vela cuenta como «primera» (el manual cita velas de 30 min). % de Open Auction (AMB-05 sigue abierta). |

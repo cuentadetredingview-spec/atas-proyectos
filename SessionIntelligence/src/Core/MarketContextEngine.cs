@@ -9,7 +9,6 @@ public readonly struct Candle30
 {
 	public Candle30(
 		int index,
-		DateTime start,
 		decimal open,
 		decimal high,
 		decimal low,
@@ -17,7 +16,6 @@ public readonly struct Candle30
 		bool complete)
 	{
 		Index = index;
-		Start = start;
 		Open = open;
 		High = high;
 		Low = low;
@@ -28,9 +26,6 @@ public readonly struct Candle30
 	/// <summary>Position of the candle inside the RTH session: 0 = 09:30–10:00 NY.</summary>
 	public int Index { get; }
 
-	/// <summary>New York start time of the 30-minute window.</summary>
-	public DateTime Start { get; }
-
 	public decimal Open { get; }
 	public decimal High { get; }
 	public decimal Low { get; }
@@ -40,10 +35,10 @@ public readonly struct Candle30
 	public decimal Range => High - Low;
 
 	public Candle30 Merge(decimal high, decimal low, decimal close) =>
-		new(Index, Start, Open, high, low, close, Complete);
+		new(Index, Open, high, low, close, Complete);
 
 	public Candle30 CompleteCandle() =>
-		new(Index, Start, Open, High, Low, Close, true);
+		new(Index, Open, High, Low, Close, true);
 }
 
 /// <summary>V4 context derived from the 30-minute candles of the RTH session.</summary>
