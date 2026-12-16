@@ -134,7 +134,11 @@ public sealed class SessionEngine
 			NormalDay = _spec.NormalDayInitialBalance > 0m
 				&& state.InitialBalance.IsFormed
 				&& state.InitialBalance.IsComplete
-				&& state.InitialBalance.Size > _spec.NormalDayInitialBalance
+				&& state.InitialBalance.Size > _spec.NormalDayInitialBalance,
+			OvernightFirstTouchBar = state.OvernightFirstTouchBar,
+			PreviousFirstTouchBar = state.PreviousFirstTouchBar,
+			InitialBalanceBreakUpBar = state.InitialBalanceBreakUpBar,
+			InitialBalanceBreakDownBar = state.InitialBalanceBreakDownBar
 		};
 	}
 
@@ -309,11 +313,57 @@ public sealed class SessionEngine
 
 		UpdateOvernightBreaks(candle);
 
+		TrackProjectionEvents(bar, newYork);
+
 		// The value area needs a sort of the bins, so it is rebuilt on a new bar,
 		// not on every tick of the bar in progress.
 		if (isNewBar)
 			AnalyzeRthProfile();
 	}
+
+	/// <summary>
+	/// Records the bar where a projection scenario starts: the first touch of
+	/// the overnight or the previous range, and the first break of the IB after
+	/// it closed. Only the bar number is stored; no range or signal changes.
+	/// </summary>
+	private void TrackProjectionEvents(int bar, DateTime newYork)
+	{
+		if (!_state.Rth.IsFormed)
+			return;
+
+		var high = _state.Rth.High;
+		var low = _state.Rth.Low;
+
+		if (_state.OvernightFirstTouchBar < 0
+			&& _state.Overnight.IsFormed
+			&& _state.Overnight.IsComplete
+			&& (Touches(high, low, _state.Overnight.High) || Touches(high, low, _state.Overnight.Low)))
+		{
+			_state.OvernightFirstTouchBar = bar;
+		}
+
+		if (_state.PreviousFirstTouchBar < 0
+			&& _state.PreviousRth.IsFormed
+			&& (Touches(high, low, _state.PreviousRth.High) || Touches(high, low, _state.PreviousRth.Low)))
+		{
+			_state.PreviousFirstTouchBar = bar;
+		}
+
+		var ib = _state.InitialBalance;
+		var ibClosed = ib.IsFormed && (ib.IsComplete || newYork.TimeOfDay >= _spec.InitialBalanceEnd);
+
+		if (!ibClosed)
+			return;
+
+		if (_state.InitialBalanceBreakUpBar < 0 && high > ib.High)
+			_state.InitialBalanceBreakUpBar = bar;
+
+		if (_state.InitialBalanceBreakDownBar < 0 && low < ib.Low)
+			_state.InitialBalanceBreakDownBar = bar;
+	}
+
+	private static bool Touches(decimal high, decimal low, decimal level) =>
+		level <= high && level >= low;
 
 	/// <summary>
 	/// A break counts when a bar closes outside the overnight range; a re-entry
@@ -553,6 +603,10 @@ public sealed class SessionEngine
 		public bool BrokeBelow;
 		public bool ReenteredAbove;
 		public bool ReenteredBelow;
+		public int OvernightFirstTouchBar = -1;
+		public int PreviousFirstTouchBar = -1;
+		public int InitialBalanceBreakUpBar = -1;
+		public int InitialBalanceBreakDownBar = -1;
 		public ProfileShape OvernightShape = ProfileShape.Unknown;
 		public decimal? Poc;
 		public decimal? ValueAreaHigh;
@@ -612,6 +666,10 @@ public sealed class SessionEngine
 			BrokeBelow = BrokeBelow,
 			ReenteredAbove = ReenteredAbove,
 			ReenteredBelow = ReenteredBelow,
+			OvernightFirstTouchBar = OvernightFirstTouchBar,
+			PreviousFirstTouchBar = PreviousFirstTouchBar,
+			InitialBalanceBreakUpBar = InitialBalanceBreakUpBar,
+			InitialBalanceBreakDownBar = InitialBalanceBreakDownBar,
 			OvernightShape = OvernightShape,
 			Poc = Poc,
 			ValueAreaHigh = ValueAreaHigh,

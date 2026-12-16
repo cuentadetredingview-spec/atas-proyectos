@@ -8,6 +8,41 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 17 — 2026-12-16 (rediseño visual en español y proyecciones dinámicas)
+
+Pedido del usuario: rediseño visual completo del panel y del gráfico, todo en español
+y sin tocar cálculos, más proyecciones de objetivos por evento y probabilidad. Avisé
+en `EQUIPO/CANAL.md` (regla 5).
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/ProjectionEngine.cs` | **nuevo**: proyecciones P-14, P-18, P-16, P-22, P-20/P-21 y T-01 con precio, probabilidad del catálogo y estado ACTIVO/ALCANZADO; sin duplicar precios; sin ORB ni invalidación inventados |
+| `src/Core/LabelLayout.cs` | **nuevo**: coloca etiquetas en una columna sin solape; no mueve niveles |
+| `src/Core/Enums.cs` | `ProjectionState`, `ProjectionTier`, `DashboardTone.Info` |
+| `src/Core/SessionEngine.cs` / `SessionSnapshot.cs` | registro de la barra del primer toque OVN/PH-PL y de la ruptura del IB (solo número de barra, sin cambiar rangos) |
+| `src/Core/ProbabilityEngine.cs` | textos visibles en español (`DENTRO PREV`, `CUMPLIDO`, `PENDIENTE`, `NO VERIFICADO`); cifras intactas |
+| `src/Core/DashboardModel.cs` / `DashboardBuilder.cs` / `SessionRange.cs` | panel por secciones en español, insignias, barras de probabilidad leídas del texto original, objetivos agrupados, sección `PROYECCIONES ACTIVAS`, sin precio actual |
+| `src/Chart/DashboardRenderer.cs` | rediseño: tarjetas, paleta #11151D/#191F2B, jerarquía, insignias, barras, recorte con `…` |
+| `src/Chart/ChartProjection.cs` / `ChartOptions.cs` | líneas finas, etiquetas en columna derecha, proyecciones sólidas/discontinuas, colores de la paleta |
+| `src/SessionIntelligenceIndicator.cs` | ajustes nuevos de proyecciones, nombres de ajustes en español, paso de `_projections` al panel y al gráfico |
+| `tests/.../Program.cs` | pruebas actualizadas al español; nuevas `TargetProjections`, `ProbabilityBarsAndSpanishDashboard`, `LabelLayoutAvoidsOverlap`; total 365 |
+| `docs/00`, `01`, `02` (AMB-20), `04` (reescrito), `05`, `README`, `LEEME.txt`, `INSTALACION.md`, `MEJORAS.md` | diseño, reglas, pendientes, recuento, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.5.0.0, 112 640 bytes, SHA-256 `231abccb97b228937a50b32201e2ef79837003c1521c07f5fa7a6b48564a8e98`; dos builds limpias dan el mismo hash |
+
+**Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+0 errores, 0 avisos; `passed: 365, failed: 0` (antes 313). DLL copiado a
+`%APPDATA%\ATAS X\Indicators` (hash verificado).
+
+**Sin comprobar:** el aspecto en pantalla. No veo ATAS. Tampoco hay comparación
+visual antes/después con capturas: esa comparación queda del lado de quien mire el
+gráfico.
+
+**Pendiente de decisión:** C-08, C-10, R-12, prompt §5.3, V3.0, AMB-04, P-09 formal y
+regla de invalidación de proyecciones (M-02). Regla de ruptura de ORB para proyectar:
+no existe, queda documentada como pendiente.
+
+---
+
 ## Ronda 16 — 2026-12-15 (extensión del IB, T-01)
 
 Implementé T-01 (extensión del IB 50/100/150/200 %, anclaje de AMB-08) porque es la

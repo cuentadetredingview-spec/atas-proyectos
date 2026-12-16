@@ -1,7 +1,7 @@
 # 00 — Arquitectura
 
 **Proyecto:** SESSION INTELLIGENCE — ATAS
-**Versión del documento:** 4 (V4 parcial y T-01 implementados)
+**Versión del documento:** 5 (V4 parcial, T-01, proyecciones y rediseño visual 1.5)
 **Entorno verificado:** ATAS X instalado en `C:\Program Files\ATAS X` (ensamblados del 28-oct), .NET SDK 10.0.405.
 
 ## 1. Regla de oro
@@ -9,7 +9,7 @@
 La lógica no conoce la plataforma. Todo cálculo de sesiones, rangos, perfiles y
 texto del dashboard vive en `src/Core` y no usa ningún tipo de ATAS. Solo
 `src/Chart` y la clase del indicador tocan ATAS. Esto permite probar las reglas
-en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 313 comprobaciones).
+en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 365 comprobaciones).
 
 ## 2. Módulos
 
@@ -23,8 +23,9 @@ El diseño del prompt (§2) se reparte así:
 | D. Probability Engine | V3: `ProbabilityEngine` lee el snapshot y devuelve las cifras del catálogo que aplican. Sin ATAS, sin estado | hecho |
 | E. Scenario Engine | V4 | — |
 | F. Target Engine | V2 (manuales y por niveles) / V4.2 (extensiones del IB, T-01). Por escenario: pendiente | `src/Core/TargetEngine.cs` |
-| G. Chart Projection Engine | **V1 hecho** (rectángulos, líneas, etiquetas) | `src/Chart/ChartProjection.cs`, `ChartOptions.cs` |
-| H. Dashboard Engine | **V1 hecho** (3 bloques de 7; texto en Core, dibujo en Chart) | `src/Core/DashboardBuilder.cs`, `DashboardModel.cs`, `src/Chart/DashboardRenderer.cs` |
+| F.2 Projection Engine | **V4.3 hecho**: eventos definidos → objetivo + probabilidad del catálogo + estado; sin asociaciones inventadas | `src/Core/ProjectionEngine.cs` |
+| G. Chart Projection Engine | **1.5**: rectángulos, líneas finas, proyecciones y columna de etiquetas a la derecha sin solape | `src/Chart/ChartProjection.cs`, `ChartOptions.cs`, `src/Core/LabelLayout.cs` |
+| H. Dashboard Engine | **1.5**: panel modular en español, tarjetas, insignias, barras de probabilidad y proyecciones; texto en Core, dibujo en Chart | `src/Core/DashboardBuilder.cs`, `DashboardModel.cs`, `src/Chart/DashboardRenderer.cs` |
 | I. Configuration Engine | **V1 hecho** (5 grupos de ajustes) | `src/SessionIntelligenceIndicator.cs` |
 
 `*` POC/VAH/VAL del **Overnight** ya se calculan (perfil por volumen). El value area
@@ -44,9 +45,11 @@ SessionEngine.Apply(bar)
    └─ copia de seguridad del estado antes de cada barra (actualización repetible)
    ▼
 SessionSnapshot  (inmutable, todo lo que se dibuja)
-   ├─ ChartProjection.Render   → rectángulos, niveles, etiquetas
-   └─ DashboardBuilder.Build   → filas de texto
-        └─ DashboardRenderer.Render → panel oscuro
+   ├─ TargetEngine.Build..     → objetivos manuales, por nivel y extensiones
+   ├─ ProjectionEngine.Build   → proyecciones (evento, objetivo, probabilidad, estado)
+   ├─ ChartProjection.Render   → rectángulos, niveles, proyecciones, columna de etiquetas
+   └─ DashboardBuilder.Build   → filas de texto en español
+        └─ DashboardRenderer.Render → panel por tarjetas
 ```
 
 ## 4. Clases
@@ -62,8 +65,10 @@ SessionSnapshot  (inmutable, todo lo que se dibuja)
 | `HolidayCalendar` | Festivos de EE. UU. y cierres tempranos CME que no se usan como sesión de referencia (S-09). |
 | `SessionEngine` | Máquina de estados por barra. Es el único módulo que acumula. |
 | `SessionSnapshot` | Foto de todo lo calculado. Nadie dibuja leyendo el motor. |
-| `DashboardBuilder` | Texto del dashboard (probable y testeable). |
-| `ChartProjection` | Dibujo de rangos y niveles, con caché de pinceles y fuentes. |
+| `ProjectionEngine` | Proyecciones sobre el gráfico: evento definido → objetivo + probabilidad del catálogo + estado (AMB-20). |
+| `LabelLayout` | Coloca las etiquetas del gráfico en una columna sin solape; no mueve los niveles. |
+| `DashboardBuilder` | Texto del dashboard en español (probable y testeable). |
+| `ChartProjection` | Dibujo de rangos, niveles, proyecciones y etiquetas, con caché de pinceles y fuentes. |
 | `DashboardRenderer` | Dibujo del panel: mide, coloca y pinta. |
 | `SessionIntelligenceIndicator` | Ajustes (`[Display]`), `OnCalculate`, `OnRender`. Sin lógica de negocio. |
 

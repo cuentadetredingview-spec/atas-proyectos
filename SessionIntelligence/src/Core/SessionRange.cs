@@ -77,10 +77,10 @@ public static class RangeSizeClassifier
 
 	public static string ToLabel(RangeSizeClass value) => value switch
 	{
-		RangeSizeClass.BelowNormal => "BELOW NORMAL",
+		RangeSizeClass.BelowNormal => "BAJO LO NORMAL",
 		RangeSizeClass.Normal => "NORMAL",
-		RangeSizeClass.AboveNormal => "ABOVE NORMAL",
-		RangeSizeClass.Large => "LARGE",
+		RangeSizeClass.AboveNormal => "SOBRE LO NORMAL",
+		RangeSizeClass.Large => "GRANDE",
 		_ => "-"
 	};
 }

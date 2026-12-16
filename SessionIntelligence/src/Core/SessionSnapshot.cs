@@ -127,6 +127,20 @@ public sealed class SessionSnapshot
 	/// <summary>True when the chart bars can build 30-minute candles (C-03, C-04, C-07).</summary>
 	public bool OpeningContextReliable { get; init; }
 
+	// ---- presentation events (-1 = it did not happen yet) ----
+
+	/// <summary>RTH bar where the range first touched ONH or ONL.</summary>
+	public int OvernightFirstTouchBar { get; init; } = -1;
+
+	/// <summary>RTH bar where the range first touched PH or PL.</summary>
+	public int PreviousFirstTouchBar { get; init; } = -1;
+
+	/// <summary>RTH bar where the range first broke the IB high after the IB closed.</summary>
+	public int InitialBalanceBreakUpBar { get; init; } = -1;
+
+	/// <summary>RTH bar where the range first broke the IB low after the IB closed.</summary>
+	public int InitialBalanceBreakDownBar { get; init; } = -1;
+
 	public decimal? OvernightMidpoint => Overnight.IsFormed ? Overnight.Midpoint : null;
 	public decimal? InitialBalanceMidpoint => InitialBalance.IsFormed ? InitialBalance.Midpoint : null;
 	public decimal? OpeningRangeMidpoint => OpeningRange.IsFormed ? OpeningRange.Midpoint : null;

@@ -6,7 +6,9 @@ un dashboard de contexto de mercado.
 Proyecto en curso, por versiones. **Esta entrega es la V3 más la primera parte de la V4**:
 sesiones, rangos, niveles, dibujo, value area del RTH, targets manuales, Half GAP, motor
 de probabilidades del curso, tipos de apertura, fase (inside bar / One Time Framing),
-Normal Day y las cifras P-07, P-08 y P-09.
+Normal Day, las cifras P-07, P-08 y P-09, las extensiones del IB (T-01), las
+**proyecciones dinámicas** sobre el gráfico y el **rediseño visual** del panel y de las
+etiquetas, todo en español.
 
 ## Estado por versiones
 
@@ -15,9 +17,11 @@ Normal Day y las cifras P-07, P-08 y P-09.
 | **V1** | OVN, IB, ORB, PH/PL/PC, GAP, inventario OVN (por volumen), POC del OVN, ruptura y reingreso del OVN, rectángulos, líneas, etiquetas, dashboard (3 bloques), ajustes de horarios | **hecho** |
 | **V2** | POC/VAH/VAL del RTH en gráfico y dashboard, targets manuales T1–T3 por precio o distancia, Half GAP como evento propio | **hecho** |
 | **V2.1** | Targets automáticos por niveles: PH, PL, PC, POC/VAH/VAL del día anterior y Half GAP, con estado pendiente/alcanzado y ajuste propio | **hecho** |
-| **V3** | Motor de probabilidades: las cifras del catálogo que aplican al contexto, con marca `COURSE REFERENCE — NOT VERIFIED` y estado `DONE` / `NOT YET`; POC/VAH/VAL del día anterior | **hecho** |
+| **V3** | Motor de probabilidades: las cifras del catálogo que aplican al contexto, con marca `REFERENCIA DEL CURSO — NO VERIFICADO` y estado `CUMPLIDO` / `PENDIENTE`; POC/VAH/VAL del día anterior | **hecho** |
 | **V4 parcial** | Tipos de apertura (Open Drive, ORR, Open Auction), fase (inside bar / OTF), Normal Day y cifras P-07/P-08/P-09 en el dashboard | **hecho** |
 | **V4.2** | Extensión del IB (T-01): 50, 100, 150 y 200 % del rango del IB después de romperlo, con anclaje configurable (extremo roto por defecto), como targets automáticos | **hecho** |
+| **V4.3** | Proyecciones dinámicas: eventos ya definidos (extremos OVN/IB/PH/PL, Half GAP, cierre/POC previo y ruptura del IB) proyectan su objetivo y su probabilidad del catálogo; bloque `PROYECCIONES ACTIVAS` y líneas en el gráfico | **hecho** |
+| **UI 1.5** | Rediseño institucional del panel (tarjetas, jerarquía, insignias, barras de probabilidad, todo en español) y etiquetas del gráfico en una columna a la derecha sin superposiciones | **hecho** |
 | V4 (resto) | Normal Variation Day, Neutral Day, extensión del IB por escenario | pendiente |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
 
@@ -59,11 +63,12 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-313 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+365 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
 value area del RTH, targets manuales, por niveles y extensiones del IB, Half GAP, motor de probabilidades,
 POC del día anterior, tipos de apertura, One Time Framing, fase, Normal Day, festivos
-y cierres tempranos, línea de diagnóstico, dashboard, relleno desde la barra 0 y cinco
-sesiones completas.
+y cierres tempranos, línea de diagnóstico, dashboard en español con barras de
+probabilidad, proyecciones dinámicas (evento, objetivo, probabilidad y estado),
+colocación de etiquetas sin solape, relleno desde la barra 0 y cinco sesiones completas.
 
 ## Instalar sin compilar (DLL listo)
 
@@ -95,8 +100,8 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.15.656 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.15.656`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.4.6.0, 94 208 bytes.
-**SHA-256:** `df1f1e371dc13ab8468435703d361c6185850abf35489098489f40b8915082d2`
+**Versión del archivo:** 1.5.0.0, 112 640 bytes.
+**SHA-256:** `231abccb97b228937a50b32201e2ef79837003c1521c07f5fa7a6b48564a8e98`
 
 La compilación es reproducible: dos compilaciones limpias del mismo código dan el
 mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).
@@ -115,40 +120,41 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 
 ## Ajustes
 
+Los nombres de los ajustes se muestran en español; el valor guardado por ATAS no cambia.
+
 | Grupo | Ajuste | Por defecto |
 |---|---|---|
-| General | Time base of bar time | Utc |
-| General | Show dashboard / corner / font size | sí / TopRight / 8,5 |
-| General | Debug mode (log) | no |
-| Sessions | Overnight start–end (NY) | 18:00 – 09:30 |
-| Sessions | RTH start–end (NY) | 09:30 – 16:00 |
-| Sessions | Opening range end / Initial balance end | 10:00 / 10:30 |
-| Chart display | Show OVN / IB / ORB / previous levels | sí |
-| Chart display | Show midpoints / labels | no / sí |
-| Chart display | Level extension | SessionEnd |
-| Chart display | Fill opacity / line width / label font size | 18 / 1 / 7,5 |
-| Chart display | Colors OVN / IB / ORB / previous | gris azul / azul / morado / gris |
-| Dashboard | Show status / ranges / context block | sí / sí / sí |
-| Chart display | Show RTH value area / gap / targets | sí / sí / sí |
-| Chart display | Value area / gap / target / target reached color | ámbar / verde azulado / ámbar / verde gris |
-| Targets | Target 1–3 price (0 = off) | 0 |
-| Targets | Target 1–3 distance in points (0 = off) | 0 |
-| Targets | Distance anchor | RthOpen (o CurrentPrice) |
-| Targets | Show level targets (PH/PL/PC, POC/VAH/VAL del día anterior, Half GAP) | sí |
-| Targets | Show IB extensions (50/100/150/200%) | sí |
-| Targets | IB extension anchor | BrokenExtreme (o Midpoint / RthOpen) |
-| Dashboard | Show targets block | sí |
-| Dashboard | Show probabilities block | sí |
-| Reference metrics | OVN normal 80–120, máximo citado 130 | configurable |
-| Behavioral notes | Ruptura del OVN = cierre fuera de ONH/ONL; reingreso = cierre de vuelta dentro | fijo, ver AMB-11 |
-| Reference metrics | IB normal 120–150, grande 180 | configurable |
-| Profile | Value area % / balance VA-ratio % / POC band % | 70 / 50 / 35 |
-| Market context | Open Drive max first wick / close near extreme (%) | 25 / 25 |
-| Market context | Open Auction: returns in a row | 3 |
-| Market context | Open Auction: first candle min–max (pts) | 90 – 120 |
-| Market context | Normal Day: IB min (pts) | 230 |
-| Sessions | Skip holiday sessions as reference | sí |
-| Sessions | Extra holiday dates (yyyy-MM-dd, comma) | vacío |
+| General | Base horaria de la barra | Utc |
+| General | Mostrar panel / esquina / tamaño de letra | sí / TopRight / 9 |
+| General | Modo diagnóstico (log) | no |
+| Sesiones | Inicio–fin nocturno (NY) | 18:00 – 09:30 |
+| Sesiones | Inicio–fin RTH (NY) | 09:30 – 16:00 |
+| Sesiones | Fin del ORB / Fin del IB | 10:00 / 10:30 |
+| Sesiones | Omitir festivos como referencia / Festivos extra | sí / vacío |
+| Gráfico | Mostrar OVN / IB / ORB / niveles del día anterior | sí |
+| Gráfico | Mostrar área de valor RTH / GAP y Half GAP / objetivos | sí / sí / sí |
+| Gráfico | Mostrar proyecciones en el gráfico | sí |
+| Gráfico | Mostrar puntos medios / etiquetas | no / sí |
+| Gráfico | Extensión de niveles | SessionEnd |
+| Gráfico | Opacidad de relleno / grosor de línea / letra de etiquetas | 14 / 1 / 8 |
+| Gráfico | Colores OVN / IB / ORB / día anterior | gris azulado / azul / violeta / gris |
+| Gráfico | Colores área de valor / GAP / objetivos / alcanzado | ámbar / verde azulado / ámbar / gris |
+| Objetivos | Objetivo 1–3 precio (0 = apagado) | 0 |
+| Objetivos | Objetivo 1–3 distancia en puntos (0 = apagado) | 0 |
+| Objetivos | Ancla de distancia | RthOpen (o CurrentPrice) |
+| Objetivos | Mostrar objetivos por niveles (PH/PL/PC, POC/VAH/VAL del día anterior, Half GAP) | sí |
+| Objetivos | Mostrar extensiones del IB (50/100/150/200%) | sí |
+| Objetivos | Ancla de extensión del IB | BrokenExtreme (o Midpoint / RthOpen) |
+| Panel | Mostrar bloque estado / rangos / contexto | sí / sí / sí |
+| Panel | Mostrar bloque probabilidades / objetivos / proyecciones | sí / sí / sí |
+| Métricas de referencia | OVN normal 80–120, máximo citado 130 | configurable |
+| Métricas de referencia | IB normal 120–150, grande 180 | configurable |
+| Perfil | Área de valor % / balance VA-ratio % / banda del POC % | 70 / 50 / 35 |
+| Contexto de mercado | Open Drive: mecha inicial / cierre cerca del extremo (%) | 25 / 25 |
+| Contexto de mercado | Open Auction: devoluciones seguidas | 3 |
+| Contexto de mercado | Open Auction: primera vela mín.–máx. (pts) | 90 – 120 |
+| Contexto de mercado | Día normal: IB mínimo (pts) | 230 |
+| — | Ruptura del OVN = cierre fuera de ONH/ONL; reingreso = cierre de vuelta dentro | fijo, ver AMB-11 |
 
 ## Cosas importantes
 
@@ -158,7 +164,7 @@ lista, revisa el log de ATAS: un DLL rechazado queda anotado ahí con el motivo.
 - **RTH:** el cierre por defecto es 16:00 NY. Los apuntes también describen la
   liquidación 15:30–16:10; ver `docs/02-ambiguedades.md` (AMB-01).
 - **Estadísticas del curso:** ninguna cifra de los apuntes está verificada con datos.
-  El bloque `PROBABILITIES` abre siempre con `COURSE REFERENCE` / `NOT VERIFIED`. Una
+  El bloque `PROBABILIDADES` abre siempre con `REFERENCIA DEL CURSO` / `NO VERIFICADO`. Una
   cifra solo se pinta si su condición existe (ver AMB-14), y el estado `DONE` / `NOT YET`
   describe el día, no cambia la cifra.
 - **POC del día anterior:** sale del perfil del RTH cerrado. Si el gráfico no trae

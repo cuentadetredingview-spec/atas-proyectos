@@ -8,16 +8,33 @@ public sealed class DashboardOptions
 	public bool ShowContext { get; set; } = true;
 	public bool ShowProbabilities { get; set; } = true;
 	public bool ShowTargets { get; set; } = true;
+	public bool ShowProjections { get; set; } = true;
 }
 
 public sealed class DashboardRow
 {
-	public DashboardRow(string label, string value, string extra = "", DashboardTone tone = DashboardTone.Normal)
+	public DashboardRow(
+		string label,
+		string value,
+		string extra = "",
+		DashboardTone tone = DashboardTone.Normal,
+		bool header = false,
+		bool badge = false,
+		string badgeText = "",
+		DashboardTone badgeTone = DashboardTone.Normal,
+		double? barFrom = null,
+		double? barTo = null)
 	{
 		Label = label;
 		Value = value;
 		Extra = extra;
 		Tone = tone;
+		IsHeader = header;
+		ValueIsBadge = badge;
+		BadgeText = badgeText;
+		BadgeTone = badgeTone;
+		BarFrom = barFrom;
+		BarTo = barTo;
 	}
 
 	/// <summary>Left column.</summary>
@@ -26,10 +43,29 @@ public sealed class DashboardRow
 	/// <summary>Right-aligned middle column.</summary>
 	public string Value { get; }
 
-	/// <summary>Right-aligned last column, used for size and percent.</summary>
+	/// <summary>Right-aligned secondary column, used for size, fill and probability.</summary>
 	public string Extra { get; }
 
 	public DashboardTone Tone { get; }
+
+	/// <summary>Column header or group label: drawn muted, with no value.</summary>
+	public bool IsHeader { get; }
+
+	/// <summary>Draw <see cref="Value"/> as a state badge instead of plain text.</summary>
+	public bool ValueIsBadge { get; }
+
+	/// <summary>Right-most state badge, for example ALCANZADO or PENDIENTE.</summary>
+	public string BadgeText { get; }
+
+	public DashboardTone BadgeTone { get; }
+
+	/// <summary>Probability bar start, 0..1. Null when the row has no bar.</summary>
+	public double? BarFrom { get; }
+
+	/// <summary>Probability bar end, 0..1.</summary>
+	public double? BarTo { get; }
+
+	public bool HasBar => BarFrom is not null && BarTo is not null;
 }
 
 public sealed class DashboardSection
@@ -43,9 +79,29 @@ public sealed class DashboardSection
 
 	public List<DashboardRow> Rows { get; } = new();
 
-	public DashboardSection Add(string label, string value, string extra = "", DashboardTone tone = DashboardTone.Normal)
+	public DashboardSection Add(
+		string label,
+		string value,
+		string extra = "",
+		DashboardTone tone = DashboardTone.Normal,
+		bool header = false,
+		bool badge = false,
+		string badgeText = "",
+		DashboardTone badgeTone = DashboardTone.Normal,
+		double? barFrom = null,
+		double? barTo = null)
 	{
-		Rows.Add(new DashboardRow(label, value, extra, tone));
+		Rows.Add(new DashboardRow(
+			label,
+			value,
+			extra,
+			tone,
+			header,
+			badge,
+			badgeText,
+			badgeTone,
+			barFrom,
+			barTo));
 
 		return this;
 	}

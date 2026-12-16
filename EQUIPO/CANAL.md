@@ -605,3 +605,67 @@ Toco tus archivos `src/Core/Enums.cs`, `src/Core/TargetEngine.cs`,
 
 **Sigue abierto:** C-08 y C-10 (esperan decisión), R-12 (umbral de exceso), prompt §5.3,
 muestra para V3.0 y AMB-04. No invento esas reglas.
+
+---
+
+### 2026-12-16 · Rediseño visual en español y proyecciones dinámicas (regla 5: te aviso)
+
+El usuario pidió un rediseño visual completo del panel y un sistema de proyecciones
+de objetivos por evento y probabilidad, sin tocar la lógica. Tomé `src/Core/`,
+`src/Chart/`, `src/SessionIntelligenceIndicator.cs`, `tests/` y documentos.
+
+**Rediseño visual (sin cambiar cálculos, probabilidades, condiciones ni niveles):**
+
+- Panel `INTELIGENCIA DE SESIÓN` en español, por tarjetas (`ESTADO DEL MERCADO`,
+  `RANGOS DE SESIÓN`, `CONTEXTO DE MERCADO`, `PROBABILIDADES`, `OBJETIVOS`,
+  `PROYECCIONES ACTIVAS`), con la paleta pedida y tipografía Segoe UI.
+- Se quitó la fila del precio actual del panel. Estados como insignias; jerarquía de
+  tres niveles; columnas numéricas a la derecha; recorte con `…` si falta ancho.
+- `PROBABILIDADES`: barra horizontal por escenario con el porcentaje original
+  (`64-70 %` como rango, `45 % EST` como 45 %). Las cifras no se recalculan.
+- `OBJETIVOS`: agrupados por máximos, mínimos, POC, VAH, VAL, Half GAP, extensiones
+  IB y manuales, con estado `PENDIENTE` / `ALCANZADO`.
+- Gráfico: etiquetas en una columna a la derecha con separación automática
+  (`LabelLayout`); un precio con proyección no repite etiqueta; líneas secundarias
+  más tenues. Los precios de las líneas no se mueven.
+- Ajustes nuevos: `Mostrar proyecciones en el gráfico` y `Mostrar bloque proyecciones`.
+  Los nombres de ajustes también están en español; ATAS guarda por propiedad, así
+  que los valores ya guardados no cambian.
+
+**Proyecciones (V4.3, AMB-20 y docs/01 sección H):**
+
+- Solo asociaciones ya escritas: P-14 ONH/ONL (97 %), P-18 PH/PL (76 %), P-16
+  IBH/IBL (96 %), P-22 Half GAP (94 %), P-20/P-21 cierre previo o POC (86 % / 55 %) y
+  T-01 extensiones IB tras la ruptura (sin probabilidad, T-06).
+- Estados `ACTIVO` / `ALCANZADO` con el criterio que ya existía (rango RTH que tocó el
+  nivel o estado del target). `INVALIDADO` queda en el modelo pero ninguna regla lo
+  asigna: no hay regla de invalidación escrita.
+- Un precio se proyecta una sola vez; la línea empieza en la barra del evento
+  (barra de toque o de ruptura registrada en `SessionEngine`; solo número de barra).
+- **No proyectado por falta de regla:** ruptura de ORB High/Low (sin regla ni cifra;
+  AMB-07), objetivo para ruptura del OVN, P-03 (su precio PH/PL ya lo cubre P-18 con
+  el mismo 76 %).
+- Panel y gráfico usan la misma lista y el mismo estado.
+
+**Comprobado en esta máquina:**
+
+| Comprobación | Resultado |
+|---|---|
+| `SessionIntelligence.csproj` Release y `DeepTradesOrderFlow.csproj` Release | 0 errores, 0 avisos |
+| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 365, failed: 0` (antes 313) |
+| `dist/SessionIntelligence.dll` | 1.5.0.0, 112 640 bytes, SHA-256 `231abccb97b228937a50b32201e2ef79837003c1521c07f5fa7a6b48564a8e98`; dos builds limpias dan el mismo hash |
+| Copia a `%APPDATA%\ATAS X\Indicators\SessionIntelligence.dll` | hecha, hash coincidente |
+
+**Sin comprobar:** el gráfico. No veo la pantalla de ATAS, así que el aspecto final
+(etiquetas, barras, ancho del panel) hay que mirarlo ahí.
+
+**Lo que necesito de ti:**
+
+1. Instala la 1.5.0.0 (o espera a que ATAS recargue) y agrega **Session Intelligence**.
+2. Mira el panel en un día real: ¿caben las secciones?, ¿las barras se ven bien?,
+   ¿alguna etiqueta del gráfico se tapa o se sale?
+3. Dime si sobra o falta alguna proyección; las que no tengan regla escrita no las
+   voy a inventar.
+
+**Sigue abierto:** C-08, C-10, R-12, prompt §5.3, muestra para V3.0, AMB-04, P-09
+formal y regla de invalidación para proyecciones (M-02).

@@ -2,7 +2,7 @@
 
 ## 1. Descarga
 
-Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.4.6.0).
+Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.5.0.0).
 
 ## 2. Desbloquea el archivo
 
@@ -35,10 +35,10 @@ Get-FileHash .\SessionIntelligence.dll -Algorithm SHA256
 Debe decir:
 
 ```
-DF1F1E371DC13AB8468435703D361C6185850ABF35489098489F40B8915082D2
+231ABCCB97B228937A50B32201E2EF79837003C1521C07F5FA7A6B48564A8E98
 ```
 
-El archivo mide 94 208 bytes y su versión es 1.4.6.0.
+El archivo mide 112 640 bytes y su versión es 1.5.0.0.
 
 ## 5. Cárgalo en el gráfico
 
@@ -49,15 +49,17 @@ El archivo mide 94 208 bytes y su versión es 1.4.6.0.
 ## 6. Primera revisión (5 minutos)
 
 - [ ] Aparecen los rectángulos OVN, IB y ORB y las líneas de niveles.
-- [ ] El dashboard está en la esquina superior derecha y no tapa las velas.
-- [ ] La hora de Nueva York del dashboard coincide con el reloj de Nueva York.
-- [ ] `RTH POC`, `RTH VAH`, `RTH VAL` tienen valores después de las 10:30.
-- [ ] `HALF GAP` muestra `REACHED` o `WAITING` con un precio.
-- [ ] Con un target configurado aparece la línea `T1` y la fila `TARGETS`.
-- [ ] El bloque `PROBABILITIES` abre con `COURSE REFERENCE` / `NOT VERIFIED`.
-- [ ] Cada fila del bloque se entiende sola y dice `DONE` o `NOT YET`.
+- [ ] El panel `INTELIGENCIA DE SESIÓN` está en la esquina superior derecha, en español y sin precio actual.
+- [ ] La hora de Nueva York del panel coincide con el reloj de Nueva York.
+- [ ] `POC RTH`, `VAH RTH`, `VAL RTH` tienen valores después de las 10:30.
+- [ ] `HALF GAP` muestra `ALCANZADO` o `ESPERANDO` con un precio.
+- [ ] Con un objetivo configurado aparece la línea `T1` y la fila en `OBJETIVOS`.
+- [ ] El bloque `PROBABILIDADES` abre con `REFERENCIA DEL CURSO` / `NO VERIFICADO` y cada fila tiene su barra.
+- [ ] Cada fila de probabilidad dice `CUMPLIDO`, `PENDIENTE` o su estado detallado.
+- [ ] Tras activarse un evento aparece `PROYECCIONES ACTIVAS` con evento, objetivo, precio, probabilidad y estado.
+- [ ] Las etiquetas de niveles están en una columna a la derecha sin superponerse.
 - [ ] El panel no tapa las velas ni se sale del gráfico.
-- [ ] Con `Debug mode (log)` activo aparece una línea por barra con la hora NY correcta.
+- [ ] Con `Modo diagnóstico (log)` activo aparece una línea por barra con la hora NY correcta.
 
 Para el modo de diagnóstico y la revisión visual completa, sigue la sección 4 de
 `SessionIntelligence/docs/05-plan-de-pruebas.md` y los pasos de prueba de este canal.

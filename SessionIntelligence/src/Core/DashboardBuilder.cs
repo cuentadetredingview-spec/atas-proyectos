@@ -5,15 +5,30 @@ namespace SessionIntelligence.Core;
 /// <summary>
 /// Turns a session snapshot into the text of the dashboard. No drawing here:
 /// the renderer only places these rows on the chart, so the content is testable.
+/// All visible text is in Spanish; trading abbreviations stay as they are.
 /// </summary>
 public static class DashboardBuilder
 {
+	private static readonly string[] TargetGroupOrder =
+	[
+		"MÁXIMOS",
+		"MÍNIMOS",
+		"POC",
+		"VAH",
+		"VAL",
+		"HALF GAP",
+		"EXTENSIONES IB",
+		"OBJETIVOS MANUALES",
+		"OTROS NIVELES"
+	];
+
 	public static List<DashboardSection> Build(
 		DashboardOptions options,
 		string instrument,
 		SessionSnapshot snapshot,
 		IReadOnlyList<TargetLevel>? targets = null,
-		IReadOnlyList<CourseStat>? stats = null)
+		IReadOnlyList<CourseStat>? stats = null,
+		IReadOnlyList<Projection>? projections = null)
 	{
 		var sections = new List<DashboardSection>();
 
@@ -32,162 +47,62 @@ public static class DashboardBuilder
 		if (options.ShowTargets && targets is { Count: > 0 } defined)
 			sections.Add(BuildTargets(defined));
 
+		if (options.ShowProjections && projections is { Count: > 0 } active)
+			sections.Add(BuildProjections(active));
+
 		return sections;
 	}
 
-	/// <summary>
-	/// Course figures, always under the not-verified marker. Each row is the event
-	/// plus its number, never "chance to win".
-	/// </summary>
-	private static DashboardSection BuildProbabilities(IReadOnlyList<CourseStat> stats)
-	{
-		var section = new DashboardSection("PROBABILITIES");
-
-		section.Add("COURSE REFERENCE", string.Empty, ProbabilityEngine.NotVerified, DashboardTone.Warn);
-
-		foreach (var stat in stats)
-			section.Add(stat.Label, stat.Value, stat.State, stat.Tone);
-
-		return section;
-	}
-
-	private static DashboardSection BuildTargets(IReadOnlyList<TargetLevel> targets)
-	{
-		var section = new DashboardSection("TARGETS");
-
-		foreach (var target in targets)
-		{
-			section.Add(
-				target.Name,
-				Price(target.Price),
-				Ticks(target.DistanceTicks) + "T " + (target.State == TargetState.Reached ? "REACHED" : "WAIT"),
-				target.State == TargetState.Reached ? DashboardTone.Bull : DashboardTone.Normal);
-		}
-
-		return section;
-	}
+	// ------------------------------------------------------------- status
 
 	private static DashboardSection BuildStatus(string instrument, SessionSnapshot snapshot)
 	{
-		var section = new DashboardSection("MARKET STATUS");
+		var section = new DashboardSection("ESTADO DEL MERCADO");
 
-		section.Add("INSTRUMENT", string.IsNullOrWhiteSpace(instrument) ? "-" : instrument);
-		section.Add("PRICE", Price(snapshot.LastClose));
-		section.Add("NEW YORK", snapshot.NewYorkTime == default ? "-" : snapshot.NewYorkTime.ToString("HH:mm", CultureInfo.InvariantCulture));
-		section.Add("SESSION", snapshot.PhaseLabel, string.Empty, PhaseTone(snapshot.Phase));
-
-		section.Add("PHASE", MarketPhaseLabel(snapshot.MarketPhase), string.Empty, MarketPhaseTone(snapshot.MarketPhase));
+		section.Add("INSTRUMENTO", string.IsNullOrWhiteSpace(instrument) ? "-" : instrument);
+		section.Add("SESIÓN", SessionLabel(snapshot.Phase), badge: true, tone: PhaseTone(snapshot.Phase));
+		section.Add("FASE DE MERCADO", MarketPhaseLabel(snapshot.MarketPhase), badge: true,
+			tone: MarketPhaseTone(snapshot.MarketPhase));
+		section.Add(
+			"HORA NUEVA YORK",
+			snapshot.NewYorkTime == default
+				? "-"
+				: snapshot.NewYorkTime.ToString("HH:mm", CultureInfo.InvariantCulture));
 
 		return section;
 	}
+
+	// ------------------------------------------------------------- ranges
 
 	private static DashboardSection BuildRanges(SessionSnapshot snapshot)
 	{
-		var section = new DashboardSection("SESSION RANGES");
+		var section = new DashboardSection("RANGOS DE SESIÓN");
 
-		section.Add(string.Empty, "HIGH        LOW", "SIZE", DashboardTone.Muted);
+		section.Add(string.Empty, "MÁXIMO      MÍNIMO", "TAMAÑO", DashboardTone.Muted, header: true);
 
-		AddRange(section, "OVN", snapshot.Overnight);
-		AddRange(section, "IB", snapshot.InitialBalance);
-		AddRange(section, "ORB", snapshot.OpeningRange);
+		AddRange(section, "ONH / ONL", snapshot.Overnight);
+		AddRange(section, "IBH / IBL", snapshot.InitialBalance);
+		AddRange(section, "ORBH / ORBL", snapshot.OpeningRange);
+
+		section.Add("REFERENCIAS", string.Empty, string.Empty, DashboardTone.Muted, header: true);
 
 		if (snapshot.PreviousRth.IsFormed)
 		{
-			AddRange(section, "PREV", snapshot.PreviousRth);
+			AddRange(section, "PH / PL", snapshot.PreviousRth);
 
 			if (snapshot.PreviousClose is { } close)
-				section.Add("PREV CLOSE", Price(close));
+				section.Add("CIERRE PREV", Price(close));
 		}
 
 		if (snapshot.Poc is { } poc)
-			section.Add("OVN POC", Price(poc));
+			section.Add("POC OVN", Price(poc));
 
 		if (snapshot.RthValueAreaAvailable)
 		{
-			section.Add("RTH POC", Price(snapshot.RthPoc!.Value));
-			section.Add("RTH VAH", Price(snapshot.RthValueAreaHigh!.Value));
-			section.Add("RTH VAL", Price(snapshot.RthValueAreaLow!.Value));
+			section.Add("POC RTH", Price(snapshot.RthPoc!.Value));
+			section.Add("VAH RTH", Price(snapshot.RthValueAreaHigh!.Value));
+			section.Add("VAL RTH", Price(snapshot.RthValueAreaLow!.Value));
 		}
-
-		if (snapshot.LastClose > 0m)
-		{
-			section.Add("PX vs OVN", Location(snapshot.LastClose, snapshot.Overnight));
-			section.Add("PX vs IB", Location(snapshot.LastClose, snapshot.InitialBalance));
-			section.Add("PX vs ORB", Location(snapshot.LastClose, snapshot.OpeningRange));
-		}
-
-		return section;
-	}
-
-	private static DashboardSection BuildContext(SessionSnapshot snapshot)
-	{
-		var section = new DashboardSection("MARKET CONTEXT");
-
-		section.Add("OPEN LOCATION", OpeningLabel(snapshot.Opening), string.Empty, OpeningTone(snapshot.Opening));
-		section.Add("OPEN TYPE", OpeningTypeLabel(snapshot.OpeningType), string.Empty, OpeningTypeTone(snapshot.OpeningType));
-		section.Add("OVN INVENTORY", ShapeLabel(snapshot.OvernightShape), string.Empty, ShapeTone(snapshot.OvernightShape));
-
-		if (snapshot.OtfDirection != OtfDirection.None)
-		{
-			section.Add(
-				"OTF",
-				(snapshot.OtfDirection == OtfDirection.Up ? "UP" : "DOWN")
-					+ " x" + snapshot.OtfCount.ToString(CultureInfo.InvariantCulture),
-				string.Empty,
-				snapshot.OtfDirection == OtfDirection.Up ? DashboardTone.Bull : DashboardTone.Bear);
-		}
-
-		if (snapshot.BalanceHigh is { } balanceHigh && snapshot.BalanceLow is { } balanceLow)
-		{
-			section.Add(
-				"BALANCE",
-				Price(balanceHigh) + "  " + Price(balanceLow),
-				string.Empty,
-				DashboardTone.Normal);
-		}
-
-		if (snapshot.Overnight.IsFormed && snapshot.Overnight.IsComplete)
-		{
-			section.Add("OVN BREAK", BreakLabel(snapshot), string.Empty, BreakTone(snapshot));
-
-			if (snapshot.ReenteredOvernight)
-				section.Add("OVN REENTRY", "YES", string.Empty, DashboardTone.Warn);
-		}
-
-		if (snapshot.OvernightSizeClass != RangeSizeClass.Unknown)
-			section.Add("OVN RANGE", RangeSizeClassifier.ToLabel(snapshot.OvernightSizeClass));
-
-		if (snapshot.InitialBalanceSizeClass != RangeSizeClass.Unknown)
-			section.Add("IB RANGE", RangeSizeClassifier.ToLabel(snapshot.InitialBalanceSizeClass));
-
-		if (snapshot.NormalDay)
-			section.Add("NORMAL DAY", "YES", string.Empty, DashboardTone.Warn);
-
-		if (snapshot.Gap.IsValid)
-		{
-			var sign = snapshot.Gap.Direction == GapDirection.Up ? "+" : "-";
-
-			section.Add(
-				"GAP",
-				sign + Size(snapshot.Gap.Size),
-				"FILL " + Percent(snapshot.Gap.FilledFraction),
-				snapshot.Gap.Filled ? DashboardTone.Muted : DashboardTone.Normal);
-
-			// Half GAP is its own event, not a percentage of the fill.
-			section.Add(
-				"HALF GAP",
-				snapshot.Gap.HalfGapReached ? "REACHED" : "WAITING",
-				Price(snapshot.Gap.HalfGap),
-				snapshot.Gap.HalfGapReached ? DashboardTone.Bull : DashboardTone.Warn);
-		}
-
-		section.Add("BAR SIZE", snapshot.BarMinutes > 0 ? snapshot.BarMinutes + " MIN" : "-");
-
-		if (!snapshot.OpeningRangeReliable || !snapshot.InitialBalanceReliable)
-			section.Add("WARNING", "TF TOO LARGE", "RANGES", DashboardTone.Warn);
-
-		if (!snapshot.SessionsValid)
-			section.Add("WARNING", "CHECK SESSION HOURS", string.Empty, DashboardTone.Warn);
 
 		return section;
 	}
@@ -208,20 +123,290 @@ public static class DashboardBuilder
 			range.IsComplete ? DashboardTone.Normal : DashboardTone.Muted);
 	}
 
+	// ------------------------------------------------------------ context
+
+	private static DashboardSection BuildContext(SessionSnapshot snapshot)
+	{
+		var section = new DashboardSection("CONTEXTO DE MERCADO");
+
+		section.Add("UBICACIÓN APERTURA", OpeningLabel(snapshot.Opening), badge: true,
+			tone: OpeningTone(snapshot.Opening));
+		section.Add("TIPO DE APERTURA", OpeningTypeLabel(snapshot.OpeningType), badge: true,
+			tone: OpeningTypeTone(snapshot.OpeningType));
+		section.Add("INVENTARIO APERTURA", ShapeLabel(snapshot.OvernightShape), badge: true,
+			tone: ShapeTone(snapshot.OvernightShape));
+
+		if (snapshot.OtfDirection != OtfDirection.None)
+		{
+			section.Add(
+				"OTF",
+				(snapshot.OtfDirection == OtfDirection.Up ? "ALCISTA" : "BAJISTA")
+					+ " x" + snapshot.OtfCount.ToString(CultureInfo.InvariantCulture),
+				badge: true,
+				tone: snapshot.OtfDirection == OtfDirection.Up ? DashboardTone.Bull : DashboardTone.Bear);
+		}
+
+		if (snapshot.BalanceHigh is { } balanceHigh && snapshot.BalanceLow is { } balanceLow)
+			section.Add("BALANCE", Price(balanceHigh) + "  " + Price(balanceLow));
+
+		if (snapshot.Overnight.IsFormed && snapshot.Overnight.IsComplete)
+		{
+			section.Add("RUPTURA OVN", BreakLabel(snapshot), badge: true, tone: BreakTone(snapshot));
+
+			if (snapshot.ReenteredOvernight)
+				section.Add("REINGRESO OVN", "SÍ", badge: true, tone: DashboardTone.Warn);
+		}
+
+		if (snapshot.OvernightSizeClass != RangeSizeClass.Unknown)
+		{
+			section.Add("RANGO OVN", RangeSizeClassifier.ToLabel(snapshot.OvernightSizeClass), badge: true,
+				tone: SizeTone(snapshot.OvernightSizeClass));
+		}
+
+		if (snapshot.InitialBalanceSizeClass != RangeSizeClass.Unknown)
+		{
+			section.Add("RANGO IB", RangeSizeClassifier.ToLabel(snapshot.InitialBalanceSizeClass), badge: true,
+				tone: SizeTone(snapshot.InitialBalanceSizeClass));
+		}
+
+		if (snapshot.NormalDay)
+			section.Add("DÍA NORMAL", "SÍ", badge: true, tone: DashboardTone.Warn);
+
+		if (snapshot.Gap.IsValid)
+		{
+			var sign = snapshot.Gap.Direction == GapDirection.Up ? "+" : "-";
+
+			section.Add(
+				"GAP",
+				sign + Size(snapshot.Gap.Size),
+				"LLENADO " + Percent(snapshot.Gap.FilledFraction),
+				snapshot.Gap.Filled ? DashboardTone.Muted : DashboardTone.Normal);
+
+			// Half GAP is its own event, not a percentage of the fill.
+			section.Add(
+				"HALF GAP",
+				snapshot.Gap.HalfGapReached ? "ALCANZADO" : "ESPERANDO",
+				Price(snapshot.Gap.HalfGap),
+				snapshot.Gap.HalfGapReached ? DashboardTone.Bull : DashboardTone.Warn,
+				badge: true);
+		}
+
+		section.Add("TAMAÑO DE BARRA", snapshot.BarMinutes > 0 ? snapshot.BarMinutes + " MIN" : "-");
+
+		if (snapshot.LastClose > 0m)
+		{
+			section.Add("PRECIO vs OVN", Location(snapshot.LastClose, snapshot.Overnight), badge: true,
+				tone: LocationTone(snapshot.LastClose, snapshot.Overnight));
+			section.Add("PRECIO vs IB", Location(snapshot.LastClose, snapshot.InitialBalance), badge: true,
+				tone: LocationTone(snapshot.LastClose, snapshot.InitialBalance));
+			section.Add("PRECIO vs ORB", Location(snapshot.LastClose, snapshot.OpeningRange), badge: true,
+				tone: LocationTone(snapshot.LastClose, snapshot.OpeningRange));
+		}
+
+		if (!snapshot.OpeningRangeReliable || !snapshot.InitialBalanceReliable)
+			section.Add("AVISO", "TEMPORALIDAD ALTA", "RANGOS", DashboardTone.Warn, badge: true);
+
+		if (!snapshot.SessionsValid)
+			section.Add("AVISO", "REVISAR HORARIO DE SESIÓN", string.Empty, DashboardTone.Warn, badge: true);
+
+		return section;
+	}
+
+	// ------------------------------------------------------ probabilities
+
+	/// <summary>
+	/// Course figures, always under the not-verified marker. Each row is the event
+	/// plus its number and a bar with the same percentage, never "chance to win".
+	/// </summary>
+	private static DashboardSection BuildProbabilities(IReadOnlyList<CourseStat> stats)
+	{
+		var section = new DashboardSection("PROBABILIDADES");
+
+		section.Add("REFERENCIA DEL CURSO", string.Empty, string.Empty, DashboardTone.Warn,
+			badgeText: ProbabilityEngine.NotVerified, badgeTone: DashboardTone.Warn);
+
+		foreach (var stat in stats)
+		{
+			TryParseFraction(stat.Value, out var low, out var high);
+
+			section.Add(
+				stat.Label,
+				stat.Value,
+				string.Empty,
+				stat.Tone,
+				badgeText: stat.State,
+				badgeTone: stat.Tone == DashboardTone.Normal ? DashboardTone.Info : stat.Tone,
+				barFrom: low,
+				barTo: high);
+		}
+
+		return section;
+	}
+
+	// ---------------------------------------------------------- targets
+
+	private static DashboardSection BuildTargets(IReadOnlyList<TargetLevel> targets)
+	{
+		var section = new DashboardSection("OBJETIVOS");
+
+		foreach (var group in TargetGroupOrder)
+		{
+			var rows = targets.Where(target => GroupOf(target.Name) == group).ToList();
+
+			if (rows.Count == 0)
+				continue;
+
+			section.Add(group, string.Empty, string.Empty, DashboardTone.Muted, header: true);
+
+			foreach (var target in rows)
+			{
+				var reached = target.State == TargetState.Reached;
+
+				section.Add(
+					target.Name,
+					Price(target.Price),
+					Ticks(target.DistanceTicks) + "T",
+					reached ? DashboardTone.Bull : DashboardTone.Normal,
+					badgeText: reached ? "ALCANZADO" : "PENDIENTE",
+					badgeTone: reached ? DashboardTone.Bull : DashboardTone.Muted);
+			}
+		}
+
+		return section;
+	}
+
+	// ------------------------------------------------------ projections
+
+	private static DashboardSection BuildProjections(IReadOnlyList<Projection> projections)
+	{
+		var section = new DashboardSection("PROYECCIONES ACTIVAS");
+
+		section.Add("PROBABILIDAD HISTÓRICA", string.Empty, string.Empty, DashboardTone.Warn,
+			badgeText: "NO ES SEÑAL", badgeTone: DashboardTone.Warn);
+
+		foreach (var projection in projections)
+		{
+			var tone = projection.IsReached
+				? DashboardTone.Muted
+				: projection.Tier == ProjectionTier.Secondary
+					? DashboardTone.Info
+					: projection.IsUp ? DashboardTone.Bull : DashboardTone.Bear;
+
+			section.Add(
+				projection.SourceId + " " + projection.Event + " → " + projection.Target,
+				Price(projection.Price),
+				projection.Probability,
+				tone,
+				badgeText: projection.StateLabel,
+				badgeTone: tone);
+		}
+
+		return section;
+	}
+
+	// ----------------------------------------------------------- helpers
+
+	private static string GroupOf(string name)
+	{
+		if (name == "PH")
+			return "MÁXIMOS";
+
+		if (name == "PL")
+			return "MÍNIMOS";
+
+		if (name == "P-POC")
+			return "POC";
+
+		if (name == "P-VAH")
+			return "VAH";
+
+		if (name == "P-VAL")
+			return "VAL";
+
+		if (name == "HG")
+			return "HALF GAP";
+
+		if (name.StartsWith("IB ", StringComparison.Ordinal))
+			return "EXTENSIONES IB";
+
+		if (name.Length > 1 && name[0] == 'T' && char.IsDigit(name[1]))
+			return "OBJETIVOS MANUALES";
+
+		return "OTROS NIVELES";
+	}
+
+	/// <summary>
+	/// Reads the percentage shown in a course figure for the bar length. It only
+	/// parses the text: 64-70 % gives 0.64 and 0.70, 45 % EST gives 0.45. The
+	/// figure itself is never recalculated.
+	/// </summary>
+	public static bool TryParseFraction(string? text, out double low, out double high)
+	{
+		low = 0d;
+		high = 0d;
+
+		if (string.IsNullOrWhiteSpace(text))
+			return false;
+
+		var numbers = new List<double>();
+		var current = string.Empty;
+
+		foreach (var character in text)
+		{
+			if (char.IsDigit(character) || character == '.')
+			{
+				current += character;
+				continue;
+			}
+
+			TryFlush(current, numbers);
+			current = string.Empty;
+		}
+
+		TryFlush(current, numbers);
+
+		if (numbers.Count == 0)
+			return false;
+
+		low = Math.Clamp(numbers[0] / 100d, 0d, 1d);
+		high = Math.Clamp((numbers.Count > 1 ? numbers[1] : numbers[0]) / 100d, 0d, 1d);
+
+		if (high < low)
+			(low, high) = (high, low);
+
+		return true;
+	}
+
+	private static void TryFlush(string text, List<double> numbers)
+	{
+		if (text.Length > 0
+			&& double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var value))
+		{
+			numbers.Add(value);
+		}
+	}
+
+	private static string SessionLabel(SessionPhase phase) => phase switch
+	{
+		SessionPhase.Overnight => "NOCTURNA (OVN)",
+		SessionPhase.Rth => "RTH",
+		_ => "CERRADA"
+	};
+
 	private static string OpeningLabel(OpeningLocation location) => location switch
 	{
-		OpeningLocation.Inside => "INSIDE PREV",
-		OpeningLocation.AboveRange => "ABOVE PREV",
-		OpeningLocation.BelowRange => "BELOW PREV",
+		OpeningLocation.Inside => "DENTRO PREV",
+		OpeningLocation.AboveRange => "ENCIMA PREV",
+		OpeningLocation.BelowRange => "DEBAJO PREV",
 		_ => "-"
 	};
 
 	private static string BreakLabel(SessionSnapshot snapshot) => (snapshot.BrokeAboveOvernight, snapshot.BrokeBelowOvernight) switch
 	{
-		(true, true) => "BOTH SIDES",
-		(true, false) => "ABOVE ONH",
-		(false, true) => "BELOW ONL",
-		_ => "NONE"
+		(true, true) => "AMBOS LADOS",
+		(true, false) => "SOBRE ONH",
+		(false, true) => "BAJO ONL",
+		_ => "NINGUNA"
 	};
 
 	private static DashboardTone BreakTone(SessionSnapshot snapshot) => (snapshot.BrokeAboveOvernight, snapshot.BrokeBelowOvernight) switch
@@ -234,22 +419,20 @@ public static class DashboardBuilder
 
 	private static string ShapeLabel(ProfileShape shape) => shape switch
 	{
-		ProfileShape.Balance => "BALANCED",
-		ProfileShape.ImbalanceBullish => "IMBALANCE UP",
-		ProfileShape.ImbalanceBearish => "IMBALANCE DOWN",
+		ProfileShape.Balance => "BALANCEADO",
+		ProfileShape.ImbalanceBullish => "DESEQUILIBRIO ALCISTA",
+		ProfileShape.ImbalanceBearish => "DESEQUILIBRIO BAJISTA",
 		_ => "-"
 	};
 
 	private static DashboardTone PhaseTone(SessionPhase phase) => phase switch
 	{
-		SessionPhase.Rth => DashboardTone.Normal,
-		SessionPhase.Overnight => DashboardTone.Muted,
+		SessionPhase.Rth => DashboardTone.Info,
 		_ => DashboardTone.Muted
 	};
 
 	private static DashboardTone OpeningTone(OpeningLocation location) => location switch
 	{
-		OpeningLocation.Inside => DashboardTone.Muted,
 		OpeningLocation.AboveRange => DashboardTone.Bull,
 		OpeningLocation.BelowRange => DashboardTone.Bear,
 		_ => DashboardTone.Muted
@@ -257,26 +440,46 @@ public static class DashboardBuilder
 
 	private static DashboardTone ShapeTone(ProfileShape shape) => shape switch
 	{
-		ProfileShape.Balance => DashboardTone.Muted,
 		ProfileShape.ImbalanceBullish => DashboardTone.Bull,
 		ProfileShape.ImbalanceBearish => DashboardTone.Bear,
 		_ => DashboardTone.Muted
 	};
 
+	private static DashboardTone SizeTone(RangeSizeClass sizeClass) => sizeClass switch
+	{
+		RangeSizeClass.Normal => DashboardTone.Info,
+		RangeSizeClass.AboveNormal or RangeSizeClass.Large => DashboardTone.Warn,
+		_ => DashboardTone.Muted
+	};
+
+	private static DashboardTone LocationTone(decimal price, SessionRange range)
+	{
+		if (!range.IsFormed)
+			return DashboardTone.Muted;
+
+		if (price > range.High)
+			return DashboardTone.Bull;
+
+		if (price < range.Low)
+			return DashboardTone.Bear;
+
+		return DashboardTone.Muted;
+	}
+
 	private static string Location(decimal price, SessionRange range) => !range.IsFormed
 		? "-"
 		: price > range.High
-			? "ABOVE"
+			? "ENCIMA"
 			: price < range.Low
-				? "BELOW"
-				: "INSIDE";
+				? "DEBAJO"
+				: "DENTRO";
 
 	private static string OpeningTypeLabel(OpeningType type) => type switch
 	{
-		OpeningType.OpenDriveUp => "OPEN DRIVE UP",
-		OpeningType.OpenDriveDown => "OPEN DRIVE DN",
-		OpeningType.OrrUp => "ORR UP",
-		OpeningType.OrrDown => "ORR DN",
+		OpeningType.OpenDriveUp => "OPEN DRIVE ALCISTA",
+		OpeningType.OpenDriveDown => "OPEN DRIVE BAJISTA",
+		OpeningType.OrrUp => "ORR ALCISTA",
+		OpeningType.OrrDown => "ORR BAJISTA",
 		OpeningType.OpenAuction => "OPEN AUCTION",
 		_ => "-"
 	};
@@ -291,17 +494,17 @@ public static class DashboardBuilder
 
 	private static string MarketPhaseLabel(MarketPhase phase) => phase switch
 	{
-		MarketPhase.TrendUp => "TREND UP",
-		MarketPhase.TrendDown => "TREND DOWN",
+		MarketPhase.TrendUp => "TENDENCIA ALCISTA",
+		MarketPhase.TrendDown => "TENDENCIA BAJISTA",
 		MarketPhase.Balance => "BALANCE",
-		_ => "UNDETERMINED"
+		_ => "INDETERMINADO"
 	};
 
 	private static DashboardTone MarketPhaseTone(MarketPhase phase) => phase switch
 	{
 		MarketPhase.TrendUp => DashboardTone.Bull,
 		MarketPhase.TrendDown => DashboardTone.Bear,
-		MarketPhase.Balance => DashboardTone.Normal,
+		MarketPhase.Balance => DashboardTone.Warn,
 		_ => DashboardTone.Muted
 	};
 

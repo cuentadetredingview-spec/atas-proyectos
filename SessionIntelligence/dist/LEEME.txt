@@ -2,9 +2,9 @@ SESSION INTELLIGENCE — ATAS
 ===========================
 
 Archivo: SessionIntelligence.dll
-Version: 1.4.6.0   (V3 + V4 parcial: aperturas, OTF, fase, Normal Day, extensiones IB)
-Tamano:  94 208 bytes
-SHA-256: df1f1e371dc13ab8468435703d361c6185850abf35489098489f40b8915082d2
+Version: 1.5.0.0   (V3 + V4 parcial + proyecciones + rediseno visual en espanol)
+Tamano:  112 640 bytes
+SHA-256: 231abccb97b228937a50b32201e2ef79837003c1521c07f5fa7a6b48564a8e98
 Requisito: ATAS 8.0.15.656 o mas nuevo (compilado contra ATAS.Indicators 8.0.15.656)
 
 DONDE COPIARLO
@@ -32,6 +32,36 @@ izquierda) y elige este archivo.
 
 Luego, en el grafico de NQ o MNQ, abre la lista de indicadores y agrega
 "Session Intelligence". Esta en el grupo Clusters / Profiles / Levels.
+
+NOVEDADES DE LA 1.5
+--------------------
+- REDISENO VISUAL: el panel ahora se llama INTELIGENCIA DE SESION y esta todo en
+  espanol (titulos, estados, avisos y nombres de ajustes). Paleta oscura sobria:
+  fondo #11151D, tarjeta #191F2B, texto #E8EDF5, alcista #20C997, bajista #F05B70,
+  neutral #E5B85C, informacion #659BFF.
+- Dashboard por tarjetas: ESTADO DEL MERCADO, RANGOS DE SESION, CONTEXTO DE MERCADO,
+  PROBABILIDADES, OBJETIVOS y PROYECCIONES ACTIVAS. El precio actual ya no se
+  repite en el panel (esta en el grafico).
+- Estados como insignias (DENTRO, FUERA, ALCANZADO, INDETERMINADO...).
+- PROBABILIDADES con barra horizontal por escenario; la barra usa el porcentaje
+  original (64-70 % se dibuja como rango). No se recalcula ninguna cifra.
+- OBJETIVOS separados por grupos (maximos, minimos, POC, VAH, VAL, Half GAP,
+  extensiones IB, objetivos manuales).
+- PROYECCIONES ACTIVAS: evento, objetivo, precio, probabilidad y estado
+  (ACTIVO / ALCANZADO). Linea solida para el objetivo principal, discontinua azul
+  para referencias secundarias. Verde si el objetivo queda arriba, rojo si abajo.
+  La linea empieza en la barra donde se activa el escenario.
+- Proyecciones incluidas (solo asociaciones ya definidas): P-14 ONH/ONL (97 %),
+  P-18 PH/PL (76 %), P-16 IBH/IBL (96 %), P-22 Half GAP (94 %), P-20/P-21 cierre
+  previo o POC (86 % / 55 %), extensiones del IB T-01 tras la ruptura del IB
+  (sin probabilidad propia: T-06). La ruptura del ORB no tiene regla definida: no
+  se inventa una proyeccion.
+- Etiquetas del grafico en una columna a la derecha, con separacion automatica
+  cuando dos niveles estan cerca. Los precios de las lineas no se mueven.
+- Ajustes nuevos: "Mostrar proyecciones en el grafico" y "Mostrar bloque
+  proyecciones". Se pueden apagar sin desactivar los calculos.
+- Pruebas nuevas: proyecciones, barras de probabilidad, panel en espanol y
+  colocacion de etiquetas. Total 365 comprobaciones.
 
 NOVEDADES DE LA 1.4.6
 ----------------------
@@ -109,9 +139,10 @@ SI NO APARECE
 QUE HACE Y QUE NO
 -----------------
 Muestra el Overnight, el Initial Balance, el Opening Range, los niveles del dia anterior,
-el value area del RTH, el gap, los targets manuales y las cifras del curso que aplican,
-con un dashboard de contexto.
+el value area del RTH, el gap, los targets manuales, las proyecciones y las cifras del
+curso que aplican, con un panel de contexto en espanol. Las probabilidades son
+referencias historicas del curso, no senales de entrada.
 
 No envia ordenes. Es una herramienta de lectura de mercado.
-La logica tiene 313 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
+La logica tiene 365 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
 nadie lo ha visto todavia en un grafico real.

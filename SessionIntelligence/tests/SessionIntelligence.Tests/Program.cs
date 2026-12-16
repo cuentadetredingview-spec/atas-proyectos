@@ -46,6 +46,9 @@ internal static class Program
 		RetickInsideTheThirtyMinuteCandle();
 		HolidaySessionsAreIgnored();
 		MarketContextDirectRules();
+		TargetProjections();
+		ProbabilityBarsAndSpanishDashboard();
+		LabelLayoutAvoidsOverlap();
 		LongHistoryPerformance();
 
 		Console.WriteLine();
@@ -305,11 +308,12 @@ internal static class Program
 
 		Check(
 			"dashboard has the three v1 blocks",
-			titles.Contains("MARKET STATUS") && titles.Contains("SESSION RANGES") && titles.Contains("MARKET CONTEXT"));
-		Check("dashboard shows the overnight row", labels.Contains("OVN"));
+			titles.Contains("ESTADO DEL MERCADO") && titles.Contains("RANGOS DE SESIÓN") && titles.Contains("CONTEXTO DE MERCADO"));
+		Check("dashboard shows the overnight row", labels.Contains("ONH / ONL"));
 		Check("dashboard shows the instrument", values.Contains("NQ"));
-		Check("dashboard shows the opening location", labels.Contains("OPEN LOCATION"));
-		Check("dashboard does not invent a phase", values.Contains("UNDETERMINED"));
+		Check("dashboard shows the opening location", labels.Contains("UBICACIÓN APERTURA"));
+		Check("dashboard does not invent a phase", values.Contains("INDETERMINADO"));
+		Check("dashboard does not show the current price", !labels.Contains("PRECIO") && !labels.Contains("PRICE"));
 
 		var hidden = DashboardBuilder.Build(
 			new DashboardOptions { ShowStatus = false, ShowRanges = true, ShowContext = false },
@@ -374,7 +378,7 @@ internal static class Program
 
 		var warnings = DashboardBuilder.Build(new DashboardOptions(), "NQ", engine.Snapshot())
 			.SelectMany(section => section.Rows)
-			.Any(row => row.Value == "CHECK SESSION HOURS");
+			.Any(row => row.Value == "REVISAR HORARIO DE SESIÓN");
 
 		Check("invalid sessions warn on the dashboard", warnings);
 	}
@@ -414,8 +418,8 @@ internal static class Program
 			.Select(row => row.Label)
 			.ToList();
 
-		Check("dashboard shows the overnight break", rows.Contains("OVN BREAK"));
-		Check("dashboard shows the overnight re-entry", rows.Contains("OVN REENTRY"));
+		Check("dashboard shows the overnight break", rows.Contains("RUPTURA OVN"));
+		Check("dashboard shows the overnight re-entry", rows.Contains("REINGRESO OVN"));
 	}
 
 	/// <summary>
@@ -727,8 +731,8 @@ internal static class Program
 		var sections = DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot);
 		var labels = sections.SelectMany(section => section.Rows).Select(row => row.Label).ToList();
 
-		Check("dashboard shows the rth poc", labels.Contains("RTH POC"));
-		Check("dashboard shows vah and val", labels.Contains("RTH VAH") && labels.Contains("RTH VAL"));
+		Check("dashboard shows the rth poc", labels.Contains("POC RTH"));
+		Check("dashboard shows vah and val", labels.Contains("VAH RTH") && labels.Contains("VAL RTH"));
 	}
 
 	private static void RthValueAreaIsNotTheOvernightProfile()
@@ -988,7 +992,7 @@ internal static class Program
 		var sections = DashboardBuilder.Build(new DashboardOptions(), "NQ", engine.Snapshot());
 		var halfRow = sections.SelectMany(section => section.Rows).First(row => row.Label == "HALF GAP");
 
-		Check("dashboard shows half gap as its own event", halfRow.Value == "REACHED");
+		Check("dashboard shows half gap as its own event", halfRow.Value == "ALCANZADO");
 	}
 
 	private static void DashboardShowsV2Blocks()
@@ -1010,10 +1014,10 @@ internal static class Program
 		var shown = DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot, targets);
 		var hidden = DashboardBuilder.Build(new DashboardOptions { ShowTargets = false }, "NQ", snapshot, targets);
 
-		Check("dashboard shows the targets block", shown.Any(section => section.Title == "TARGETS"));
-		Check("targets block can be hidden", hidden.All(section => section.Title != "TARGETS"));
+		Check("dashboard shows the targets block", shown.Any(section => section.Title == "OBJETIVOS"));
+		Check("targets block can be hidden", hidden.All(section => section.Title != "OBJETIVOS"));
 		Check("no targets block without targets",
-			DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot, []).All(section => section.Title != "TARGETS"));
+			DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot, []).All(section => section.Title != "OBJETIVOS"));
 	}
 
 	/// <summary>
@@ -1035,14 +1039,14 @@ internal static class Program
 		Check("inside open hides P-02", !Has(inside, "P-02"));
 		Check("inside open shows P-20", Has(inside, "P-20"));
 		Check("inside open hides P-21", !Has(inside, "P-21"));
-		Check("previous close counts as tested", Stat(inside, "P-20").State == "DONE CLOSE");
+		Check("previous close counts as tested", Stat(inside, "P-20").State == "CUMPL. CIERRE");
 
 		var outside = ProbabilityEngine.Build(FeedTwoDays(20_150m));
 
 		Check("outside open shows P-02", Has(outside, "P-02"));
 		Check("outside open hides P-01", !Has(outside, "P-01"));
 		Check("outside open shows the re-entry figure", Has(outside, "P-03"));
-		Check("re-entry is not done while the price stays outside", Stat(outside, "P-03").State == "NOT YET");
+		Check("re-entry is not done while the price stays outside", Stat(outside, "P-03").State == "PENDIENTE");
 		Check("outside open shows P-21", Has(outside, "P-21"));
 		Check("outside open hides P-20", !Has(outside, "P-20"));
 
@@ -1083,15 +1087,15 @@ internal static class Program
 
 		var openStats = ProbabilityEngine.Build(engine.Snapshot());
 
-		Check("overnight extreme already tested", Stat(openStats, "P-14").State == "DONE");
+		Check("overnight extreme already tested", Stat(openStats, "P-14").State == "CUMPLIDO");
 		Check("ib figure waits for the end of the first hour", !Has(openStats, "P-16"));
 
 		Feed(engine, bar++, new DateTime(2026, 3, 11, 10, 35, 0), 20_000m, 20_060m, 19_940m);
 
 		var afterIb = ProbabilityEngine.Build(engine.Snapshot());
 
-		Check("ib extreme already tested", Stat(afterIb, "P-16").State == "DONE");
-		Check("ph figure is waiting", Stat(afterIb, "P-18").State == "NOT YET");
+		Check("ib extreme already tested", Stat(afterIb, "P-16").State == "CUMPLIDO");
+		Check("ph figure is waiting", Stat(afterIb, "P-18").State == "PENDIENTE");
 		Check("contrary ph/pl needs one side first", !Has(afterIb, "P-19"));
 		Check("no gap, no half gap figure", !Has(afterIb, "P-22"));
 
@@ -1099,12 +1103,12 @@ internal static class Program
 
 		var afterPh = ProbabilityEngine.Build(engine.Snapshot());
 
-		Check("ph tested", Stat(afterPh, "P-18").State == "DONE");
-		Check("contrary ph/pl appears after one side", Stat(afterPh, "P-19").State == "NOT YET");
+		Check("ph tested", Stat(afterPh, "P-18").State == "CUMPLIDO");
+		Check("contrary ph/pl appears after one side", Stat(afterPh, "P-19").State == "PENDIENTE");
 
 		Feed(engine, bar++, new DateTime(2026, 3, 11, 13, 0, 0), 19_950m, 19_960m, 19_895m);
 
-		Check("both previous extremes tested", Stat(ProbabilityEngine.Build(engine.Snapshot()), "P-19").State == "DONE");
+		Check("both previous extremes tested", Stat(ProbabilityEngine.Build(engine.Snapshot()), "P-19").State == "CUMPLIDO");
 
 		// --- half gap figure
 		var gapEngine = Engine();
@@ -1114,12 +1118,12 @@ internal static class Program
 		Feed(gapEngine, gapBar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_060m, 20_062m, 20_059m);
 
 		Check("half gap figure waits at the open",
-			Stat(ProbabilityEngine.Build(gapEngine.Snapshot()), "P-22").State == "NOT YET");
+			Stat(ProbabilityEngine.Build(gapEngine.Snapshot()), "P-22").State == "PENDIENTE");
 
 		Feed(gapEngine, gapBar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_045m, 20_046m, 20_030m);
 
 		Check("half gap figure records the event",
-			Stat(ProbabilityEngine.Build(gapEngine.Snapshot()), "P-22").State == "DONE");
+			Stat(ProbabilityEngine.Build(gapEngine.Snapshot()), "P-22").State == "CUMPLIDO");
 
 		// --- the whole catalog is not usable yet: those rows wait for V4 / V5
 		var shown = ProbabilityEngine.Build(engine.Snapshot());
@@ -1128,22 +1132,22 @@ internal static class Program
 		Check("figures that need a day type stay hidden", waiting.All(id => !Has(shown, id)));
 		Check("every figure shows a percent value", shown.All(stat => stat.Value.Contains('%')));
 		Check("every figure names its catalog id", shown.All(stat => stat.Label.StartsWith("P-")));
-		Check("every label stays short for the panel", shown.All(stat => stat.Label.Length <= 16));
+		Check("every label stays short for the panel", shown.All(stat => stat.Label.Length <= 20));
 		Check("figures come out in catalog order",
 			shown.Select(stat => stat.Order).SequenceEqual(shown.Select(stat => stat.Order).OrderBy(order => order)));
 
 		// --- dashboard block
 		var sections = DashboardBuilder.Build(new DashboardOptions(), "NQ", engine.Snapshot(), null, shown);
-		var block = sections.FirstOrDefault(section => section.Title == "PROBABILITIES");
+		var block = sections.FirstOrDefault(section => section.Title == "PROBABILIDADES");
 
 		Check("dashboard shows the probabilities block", block is not null);
 		Check("the block carries the not-verified marker",
-			block!.Rows.Any(row => row.Extra == ProbabilityEngine.NotVerified));
+			block!.Rows.Any(row => row.BadgeText == ProbabilityEngine.NotVerified));
 		Check("the block lists the shown figures",
 			block.Rows.Count(row => row.Label.StartsWith("P-")) == shown.Count);
 		Check("probabilities block can be hidden",
 			DashboardBuilder.Build(new DashboardOptions { ShowProbabilities = false }, "NQ", engine.Snapshot(), null, shown)
-				.All(section => section.Title != "PROBABILITIES"));
+				.All(section => section.Title != "PROBABILIDADES"));
 
 		// --- previous day POC (R-09b) feeds P-20
 		var pocEngine = Engine();
@@ -1164,7 +1168,7 @@ internal static class Program
 
 		Check("previous value area is available", pocSnapshot.PreviousValueAreaAvailable);
 		Check("previous poc comes from the previous day", pocSnapshot.PreviousPoc == 20_040m);
-		Check("the previous poc counts as tested", Stat(pocStats, "P-20").State == "DONE POC");
+		Check("the previous poc counts as tested", Stat(pocStats, "P-20").State == "CUMPL. POC");
 	}
 
 	private static bool Has(IReadOnlyList<CourseStat> stats, string id) =>
@@ -1211,13 +1215,13 @@ internal static class Program
 		Check("open drive shows P-07", Has(driveStats, "P-07"));
 		Check("open drive hides P-08 and P-09", !Has(driveStats, "P-08") && !Has(driveStats, "P-09"));
 		Check("dashboard shows open drive up",
-			driveRows.Any(row => row.Label == "OPEN TYPE" && row.Value == "OPEN DRIVE UP"));
+			driveRows.Any(row => row.Label == "TIPO DE APERTURA" && row.Value == "OPEN DRIVE ALCISTA"));
 		Check("dashboard shows the trend phase",
-			driveRows.Any(row => row.Label == "PHASE" && row.Value == "TREND UP"));
+			driveRows.Any(row => row.Label == "FASE DE MERCADO" && row.Value == "TENDENCIA ALCISTA"));
 		Check("one time framing counts two completed candles",
 			drive.OtfDirection == OtfDirection.Up && drive.OtfCount == 2);
 		Check("dashboard shows the one time framing count",
-			driveRows.Any(row => row.Label == "OTF" && row.Value == "UP x2"));
+			driveRows.Any(row => row.Label == "OTF" && row.Value == "ALCISTA x2"));
 
 		// --- Open Drive down
 		var down = Engine();
@@ -1250,7 +1254,7 @@ internal static class Program
 			balance.BalanceHigh == 20_260m && balance.BalanceLow == 20_170m);
 		Check("inside bar ends the one time framing", balance.OtfDirection == OtfDirection.None);
 		Check("dashboard shows the balance phase",
-			balanceRows.Any(row => row.Label == "PHASE" && row.Value == "BALANCE"));
+			balanceRows.Any(row => row.Label == "FASE DE MERCADO" && row.Value == "BALANCE"));
 		Check("dashboard shows the balance range",
 			balanceRows.Any(row => row.Label == "BALANCE" && row.Value == "20260.00  20170.00"));
 
@@ -1375,7 +1379,7 @@ internal static class Program
 
 		Check("normal day needs more than 230 points", normalSnapshot.NormalDay);
 		Check("dashboard shows the normal day flag",
-			normalRows.Any(row => row.Label == "NORMAL DAY" && row.Value == "YES"));
+			normalRows.Any(row => row.Label == "DÍA NORMAL" && row.Value == "SÍ"));
 
 		var exact = Engine();
 		bar = 0;
@@ -1391,7 +1395,7 @@ internal static class Program
 			.ToList();
 
 		Check("dashboard hides normal day when it is not YES",
-			exactRows.All(row => row.Label != "NORMAL DAY"));
+			exactRows.All(row => row.Label != "DÍA NORMAL"));
 
 		// --- A time frame larger than 30 minutes cannot build the 30m context
 		var hourly = Engine();
@@ -1537,9 +1541,9 @@ internal static class Program
 		Check("retick keeps the RTH range",
 			a.Rth.High == b.Rth.High && a.Rth.Low == b.Rth.Low && a.Rth.High == b.Rth.High);
 		Check("dashboard shows the retick context",
-			rows.Any(row => row.Label == "OPEN TYPE" && row.Value == "OPEN DRIVE UP")
-			&& rows.Any(row => row.Label == "PHASE" && row.Value == "TREND UP")
-			&& rows.Any(row => row.Label == "OTF" && row.Value == "UP x2"));
+			rows.Any(row => row.Label == "TIPO DE APERTURA" && row.Value == "OPEN DRIVE ALCISTA")
+			&& rows.Any(row => row.Label == "FASE DE MERCADO" && row.Value == "TENDENCIA ALCISTA")
+			&& rows.Any(row => row.Label == "OTF" && row.Value == "ALCISTA x2"));
 	}
 
 	/// <summary>
@@ -1601,6 +1605,217 @@ internal static class Program
 		FeedCandle(engine, bar++, new DateTime(2026, 11, 27, 12, 59, 0), 20_750m, 20_820m, 20_700m, 20_800m);
 		// Mon Nov 30 2026: next normal session.
 		FeedCandle(engine, bar++, new DateTime(2026, 11, 30, 9, 31, 0), 20_300m, 20_320m, 20_280m, 20_310m);
+	}
+
+	/// <summary>
+	/// Projections: only the associations that exist in the catalog or in T-01.
+	/// Events, prices, probability text and states match the existing rules.
+	/// </summary>
+	private static void TargetProjections()
+	{
+		Check("no projections before the rth opens", ProjectionEngine.Build(Engine().Snapshot()).Count == 0);
+
+		var engine = Engine();
+		var bar = 0;
+
+		// Day 1 RTH: 19 900 -20 100, close 20 000.
+		FeedCandle(engine, bar++, new DateTime(2026, 3, 10, 9, 31, 0), 20_000m, 20_100m, 19_900m, 20_000m);
+		FeedCandle(engine, bar++, new DateTime(2026, 3, 10, 15, 59, 0), 20_000m, 20_050m, 19_950m, 20_000m);
+
+		// Overnight before day 2: 19 990 - 20 020.
+		FeedCandle(engine, bar++, new DateTime(2026, 3, 10, 19, 0, 0), 20_005m, 20_020m, 19_990m, 20_005m);
+
+		// Day 2 opens with a gap and stays between ONL and PH.
+		FeedCandle(engine, bar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_030m, 20_060m, 20_020m, 20_050m);
+		FeedCandle(engine, bar++, new DateTime(2026, 3, 11, 10, 29, 0), 20_050m, 20_055m, 20_005m, 20_010m);
+
+		// 10:31: IB closed (20 005 - 20 060), range breaks the IB high.
+		FeedCandle(engine, bar++, new DateTime(2026, 3, 11, 10, 31, 0), 20_010m, 20_070m, 20_010m, 20_060m);
+
+		var snapshot = engine.Snapshot();
+		var targets = TargetEngine.BuildExtensions(snapshot, 0.25m, ExtensionAnchor.BrokenExtreme);
+		var projections = ProjectionEngine.Build(snapshot, targets);
+		var stats = ProbabilityEngine.Build(snapshot);
+
+		Check("ib break bar is tracked", snapshot.InitialBalanceBreakUpBar == 5 && snapshot.InitialBalanceBreakDownBar == -1);
+		Check("overnight touch bar is tracked", snapshot.OvernightFirstTouchBar == 3);
+		Check("projection engine builds projections", projections.Count > 0);
+		Check("no projection is invalidated without a rule",
+			projections.All(item => item.State != ProjectionState.Invalidated));
+		Check("projections never repeat a price",
+			projections.Select(item => item.Price).Distinct().Count() == projections.Count);
+		Check("no orb projection is invented",
+			projections.All(item => item.Target != "ORBH" && item.Target != "ORBL" && !item.Event.Contains("ORB")));
+
+		var onh = projections.First(item => item.Target == "ONH");
+		Check("overnight high projection uses the catalog figure",
+			onh.SourceId == "P-14" && onh.Probability == "97 %" && onh.Price == 20_020m);
+		Check("overnight high was reached", onh.IsReached);
+		Check("overnight low is still active",
+			projections.Any(item => item.Target == "ONL" && item.Price == 19_990m && item.State == ProjectionState.Active));
+		Check("primary projection starts at the rth open", onh.ActivationBar == snapshot.Rth.StartBar);
+
+		Check("ib extremes are projected with the catalog figure",
+			projections.Any(item => item.Target == "IBH" && item.SourceId == "P-16" && item.Probability == "96 %" && item.IsReached)
+			&& projections.Any(item => item.Target == "IBL" && item.Probability == "96 %"));
+		Check("ib projections start after the ib closes",
+			projections.First(item => item.Target == "IBH").ActivationBar == snapshot.InitialBalance.EndBar);
+
+		var ph = projections.First(item => item.Target == "PH");
+		Check("previous high is projected pending",
+			ph.SourceId == "P-18" && ph.Probability == "76 %" && !ph.IsReached && ph.Price == 20_100m);
+		Check("previous low is projected pending",
+			projections.Any(item => item.Target == "PL" && item.Price == 19_900m && !item.IsReached));
+
+		var hg = projections.First(item => item.Target == "HG");
+		Check("half gap projection uses the gap price and P-22",
+			hg.Price == 20_015m && hg.Probability == "94 %" && hg.IsReached);
+
+		var pc = projections.First(item => item.Target == "PC");
+		Check("previous close projection uses P-20 inside the range",
+			pc.SourceId == "P-20" && pc.Probability == "86 %" && pc.Price == 20_000m && !pc.IsReached);
+		Check("previous close projection is secondary", pc.Tier == ProjectionTier.Secondary);
+
+		var extensions = projections.Where(item => item.SourceId == "T-01").ToList();
+		Check("ib extensions are projected after the break", extensions.Count == 4);
+		Check("ib extensions have no probability (T-06)",
+			extensions.All(item => !item.HasProbability && item.Probability == ProjectionEngine.NoProbability));
+		Check("ib extension projection starts at the ib break bar",
+			extensions.All(item => item.ActivationBar == snapshot.InitialBalanceBreakUpBar));
+		Check("ib extension prices are the targets",
+			extensions.Select(item => item.Price).SequenceEqual(new[] { 20_087.5m, 20_115m, 20_142.5m, 20_170m }));
+
+		var projectedIds = projections.Where(item => item.HasProbability).Select(item => item.SourceId).Distinct().ToList();
+		Check("every projected probability is the same catalog figure",
+			projectedIds.All(id => Has(stats, id)
+				&& projections.First(item => item.SourceId == id).Probability == Stat(stats, id).Value));
+
+		// Price reaches the 50 % extension: the record stays and changes state.
+		FeedCandle(engine, bar++, new DateTime(2026, 3, 11, 11, 0, 0), 20_060m, 20_090m, 20_050m, 20_085m);
+
+		var later = engine.Snapshot();
+		var laterTargets = TargetEngine.BuildExtensions(later, 0.25m, ExtensionAnchor.BrokenExtreme);
+		var laterProjections = ProjectionEngine.Build(later, laterTargets);
+
+		Check("reached extension stays and changes state",
+			laterProjections.Any(item => item.SourceId == "T-01" && Math.Abs(item.Price - 20_087.5m) < 0.0001m && item.IsReached));
+		Check("an untouched extension stays active",
+			laterProjections.Any(item => item.SourceId == "T-01" && Math.Abs(item.Price - 20_170m) < 0.0001m && item.State == ProjectionState.Active));
+
+		// Chart and dashboard share the same projections and states.
+		var sections = DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot, targets, stats, projections);
+		var block = sections.FirstOrDefault(section => section.Title == "PROYECCIONES ACTIVAS");
+
+		Check("dashboard shows the active projections block", block is not null);
+		Check("the block warns that the figure is not a signal",
+			block!.Rows.Any(row => row.BadgeText == "NO ES SEÑAL"));
+
+		var projectionRows = block.Rows.Where(row => row.Label.StartsWith("P-") || row.Label.StartsWith("T-")).ToList();
+
+		Check("dashboard and chart share the same projections", projectionRows.Count == projections.Count);
+		Check("projection rows carry target price, probability and state",
+			projections.All(item => projectionRows.Any(row =>
+				row.Label.EndsWith("→ " + item.Target)
+				&& row.Value == DashboardBuilder.Price(item.Price)
+				&& row.Extra == item.Probability
+				&& row.BadgeText == item.StateLabel)));
+
+		var withoutBlock = DashboardBuilder.Build(
+			new DashboardOptions { ShowProjections = false }, "NQ", snapshot, targets, stats, projections);
+
+		Check("projections block can be hidden without removing targets",
+			withoutBlock.All(section => section.Title != "PROYECCIONES ACTIVAS")
+			&& withoutBlock.Any(section => section.Title == "OBJETIVOS"));
+
+		var objectives = sections.First(section => section.Title == "OBJETIVOS");
+
+		Check("all original targets stay in the dashboard",
+			objectives.Rows.Count(row => !row.IsHeader && row.Label.Length > 0) == targets.Count);
+	}
+
+	/// <summary>
+	/// Spanish dashboard and probability bars: the bar only reads the original
+	/// percentage text and there is no current price in the panel.
+	/// </summary>
+	private static void ProbabilityBarsAndSpanishDashboard()
+	{
+		var snapshot = FeedTwoDays(20_000m);
+		var stats = ProbabilityEngine.Build(snapshot);
+		var sections = DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot, null, stats);
+		var titles = sections.Select(section => section.Title).ToList();
+
+		Check("dashboard titles are in Spanish",
+			titles.Contains("ESTADO DEL MERCADO") && titles.Contains("RANGOS DE SESIÓN")
+			&& titles.Contains("CONTEXTO DE MERCADO") && titles.Contains("PROBABILIDADES"));
+		Check("no English section title remains",
+			titles.All(title => title != "MARKET STATUS" && title != "SESSION RANGES"
+				&& title != "MARKET CONTEXT" && title != "PROBABILITIES" && title != "TARGETS"));
+
+		var status = sections.First(section => section.Title == "ESTADO DEL MERCADO");
+
+		Check("status block has no price row",
+			status.Rows.Count == 4
+			&& status.Rows.All(row => !row.Label.Contains("PRECIO") && !row.Label.Contains("PRICE")));
+		Check("status row values carry no price", status.Rows.All(row => !row.Value.Contains('.')));
+
+		var probabilities = sections.First(section => section.Title == "PROBABILIDADES");
+		var inside = probabilities.Rows.First(row => row.Label.StartsWith("P-01"));
+
+		Check("range figure keeps its original text", inside.Value == "64-70 %");
+		Check("range figure bar goes from 64 to 70 percent",
+			Math.Abs((inside.BarFrom ?? 0) - 0.64) < 1e-9 && Math.Abs((inside.BarTo ?? 0) - 0.70) < 1e-9);
+
+		var previous = probabilities.Rows.First(row => row.Label.StartsWith("P-20"));
+
+		Check("single figure bar uses the same percentage",
+			previous.Value == "86 %" && Math.Abs((previous.BarTo ?? 0) - 0.86) < 1e-9 && previous.BarFrom == previous.BarTo);
+		Check("probability rows carry their state badge",
+			previous.BadgeText == "CUMPL. CIERRE" || previous.BadgeText == "PENDIENTE");
+		Check("every probability row has a bar",
+			probabilities.Rows.Where(row => row.Label.StartsWith("P-")).All(row => row.HasBar));
+
+		Check("percentage parser reads a range",
+			DashboardBuilder.TryParseFraction("64-70 %", out var low, out var high) && low == 0.64 && high == 0.70);
+		Check("percentage parser reads an estimate",
+			DashboardBuilder.TryParseFraction("45 % EST", out var estLow, out var estHigh) && estLow == 0.45 && estHigh == 0.45);
+		Check("percentage parser ignores empty text", !DashboardBuilder.TryParseFraction(string.Empty, out _, out _));
+		Check("no projections block without projections",
+			sections.All(section => section.Title != "PROYECCIONES ACTIVAS"));
+
+		var rows = sections.SelectMany(section => section.Rows).ToList();
+		var labels = rows.Select(row => row.Label).ToList();
+
+		Check("state badges are marked as badges",
+			rows.Any(row => row.Label == "UBICACIÓN APERTURA" && row.ValueIsBadge));
+		Check("dashboard labels are in Spanish",
+			!labels.Any(label => label == "OPEN LOCATION" || label == "OPEN TYPE" || label == "SESSION"
+				|| label == "PHASE" || label == "TARGETS" || label == "BAR SIZE"));
+	}
+
+	/// <summary>Label column: no overlap, order kept and inside the visible area.</summary>
+	private static void LabelLayoutAvoidsOverlap()
+	{
+		var spaced = LabelLayout.Arrange(new[] { 100, 300 }, new[] { 16, 16 }, 10, 500, 2);
+
+		Check("far labels keep their center", spaced[0] == 92 && spaced[1] == 292);
+
+		var crowded = LabelLayout.Arrange(new[] { 100, 100, 100, 100, 100 }, new[] { 14, 14, 14, 14, 14 }, 2, 200, 2);
+		var separated = true;
+
+		for (var i = 1; i < crowded.Length; i++)
+			separated &= crowded[i] >= crowded[i - 1] + 14 + 2;
+
+		Check("crowded labels never overlap", separated);
+		Check("crowded labels stay inside the chart", crowded[0] >= 2 && crowded[^1] + 14 <= 200);
+
+		var bottom = LabelLayout.Arrange(new[] { 195, 196, 197 }, new[] { 14, 14, 14 }, 2, 200, 2);
+
+		Check("labels at the bottom are pushed up",
+			bottom[2] + 14 <= 200 && bottom[1] >= bottom[0] + 16 && bottom[2] >= bottom[1] + 16);
+
+		var mixed = LabelLayout.Arrange(new[] { 50, 60 }, new[] { 20, 12 }, 0, 100, 2);
+
+		Check("labels of different heights keep the gap", mixed[1] >= mixed[0] + 20 + 2);
 	}
 
 	private static void LongHistoryPerformance()

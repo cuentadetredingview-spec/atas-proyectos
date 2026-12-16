@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 313 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 365 comprobaciones, 0 fallos.**
 
 > En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
 > aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde
@@ -39,11 +39,14 @@ alguna falla. **Estado actual: 313 comprobaciones, 0 fallos.**
 | 11. Proyección de targets | target por precio, por distancia con dos anclas, distancia en puntos y ticks, estado alcanzado, target vacío ignorado | probado (V2) |
 | 11b. Targets automáticos por niveles | PH, PL, PC, POC/VAH/VAL del día anterior y Half GAP salen del snapshot; estado alcanzado/pendiente según el rango RTH; un target manual del mismo precio oculta el nivel; sin día anterior ni GAP no hay targets | probado (V2.1) |
 | 11c. Extensiones del IB (T-01) | 50, 100, 150 y 200 % del rango del IB desde el extremo roto, el punto medio o la apertura; solo tras cerrar el IB y romper un extremo; los dos lados dan `IB 50% U` / `IB 50% D`; estado alcanzado/pendiente según el rango RTH; un target manual del mismo precio oculta la extensión | probado (V4.2) |
-| 12. Motor de probabilidades | sin RTH no hay cifras; P-01/P-20 dentro y P-02/P-03/P-21 fuera; P-04 con balance y P-05/P-06 con desequilibrio; P-15 solo con balance normal; P-14/P-16/P-18/P-19/P-22 con estado DONE/NOT YET; cifras que necesitan V4 fuera del panel; orden por catálogo; marca `NOT VERIFIED` presente; bloque ocultable | probado (V3) |
+| 12. Motor de probabilidades | sin RTH no hay cifras; P-01/P-20 dentro y P-02/P-03/P-21 fuera; P-04 con balance y P-05/P-06 con desequilibrio; P-15 solo con balance normal; P-14/P-16/P-18/P-19/P-22 con estado `CUMPLIDO` / `PENDIENTE`; cifras que necesitan V4 fuera del panel; orden por catálogo; marca `NO VERIFICADO` presente; bloque ocultable | probado (V3) |
 | 13. POC del día anterior | POC/VAH/VAL del perfil del RTH cerrado, estado `DONE POC` en P-20 | probado (V3) |
 | 14. Detección de escenarios | V4 parcial: tipo de apertura (Open Drive, ORR en cualquiera de los lados del Open, Open Auction por rango o por 3 devoluciones), Open Drive que pasa a Open Auction y no vuelve atrás, OTF, inside bar = balance, Normal Day (IB > 230, fila solo en YES); temporalidad de 60 min no clasifica; P-07/P-08/P-09 en el dashboard; parámetros configurables | probado (V4 parcial) |
 | 15. Ausencia de repintado indebido | misma barra recalculada 3 veces da los mismos valores; barra antigua reinicia el día | probado |
 | 16. Rendimiento con muchas barras | 14 520 barras de 1 min en 46 ms, sin ATAS (medido en esta máquina; antes de la mejora del perfil: 68 ms) | medido fuera de ATAS |
+| 17. Proyecciones dinámicas | sin RTH no hay proyecciones; P-14/P-16/P-18/P-22/P-20 y T-01 se crean solo con su condición; probabilidad igual al catálogo; sin duplicar precios; sin estado INVALIDADO; sin proyección de ORB; barra de activación en el evento; extensión alcanzada conserva el registro y cambia de estado; el bloque del panel y el gráfico usan la misma lista; el bloque se apaga sin quitar objetivos | probado (V4.3) |
+| 18. Panel en español y barras | títulos y etiquetas en español; sin fila de precio actual; barra 64-70 % = 0,64–0,70; barra 86 % = 0,86; el texto original del porcentaje no cambia; estados como insignias | probado (1.5) |
+| 19. Columna de etiquetas | etiquetas lejanas conservan su centro; etiquetas apiladas no se solapan, mantienen el orden y quedan dentro del área visible; alturas distintas respetan la separación | probado (1.5) |
 
 ## 3. Pruebas de integración (automáticas)
 
@@ -69,22 +72,27 @@ Marca cada línea al hacerla sobre un gráfico real:
 - [ ] NQ 1 min: OVN, IB y ORB coinciden con los valores del perfil del gráfico.
 - [ ] MNQ 1 min: mismos niveles que NQ del mismo vencimiento (± tick).
 - [ ] Cambio a 5, 15 y 30 min: los rangos no cambian; el ORB se mantiene.
-- [ ] Cambio a 1 h: aparece `TF TOO LARGE` y no se dibuja un ORB falso.
+- [ ] Cambio a 1 h: aparece `AVISO / TEMPORALIDAD ALTA` y no se dibuja un ORB falso.
 - [ ] Cambio de día (sesión de Nueva York): PREV se actualiza y el GAP aparece una vez.
 - [ ] Recargar el gráfico: los mismos rectángulos, sin duplicados.
 - [ ] Reiniciar ATAS: los mismos niveles al abrir.
 - [ ] Cambiar un horario en ajustes: se recalcula todo, sin restos del cálculo anterior.
 - [ ] Dashboard en las cuatro esquinas, con todos los bloques y con cada uno apagado.
-- [ ] Gráfico sin volumen por precio (instrumento sin datos): OVN INVENTORY = `-`, sin
+- [ ] Gráfico sin volumen por precio (instrumento sin datos): INVENTARIO APERTURA = `-`, sin
       excepción en el log.
-- [ ] Precio cerca de un extremo: etiquetas dentro del gráfico, sin cortarse.
+- [ ] Precio cerca de un extremo: etiquetas dentro del gráfico, sin cortarse y sin solaparse.
 - [ ] Navegar hacia atrás 3 sesiones: no hay excepciones ni objetos sueltos.
-- [ ] NQ 1 min y 30 min: `OPEN TYPE` coincide con la lectura del curso en la primera hora.
-- [ ] `PHASE` y `OTF` cambian con la vela de 30 min; `BALANCE` muestra el rango de la inside bar.
-- [ ] `NORMAL DAY` sale `YES` cuando el IB supera 230 puntos.
-- [ ] Cambiar a 1 h: `OPEN TYPE` = `-`, `PHASE` = `UNDETERMINED`, sin excepción en el log.
-- [ ] Activar `Debug mode (log)`: aparece una línea por barra con la hora NY correcta.
-- [ ] Después de las 10:30 y de romper el IB: en `TARGETS` aparecen `IB 50%`, `IB 100%`, `IB 150%`, `IB 200%` del lado roto, y la línea se dibuja en el gráfico.
+- [ ] NQ 1 min y 30 min: `TIPO DE APERTURA` coincide con la lectura del curso en la primera hora.
+- [ ] `FASE DE MERCADO` y `OTF` cambian con la vela de 30 min; `BALANCE` muestra el rango de la inside bar.
+- [ ] `DÍA NORMAL` sale `SÍ` cuando el IB supera 230 puntos.
+- [ ] Cambiar a 1 h: `TIPO DE APERTURA` = `-`, `FASE DE MERCADO` = `INDETERMINADO`, sin excepción en el log.
+- [ ] Activar `Modo diagnóstico (log)`: aparece una línea por barra con la hora NY correcta.
+- [ ] Después de las 10:30 y de romper el IB: en `OBJETIVOS` aparecen `IB 50%`, `IB 100%`, `IB 150%`, `IB 200%` del lado roto, y la línea se dibuja en el gráfico.
+- [ ] Con las proyecciones activas: `PROYECCIONES ACTIVAS` muestra evento, objetivo, precio, probabilidad y estado; la línea empieza en la barra del evento y su etiqueta coincide con la fila.
+- [ ] Al alcanzar un objetivo proyectado: la fila y la etiqueta cambian a `ALCANZADO` y el registro sigue visible.
+- [ ] Apagar `Mostrar proyecciones en el gráfico` o `Mostrar bloque proyecciones`: desaparece solo la presentación; los cálculos y el resto del panel siguen.
+- [ ] Panel: todo en español, sin precio actual, con barras de probabilidad que representan el porcentaje mostrado.
+- [ ] Etiquetas del gráfico en una columna a la derecha, sin superponerse cuando dos niveles están cerca.
 
 ## 5. Qué NO está probado todavía
 

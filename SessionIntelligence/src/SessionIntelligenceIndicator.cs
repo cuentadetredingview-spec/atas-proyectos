@@ -17,7 +17,7 @@ namespace SessionIntelligence;
 /// </summary>
 [DisplayName("Session Intelligence")]
 [Category(IndicatorCategories.ClustersProfilesLevels)]
-[Description("Session ranges (OVN, IB, ORB), previous RTH levels and market context dashboard for NQ / MNQ.")]
+[Description("Rangos de sesión (OVN, IB, ORB), niveles RTH anteriores y panel de contexto de mercado para NQ / MNQ.")]
 public class SessionIntelligenceIndicator : Indicator
 {
 	private readonly ChartProjection _projection = new();
@@ -33,6 +33,7 @@ public class SessionIntelligenceIndicator : Indicator
 	private ChartOptions _chartOptions = new();
 	private List<TargetLevel> _targets = new();
 	private List<CourseStat> _stats = new();
+	private List<Projection> _projections = new();
 	private int _debugBar = -1;
 
 	public SessionIntelligenceIndicator()
@@ -49,210 +50,216 @@ public class SessionIntelligenceIndicator : Indicator
 
 	// ---------------------------------------------------------------- general
 
-	[Display(Name = "Time base of bar time", GroupName = "General", Order = 10)]
+	[Display(Name = "Base horaria de la barra", GroupName = "General", Order = 10)]
 	public TimeBaseMode TimeBase { get; set; } = TimeBaseMode.Utc;
 
-	[Display(Name = "Show dashboard", GroupName = "General", Order = 20)]
+	[Display(Name = "Mostrar panel", GroupName = "General", Order = 20)]
 	public bool ShowDashboard { get; set; } = true;
 
-	[Display(Name = "Dashboard corner", GroupName = "General", Order = 30)]
+	[Display(Name = "Esquina del panel", GroupName = "General", Order = 30)]
 	public DashboardCorner DashboardCorner { get; set; } = DashboardCorner.TopRight;
 
-	[Display(Name = "Dashboard font size", GroupName = "General", Order = 40)]
-	public float DashboardFontSize { get; set; } = 8.5f;
+	[Display(Name = "Tamaño de letra del panel", GroupName = "General", Order = 40)]
+	public float DashboardFontSize { get; set; } = 9f;
 
-	[Display(Name = "Debug mode (log)", GroupName = "General", Order = 50)]
+	[Display(Name = "Modo diagnóstico (log)", GroupName = "General", Order = 50)]
 	public bool DebugMode { get; set; }
 
 	// --------------------------------------------------------------- sessions
 
-	[Display(Name = "Overnight start (NY, HH:mm)", GroupName = "Sessions", Order = 10)]
+	[Display(Name = "Inicio nocturno (NY, HH:mm)", GroupName = "Sesiones", Order = 10)]
 	public string OvernightStart { get; set; } = "18:00";
 
-	[Display(Name = "Overnight end (NY, HH:mm)", GroupName = "Sessions", Order = 20)]
+	[Display(Name = "Fin nocturno (NY, HH:mm)", GroupName = "Sesiones", Order = 20)]
 	public string OvernightEnd { get; set; } = "09:30";
 
-	[Display(Name = "RTH start (NY, HH:mm)", GroupName = "Sessions", Order = 30)]
+	[Display(Name = "Inicio RTH (NY, HH:mm)", GroupName = "Sesiones", Order = 30)]
 	public string RthStart { get; set; } = "09:30";
 
-	[Display(Name = "RTH end (NY, HH:mm)", GroupName = "Sessions", Order = 40)]
+	[Display(Name = "Fin RTH (NY, HH:mm)", GroupName = "Sesiones", Order = 40)]
 	public string RthEnd { get; set; } = "16:00";
 
-	[Display(Name = "Opening range end (NY, HH:mm)", GroupName = "Sessions", Order = 50)]
+	[Display(Name = "Fin del ORB (NY, HH:mm)", GroupName = "Sesiones", Order = 50)]
 	public string OpeningRangeEnd { get; set; } = "10:00";
 
-	[Display(Name = "Initial balance end (NY, HH:mm)", GroupName = "Sessions", Order = 60)]
+	[Display(Name = "Fin del IB (NY, HH:mm)", GroupName = "Sesiones", Order = 60)]
 	public string InitialBalanceEnd { get; set; } = "10:30";
 
-	[Display(Name = "Skip holiday sessions as reference", GroupName = "Sessions", Order = 70)]
+	[Display(Name = "Omitir festivos como referencia", GroupName = "Sesiones", Order = 70)]
 	public bool IgnoreHolidaySessions { get; set; } = true;
 
-	[Display(Name = "Extra holiday dates (yyyy-MM-dd, comma)", GroupName = "Sessions", Order = 80)]
+	[Display(Name = "Festivos extra (yyyy-MM-dd, coma)", GroupName = "Sesiones", Order = 80)]
 	public string ExtraHolidayDates { get; set; } = "";
 
 	// ---------------------------------------------------------- chart display
 
-	[Display(Name = "Show overnight", GroupName = "Chart display", Order = 10)]
+	[Display(Name = "Mostrar OVN", GroupName = "Gráfico", Order = 10)]
 	public bool ShowOvernight { get; set; } = true;
 
-	[Display(Name = "Show initial balance", GroupName = "Chart display", Order = 20)]
+	[Display(Name = "Mostrar IB", GroupName = "Gráfico", Order = 20)]
 	public bool ShowInitialBalance { get; set; } = true;
 
-	[Display(Name = "Show opening range", GroupName = "Chart display", Order = 30)]
+	[Display(Name = "Mostrar ORB", GroupName = "Gráfico", Order = 30)]
 	public bool ShowOpeningRange { get; set; } = true;
 
-	[Display(Name = "Show previous RTH levels", GroupName = "Chart display", Order = 40)]
+	[Display(Name = "Mostrar niveles del día anterior", GroupName = "Gráfico", Order = 40)]
 	public bool ShowPreviousRth { get; set; } = true;
 
-	[Display(Name = "Show RTH value area (POC/VAH/VAL)", GroupName = "Chart display", Order = 45)]
+	[Display(Name = "Mostrar área de valor RTH (POC/VAH/VAL)", GroupName = "Gráfico", Order = 45)]
 	public bool ShowValueArea { get; set; } = true;
 
-	[Display(Name = "Show gap and half gap", GroupName = "Chart display", Order = 46)]
+	[Display(Name = "Mostrar GAP y Half GAP", GroupName = "Gráfico", Order = 46)]
 	public bool ShowGap { get; set; } = true;
 
-	[Display(Name = "Show targets on the chart", GroupName = "Chart display", Order = 47)]
+	[Display(Name = "Mostrar objetivos en el gráfico", GroupName = "Gráfico", Order = 47)]
 	public bool ShowTargets { get; set; } = true;
 
-	[Display(Name = "Show midpoints", GroupName = "Chart display", Order = 50)]
+	[Display(Name = "Mostrar proyecciones en el gráfico", GroupName = "Gráfico", Order = 48)]
+	public bool ShowProjections { get; set; } = true;
+
+	[Display(Name = "Mostrar puntos medios", GroupName = "Gráfico", Order = 50)]
 	public bool ShowMidpoints { get; set; }
 
-	[Display(Name = "Show labels", GroupName = "Chart display", Order = 60)]
+	[Display(Name = "Mostrar etiquetas", GroupName = "Gráfico", Order = 60)]
 	public bool ShowLabels { get; set; } = true;
 
-	[Display(Name = "Level extension", GroupName = "Chart display", Order = 70)]
+	[Display(Name = "Extensión de niveles", GroupName = "Gráfico", Order = 70)]
 	public LevelExtension LevelExtension { get; set; } = LevelExtension.SessionEnd;
 
-	[Display(Name = "Fill opacity (0-100)", GroupName = "Chart display", Order = 80)]
-	public int FillOpacity { get; set; } = 18;
+	[Display(Name = "Opacidad de relleno (0-100)", GroupName = "Gráfico", Order = 80)]
+	public int FillOpacity { get; set; } = 14;
 
-	[Display(Name = "Line width", GroupName = "Chart display", Order = 90)]
+	[Display(Name = "Grosor de línea", GroupName = "Gráfico", Order = 90)]
 	public float LineWidth { get; set; } = 1f;
 
-	[Display(Name = "Label font size", GroupName = "Chart display", Order = 100)]
-	public float LabelFontSize { get; set; } = 7.5f;
+	[Display(Name = "Tamaño de letra de etiquetas", GroupName = "Gráfico", Order = 100)]
+	public float LabelFontSize { get; set; } = 8f;
 
-	[Display(Name = "Overnight color", GroupName = "Chart display", Order = 110)]
-	public Color OvernightColor { get; set; } = Color.FromArgb(120, 140, 170);
+	[Display(Name = "Color OVN", GroupName = "Gráfico", Order = 110)]
+	public Color OvernightColor { get; set; } = Color.FromArgb(135, 146, 165);
 
-	[Display(Name = "Initial balance color", GroupName = "Chart display", Order = 120)]
-	public Color InitialBalanceColor { get; set; } = Color.FromArgb(70, 130, 200);
+	[Display(Name = "Color IB", GroupName = "Gráfico", Order = 120)]
+	public Color InitialBalanceColor { get; set; } = Color.FromArgb(101, 155, 255);
 
-	[Display(Name = "Opening range color", GroupName = "Chart display", Order = 130)]
-	public Color OpeningRangeColor { get; set; } = Color.FromArgb(150, 110, 190);
+	[Display(Name = "Color ORB", GroupName = "Gráfico", Order = 130)]
+	public Color OpeningRangeColor { get; set; } = Color.FromArgb(154, 136, 214);
 
-	[Display(Name = "Previous day color", GroupName = "Chart display", Order = 140)]
-	public Color PreviousColor { get; set; } = Color.FromArgb(110, 115, 125);
+	[Display(Name = "Color día anterior", GroupName = "Gráfico", Order = 140)]
+	public Color PreviousColor { get; set; } = Color.FromArgb(107, 118, 134);
 
-	[Display(Name = "Value area color", GroupName = "Chart display", Order = 150)]
-	public Color ValueAreaColor { get; set; } = Color.FromArgb(205, 160, 80);
+	[Display(Name = "Color área de valor", GroupName = "Gráfico", Order = 150)]
+	public Color ValueAreaColor { get; set; } = Color.FromArgb(229, 184, 92);
 
-	[Display(Name = "Gap color", GroupName = "Chart display", Order = 160)]
-	public Color GapColor { get; set; } = Color.FromArgb(90, 170, 160);
+	[Display(Name = "Color GAP", GroupName = "Gráfico", Order = 160)]
+	public Color GapColor { get; set; } = Color.FromArgb(90, 169, 160);
 
-	[Display(Name = "Target color", GroupName = "Chart display", Order = 170)]
-	public Color TargetColor { get; set; } = Color.FromArgb(215, 185, 95);
+	[Display(Name = "Color objetivos", GroupName = "Gráfico", Order = 170)]
+	public Color TargetColor { get; set; } = Color.FromArgb(229, 184, 92);
 
-	[Display(Name = "Target reached color", GroupName = "Chart display", Order = 180)]
-	public Color TargetReachedColor { get; set; } = Color.FromArgb(120, 140, 125);
+	[Display(Name = "Color objetivo alcanzado", GroupName = "Gráfico", Order = 180)]
+	public Color TargetReachedColor { get; set; } = Color.FromArgb(107, 118, 134);
 
 	// -------------------------------------------------------------- dashboard
 
-	[Display(Name = "Show status block", GroupName = "Dashboard", Order = 10)]
+	[Display(Name = "Mostrar bloque estado", GroupName = "Panel", Order = 10)]
 	public bool ShowStatusBlock { get; set; } = true;
 
-	[Display(Name = "Show ranges block", GroupName = "Dashboard", Order = 20)]
+	[Display(Name = "Mostrar bloque rangos", GroupName = "Panel", Order = 20)]
 	public bool ShowRangesBlock { get; set; } = true;
 
-	[Display(Name = "Show context block", GroupName = "Dashboard", Order = 30)]
+	[Display(Name = "Mostrar bloque contexto", GroupName = "Panel", Order = 30)]
 	public bool ShowContextBlock { get; set; } = true;
 
-	[Display(Name = "Show targets block", GroupName = "Dashboard", Order = 40)]
+	[Display(Name = "Mostrar bloque objetivos", GroupName = "Panel", Order = 40)]
 	public bool ShowTargetsBlock { get; set; } = true;
 
-	[Display(Name = "Show probabilities block", GroupName = "Dashboard", Order = 50)]
+	[Display(Name = "Mostrar bloque probabilidades", GroupName = "Panel", Order = 50)]
 	public bool ShowProbabilitiesBlock { get; set; } = true;
+
+	[Display(Name = "Mostrar bloque proyecciones", GroupName = "Panel", Order = 60)]
+	public bool ShowProjectionsBlock { get; set; } = true;
 
 	// ------------------------------------------------------------------ targets
 
-	[Display(Name = "Target 1 price (0 = off)", GroupName = "Targets", Order = 10)]
+	[Display(Name = "Objetivo 1 precio (0 = apagado)", GroupName = "Objetivos", Order = 10)]
 	public decimal Target1Price { get; set; }
 
-	[Display(Name = "Target 1 distance (points, 0 = off)", GroupName = "Targets", Order = 11)]
+	[Display(Name = "Objetivo 1 distancia (puntos, 0 = apagado)", GroupName = "Objetivos", Order = 11)]
 	public decimal Target1Distance { get; set; }
 
-	[Display(Name = "Target 2 price (0 = off)", GroupName = "Targets", Order = 20)]
+	[Display(Name = "Objetivo 2 precio (0 = apagado)", GroupName = "Objetivos", Order = 20)]
 	public decimal Target2Price { get; set; }
 
-	[Display(Name = "Target 2 distance (points, 0 = off)", GroupName = "Targets", Order = 21)]
+	[Display(Name = "Objetivo 2 distancia (puntos, 0 = apagado)", GroupName = "Objetivos", Order = 21)]
 	public decimal Target2Distance { get; set; }
 
-	[Display(Name = "Target 3 price (0 = off)", GroupName = "Targets", Order = 30)]
+	[Display(Name = "Objetivo 3 precio (0 = apagado)", GroupName = "Objetivos", Order = 30)]
 	public decimal Target3Price { get; set; }
 
-	[Display(Name = "Target 3 distance (points, 0 = off)", GroupName = "Targets", Order = 31)]
+	[Display(Name = "Objetivo 3 distancia (puntos, 0 = apagado)", GroupName = "Objetivos", Order = 31)]
 	public decimal Target3Distance { get; set; }
 
-	[Display(Name = "Distance anchor", GroupName = "Targets", Order = 40)]
+	[Display(Name = "Ancla de distancia", GroupName = "Objetivos", Order = 40)]
 	public TargetAnchor DistanceAnchor { get; set; } = TargetAnchor.RthOpen;
 
-	[Display(Name = "Show level targets", GroupName = "Targets", Order = 50)]
+	[Display(Name = "Mostrar objetivos por niveles", GroupName = "Objetivos", Order = 50)]
 	public bool ShowLevelTargets { get; set; } = true;
 
-	[Display(Name = "Show IB extensions (50/100/150/200%)", GroupName = "Targets", Order = 60)]
+	[Display(Name = "Mostrar extensiones del IB (50/100/150/200%)", GroupName = "Objetivos", Order = 60)]
 	public bool ShowInitialBalanceExtensions { get; set; } = true;
 
-	[Display(Name = "IB extension anchor", GroupName = "Targets", Order = 70)]
+	[Display(Name = "Ancla de extensión del IB", GroupName = "Objetivos", Order = 70)]
 	public ExtensionAnchor InitialBalanceExtensionAnchor { get; set; } = ExtensionAnchor.BrokenExtreme;
 
 	// ------------------------------------------------------- reference metrics
 
-	[Display(Name = "Overnight normal min (pts)", GroupName = "Reference metrics", Order = 10)]
+	[Display(Name = "OVN normal mínimo (pts)", GroupName = "Métricas de referencia", Order = 10)]
 	public decimal OvernightNormalMin { get; set; } = 80m;
 
-	[Display(Name = "Overnight normal max (pts)", GroupName = "Reference metrics", Order = 20)]
+	[Display(Name = "OVN normal máximo (pts)", GroupName = "Métricas de referencia", Order = 20)]
 	public decimal OvernightNormalMax { get; set; } = 120m;
 
-	[Display(Name = "Overnight exceptional (pts)", GroupName = "Reference metrics", Order = 30)]
+	[Display(Name = "OVN excepcional (pts)", GroupName = "Métricas de referencia", Order = 30)]
 	public decimal OvernightExceptional { get; set; } = 130m;
 
-	[Display(Name = "Initial balance normal min (pts)", GroupName = "Reference metrics", Order = 40)]
+	[Display(Name = "IB normal mínimo (pts)", GroupName = "Métricas de referencia", Order = 40)]
 	public decimal InitialBalanceNormalMin { get; set; } = 120m;
 
-	[Display(Name = "Initial balance normal max (pts)", GroupName = "Reference metrics", Order = 50)]
+	[Display(Name = "IB normal máximo (pts)", GroupName = "Métricas de referencia", Order = 50)]
 	public decimal InitialBalanceNormalMax { get; set; } = 150m;
 
-	[Display(Name = "Initial balance large (pts)", GroupName = "Reference metrics", Order = 60)]
+	[Display(Name = "IB grande (pts)", GroupName = "Métricas de referencia", Order = 60)]
 	public decimal InitialBalanceLarge { get; set; } = 180m;
 
 	// ----------------------------------------------------------------- profile
 
-	[Display(Name = "Value area percent", GroupName = "Profile", Order = 10)]
+	[Display(Name = "Porcentaje de área de valor", GroupName = "Perfil", Order = 10)]
 	public int ProfileValueAreaPercent { get; set; } = 70;
 
-	[Display(Name = "Balance: value area / range (%)", GroupName = "Profile", Order = 20)]
+	[Display(Name = "Balance: área de valor / rango (%)", GroupName = "Perfil", Order = 20)]
 	public int BalanceValueAreaRatioPercent { get; set; } = 50;
 
-	[Display(Name = "Balance: POC band (%)", GroupName = "Profile", Order = 30)]
+	[Display(Name = "Balance: banda del POC (%)", GroupName = "Perfil", Order = 30)]
 	public int BalancePocBandPercent { get; set; } = 35;
 
 	// ----------------------------------------------------------- market context
 
-	[Display(Name = "Open Drive max first wick (%)", GroupName = "Market context", Order = 10)]
+	[Display(Name = "Open Drive: mecha inicial máx. (%)", GroupName = "Contexto de mercado", Order = 10)]
 	public int OpenDriveMaxWickPercent { get; set; } = 25;
 
-	[Display(Name = "Open Drive close near extreme (%)", GroupName = "Market context", Order = 20)]
+	[Display(Name = "Open Drive: cierre cerca del extremo (%)", GroupName = "Contexto de mercado", Order = 20)]
 	public int OpenDriveCloseExtremePercent { get; set; } = 25;
 
-	[Display(Name = "Open Auction: returns in a row", GroupName = "Market context", Order = 30)]
+	[Display(Name = "Open Auction: devoluciones seguidas", GroupName = "Contexto de mercado", Order = 30)]
 	public int AuctionReturnCount { get; set; } = 3;
 
-	[Display(Name = "Open Auction: first candle min (pts)", GroupName = "Market context", Order = 40)]
+	[Display(Name = "Open Auction: primera vela mín. (pts)", GroupName = "Contexto de mercado", Order = 40)]
 	public decimal AuctionFirstCandleMin { get; set; } = 90m;
 
-	[Display(Name = "Open Auction: first candle max (pts)", GroupName = "Market context", Order = 50)]
+	[Display(Name = "Open Auction: primera vela máx. (pts)", GroupName = "Contexto de mercado", Order = 50)]
 	public decimal AuctionFirstCandleMax { get; set; } = 120m;
 
-	[Display(Name = "Normal Day: IB min (pts)", GroupName = "Market context", Order = 60)]
+	[Display(Name = "Día normal: IB mínimo (pts)", GroupName = "Contexto de mercado", Order = 60)]
 	public decimal NormalDayInitialBalance { get; set; } = 230m;
 
 	protected override void OnInitialize()
@@ -263,6 +270,7 @@ public class SessionIntelligenceIndicator : Indicator
 		_dashboardSections = new List<DashboardSection>();
 		_targets = new List<TargetLevel>();
 		_stats = new List<CourseStat>();
+		_projections = new List<Projection>();
 		_debugBar = -1;
 	}
 
@@ -296,6 +304,7 @@ public class SessionIntelligenceIndicator : Indicator
 			engine.Apply(ToSessionCandle(candle), bar);
 			_snapshot = engine.Snapshot();
 			_targets = BuildTargets();
+			_projections = ProjectionEngine.Build(_snapshot, _targets);
 			WriteDebug(bar);
 		}
 		catch (ArgumentOutOfRangeException)
@@ -315,6 +324,7 @@ public class SessionIntelligenceIndicator : Indicator
 		_engine = null;
 		_snapshot = new SessionSnapshot();
 		_targets = new List<TargetLevel>();
+		_projections = new List<Projection>();
 
 		var engine = new SessionEngine(BuildSpec());
 
@@ -388,17 +398,18 @@ public class SessionIntelligenceIndicator : Indicator
 					InstrumentInfo?.Instrument ?? string.Empty,
 					_snapshot,
 					_targets,
-					_stats)
+					_stats,
+					_projections)
 				: new List<DashboardSection>();
 			_renderedSnapshot = _snapshot;
 		}
 
-		_projection.Render(context, chart, _snapshot, _chartOptions, LevelExtension, _targets);
+		_projection.Render(context, chart, _snapshot, _chartOptions, LevelExtension, _targets, _projections);
 
 		if (_dashboardSections.Count == 0)
 			return;
 
-		_dashboard.Render(context, _dashboardSections, "SESSION INTELLIGENCE", DashboardCorner, DashboardFontSize);
+		_dashboard.Render(context, _dashboardSections, "INTELIGENCIA DE SESIÓN", DashboardCorner, DashboardFontSize);
 	}
 
 	private DashboardOptions BuildDashboardOptions() => new()
@@ -407,7 +418,8 @@ public class SessionIntelligenceIndicator : Indicator
 		ShowRanges = ShowRangesBlock,
 		ShowContext = ShowContextBlock,
 		ShowProbabilities = ShowProbabilitiesBlock,
-		ShowTargets = ShowTargetsBlock
+		ShowTargets = ShowTargetsBlock,
+		ShowProjections = ShowProjectionsBlock
 	};
 
 	/// <summary>
@@ -506,6 +518,7 @@ public class SessionIntelligenceIndicator : Indicator
 		ShowValueArea = ShowValueArea,
 		ShowGap = ShowGap,
 		ShowTargets = ShowTargets,
+		ShowProjections = ShowProjections,
 		ShowMidpoints = ShowMidpoints,
 		ShowLabels = ShowLabels,
 		OvernightColor = OvernightColor,

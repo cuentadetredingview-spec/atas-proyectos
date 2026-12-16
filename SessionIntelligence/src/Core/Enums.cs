@@ -90,6 +90,21 @@ public enum TargetState
 	Reached
 }
 
+/// <summary>State of a projected target. No rule invalidates a projection yet (AMB-20).</summary>
+public enum ProjectionState
+{
+	Active,
+	Reached,
+	Invalidated
+}
+
+/// <summary>Main projection: solid line; secondary reference: dashed blue line.</summary>
+public enum ProjectionTier
+{
+	Primary,
+	Secondary
+}
+
 public enum DashboardCorner
 {
 	TopRight,
@@ -105,7 +120,8 @@ public enum DashboardTone
 	Muted,
 	Bull,
 	Bear,
-	Warn
+	Warn,
+	Info
 }
 
 /// <summary>Opening type of the RTH session (C-03), from the 30-minute candles.</summary>

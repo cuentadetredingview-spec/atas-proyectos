@@ -106,11 +106,15 @@ Reglas de presentación obligatorias para P-01…P-23:
 2. P-15, P-17 y P-19 son **condicionales**: si falta la condición, no se muestran.
 3. No se multiplican probabilidades condicionales.
 4. Una frecuencia histórica no es una garantía de movimiento futuro.
-5. El bloque `PROBABILITIES` lleva siempre la fila `COURSE REFERENCE` con el valor
-   `NOT VERIFIED`. La cifra nunca se pinta sin esa marca.
-6. Cada fila dice qué hizo el mercado hasta ahora: `DONE` (el evento ya ocurrió),
-   `NOT YET` (todavía no) o vacío (el evento todavía no se puede medir). `DONE` no
-   cambia la cifra: la cifra es una referencia, no un resultado del día.
+5. El bloque `PROBABILIDADES` lleva siempre la fila `REFERENCIA DEL CURSO` con la
+   insignia `NO VERIFICADO` (antes `COURSE REFERENCE` / `NOT VERIFIED`). La cifra
+   nunca se pinta sin esa marca.
+6. Cada fila dice qué hizo el mercado hasta ahora: `CUMPLIDO` (el evento ya ocurrió),
+   `PENDIENTE` (todavía no), sus variantes `CUMPL. CIERRE` / `CUMPL. POC` / `CUMPL.
+   AMBOS`, o vacío (el evento todavía no se puede medir). El estado no cambia la
+   cifra: la cifra es una referencia, no un resultado del día.
+7. La barra horizontal de cada fila usa el texto original del porcentaje: `76 %`
+   → 0,76; `64-70 %` → rango 0,64–0,70; `45 % EST` → 0,45. No se recalcula nada.
 
 ## F. Targets
 
@@ -122,6 +126,7 @@ Reglas de presentación obligatorias para P-01…P-23:
 | T-04 | PH / PL, POC / VAH / VAL como target | V2 |
 | T-05 | Estado de cada target: pendiente / alcanzado (invalidado llega con los escenarios) | **V2 parcial** |
 | T-06 | Sin probabilidad propia para targets sin estadística | siempre |
+| T-07 | Las proyecciones usan la probabilidad y el objetivo solo cuando la relación está escrita en el catálogo o en T-01; si no, no se proyecta (AMB-20) | V4.3 |
 
 ## G. Gestión (solo informativa)
 
@@ -132,3 +137,29 @@ Reglas de presentación obligatorias para P-01…P-23:
 | M-03 | Cobrar al acercarse a Half GAP, sin exigir el tick exacto | V2 (aviso) |
 | M-04 | Cambio de sesgo si el extremo falla 2–4 veces por 1–2 pts | V5 |
 | M-05 | El indicador no envía órdenes | V1 (no existe código de órdenes) |
+
+## H. Proyecciones sobre el gráfico (V4.3)
+
+Solo se proyecta una relación evento → objetivo → probabilidad que ya esté escrita
+en el catálogo (sección E) o en T-01. El motor es `ProjectionEngine` y la decisión
+completa está en AMB-20.
+
+| ID | Evento | Objetivo | Probabilidad | Estado |
+|---|---|---|---|---|
+| PR-14 | RTH abierto, OVN completo | ONH, ONL | 97 % (P-14) | V1 (1.5.0.0) |
+| PR-18 | RTH abierto, PH/PL formados | PH, PL | 76 % (P-18) | V1 (1.5.0.0) |
+| PR-16 | IB cerrado | IBH, IBL | 96 % (P-16) | V1 (1.5.0.0) |
+| PR-22 | GAP vigente | HG | 94 % (P-22) | V1 (1.5.0.0) |
+| PR-20/21 | Apertura dentro / fuera | PC, P-POC | 86 % / 55 % (P-20/P-21) | V1 (1.5.0.0) |
+| PR-T01 | Ruptura del IB tras cerrarlo | IB 50/100/150/200 % | sin probabilidad (T-06) | V1 (1.5.0.0) |
+
+- Estados: `ACTIVO` y `ALCANZADO` con el criterio ya existente (rango RTH que tocó el
+  nivel o estado del target). `INVALIDADO` existe en el modelo pero ninguna regla lo
+  asigna (no hay regla de invalidación escrita).
+- Sin duplicados: un precio se proyecta una sola vez; la regla principal tiene
+  prioridad (P-14 sobre P-15, P-18 sobre P-19).
+- **Pendiente de regla:** ruptura de ORB High/Low (sin objetivo ni cifra definidos),
+  objetivo para la ruptura del OVN, invalidación y cualquier asociación que no esté
+  en la tabla anterior.
+- El bloque `PROYECCIONES ACTIVAS` y las líneas del gráfico usan la misma lista
+  (`_projections`) y el mismo estado.

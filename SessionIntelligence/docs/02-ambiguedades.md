@@ -29,7 +29,7 @@ La hora que muestra el gráfico es la de la barra más `InstrumentInfo.TimeZoneO
 - `MarketTimeZoneIsNewYork`: la hora de la barra ya es hora de pared de Nueva York
   (caso del usuario que configuró el instrumento en zona Nueva York).
 
-**Cómo comprobarlo:** el bloque MARKET STATUS muestra la hora de Nueva York de la
+**Cómo comprobarlo:** el bloque ESTADO DEL MERCADO muestra la hora de Nueva York de la
 última barra. Si no coincide con el reloj de Nueva York, cambia `Time base`.
 
 ## AMB-03 — Clasificación del tamaño del IB
@@ -261,3 +261,47 @@ pero no dice desde qué extremo, ni si se pintan los dos lados, ni desde cuándo
 - No tienen probabilidad propia (T-06). Se apagan con `Show IB extensions`.
 - El IB es el del día en curso y el ancla no cambia durante el día (el extremo roto
   es un valor fijo desde el cierre del IB).
+
+## AMB-20 — Proyecciones dinámicas de objetivos (V4.3)
+
+El pedido pide proyectar sobre el gráfico el objetivo y la probabilidad de un evento,
+sin inventar asociaciones. Repaso del material existente:
+
+**Asociaciones que sí están escritas y se proyectan:**
+
+| Regla | Evento que la activa | Objetivo(s) | Probabilidad | Condición de la regla |
+|---|---|---|---|---|
+| P-14 | RTH abierto con el OVN cerrado | ONH, ONL | 97 % | OVN formado y completo |
+| P-18 | RTH abierto con día anterior formado | PH, PL | 76 % | PreviousRth formado |
+| P-16 | IB cerrado (10:30) | IBH, IBL | 96 % | IB completo |
+| P-22 | GAP vigente | HG (Half GAP) | 94 % | Gap.IsValid |
+| P-20 / P-21 | Apertura dentro / fuera del rango previo | PC, P-POC | 86 % / 55 % | PreviousRth formado |
+| T-01 | Ruptura de un extremo del IB tras cerrarlo | IB 50/100/150/200 % | sin probabilidad (T-06) | extensión calculada por `TargetEngine.BuildExtensions` |
+
+- **Estado `ACTIVO` / `ALCANZADO`**: mismo criterio que ya usan `ProbabilityEngine` y
+  `TargetEngine` (el rango RTH tocó el nivel; en las extensiones, el estado del
+  target). Se conserva el registro al alcanzarlo; solo cambia la etiqueta.
+- **`INVALIDADO`**: el pedido lo define «según las reglas existentes», pero no hay
+  ninguna regla escrita de invalidación de targets (M-02 sigue en V4). No se inventa:
+  el estado existe en el modelo pero ninguna regla lo asigna hoy.
+- **Un precio, una línea**: si dos reglas apuntan al mismo precio (por ejemplo P-15 o
+  P-19 con ONH/ONL o PH/PL), se conserva la proyección principal (P-14 / P-18) y no
+  se duplica la línea. Las cifras P-15/P-19 siguen en PROBABILIDADES.
+- **Inicio de la línea**: barra del evento cuando el motor la conoce (primera barra
+  que toca ONH/ONL o PH/PL, primera barra que rompe el IB tras cerrarlo; campos
+  `OvernightFirstTouchBar`, `PreviousFirstTouchBar`, `InitialBalanceBreakUpBar`,
+  `InitialBalanceBreakDownBar` de `SessionSnapshot`). Son solo números de barra para
+  dibujar; no cambian rangos ni señales. Si el evento es la apertura del RTH o el
+  cierre del IB, se usa la barra de inicio del RTH o la última barra del IB.
+- **Sin asociación escrita, no hay proyección:** la ruptura de ORB High/Low que cita
+  el pedido no tiene regla ni estadística en el proyecto (AMB-07: el ORB no tiene
+  cifras propias). Queda pendiente de configuración; no se le asigna objetivo ni
+  porcentaje. Tampoco se inventan objetivos para la ruptura del OVN ni para P-03
+  (su objetivo PH/PL ya lo cubre P-18 con el mismo 76 %).
+- **La probabilidad no es señal:** cada proyección muestra la cifra del catálogo,
+  con la marca `NO ES SEÑAL` en el bloque y `NO VERIFICADO` en PROBABILIDADES.
+- **Ajustes:** `Mostrar proyecciones en el gráfico` y `Mostrar bloque proyecciones`
+  apagan solo la presentación; el cálculo sigue igual.
+
+Lo que falta para ampliar proyecciones: regla de ruptura de ORB con objetivo y
+estadística, regla de invalidación (M-02) y umbral de exceso (R-12).

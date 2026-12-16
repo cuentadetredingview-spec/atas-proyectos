@@ -55,8 +55,8 @@ public sealed class CourseStat
 /// </summary>
 public static class ProbabilityEngine
 {
-	/// <summary>Marker required by the course rules for every figure.</summary>
-	public const string NotVerified = "NOT VERIFIED";
+	/// <summary>Fixture text of the unverified marker required by the course rules.</summary>
+	public const string NotVerified = "NO VERIFICADO";
 
 	public static List<CourseStat> Build(SessionSnapshot snapshot)
 	{
@@ -84,20 +84,20 @@ public static class ProbabilityEngine
 		switch (snapshot.Opening)
 		{
 			case OpeningLocation.Inside:
-				Add(stats, "P-01", "IN PREV", "64-70 %");
+				Add(stats, "P-01", "DENTRO PREV", "64-70 %");
 				AddPreviousLevel(snapshot, stats, "P-20", "86 %");
 
 				break;
 
 			case OpeningLocation.AboveRange:
 			case OpeningLocation.BelowRange:
-				Add(stats, "P-02", "OUT PREV", "36 %");
+				Add(stats, "P-02", "FUERA PREV", "36 %");
 				Add(
 					stats,
 					"P-03",
-					"REENTER",
+					"REINGRESO",
 					"76 %",
-					Reentered(snapshot) ? "DONE" : "NOT YET",
+					Reentered(snapshot) ? "CUMPLIDO" : "PENDIENTE",
 					Reentered(snapshot) ? DashboardTone.Bull : DashboardTone.Muted);
 				AddPreviousLevel(snapshot, stats, "P-21", "55 %");
 
@@ -126,13 +126,13 @@ public static class ProbabilityEngine
 
 		var level = (close, poc) switch
 		{
-			(true, true) => "DONE BOTH",
-			(true, false) => "DONE CLOSE",
-			(false, true) => "DONE POC",
-			_ => "NOT YET"
+			(true, true) => "CUMPL. AMBOS",
+			(true, false) => "CUMPL. CIERRE",
+			(false, true) => "CUMPL. POC",
+			_ => "PENDIENTE"
 		};
 
-		Add(stats, id, "PREV CL/POC", value, level, level == "NOT YET" ? DashboardTone.Muted : DashboardTone.Bull);
+		Add(stats, id, "CIERRE/POC PREV", value, level, level == "PENDIENTE" ? DashboardTone.Muted : DashboardTone.Bull);
 	}
 
 	private static bool Reentered(SessionSnapshot snapshot)
@@ -179,7 +179,7 @@ public static class ProbabilityEngine
 				break;
 
 			case OpeningType.OpenAuction:
-				Add(stats, "P-09", "OPN AUCT", "45 % EST", string.Empty, DashboardTone.Warn);
+				Add(stats, "P-09", "OPEN AUCTION", "45 % EST", string.Empty, DashboardTone.Warn);
 
 				break;
 		}
@@ -192,7 +192,7 @@ public static class ProbabilityEngine
 		switch (snapshot.OvernightShape)
 		{
 			case ProfileShape.Balance:
-				Add(stats, "P-04", "OVN BAL", "75 %");
+				Add(stats, "P-04", "OVN BALANCE", "75 %");
 
 				// P-15 only speaks about a balanced overnight of a normal size.
 				if (snapshot.OvernightSizeClass == RangeSizeClass.Normal && snapshot.Overnight.IsComplete)
@@ -202,9 +202,9 @@ public static class ProbabilityEngine
 					Add(
 						stats,
 						"P-15",
-						"OVN OPP EXT",
+						"OVN OPUESTO",
 						"28 %",
-						both ? "DONE" : "NOT YET",
+						both ? "CUMPLIDO" : "PENDIENTE",
 						both ? DashboardTone.Bull : DashboardTone.Muted);
 				}
 
@@ -212,8 +212,8 @@ public static class ProbabilityEngine
 
 			case ProfileShape.ImbalanceBullish:
 			case ProfileShape.ImbalanceBearish:
-				Add(stats, "P-05", "OVN IMBAL", "25 %");
-				Add(stats, "P-06", "INV CORR", "75 %");
+				Add(stats, "P-05", "OVN DESEQ.", "25 %");
+				Add(stats, "P-06", "CORR. INV.", "75 %");
 
 				break;
 		}
@@ -228,7 +228,7 @@ public static class ProbabilityEngine
 			var tested = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.High)
 				|| Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.Low);
 
-			Add(stats, "P-14", "OVN EXT TST", "97 %", tested ? "DONE" : "NOT YET",
+			Add(stats, "P-14", "TEST EXT. OVN", "97 %", tested ? "CUMPLIDO" : "PENDIENTE",
 				tested ? DashboardTone.Bull : DashboardTone.Muted);
 		}
 
@@ -237,7 +237,7 @@ public static class ProbabilityEngine
 			var tested = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.InitialBalance.High)
 				|| Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.InitialBalance.Low);
 
-			Add(stats, "P-16", "IB EXT TST", "96 %", tested ? "DONE" : "NOT YET",
+			Add(stats, "P-16", "TEST EXT. IB", "96 %", tested ? "CUMPLIDO" : "PENDIENTE",
 				tested ? DashboardTone.Bull : DashboardTone.Muted);
 		}
 
@@ -248,13 +248,13 @@ public static class ProbabilityEngine
 		var low = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.PreviousRth.Low);
 		var any = high || low;
 
-		Add(stats, "P-18", "PH/PL TST", "76 %", any ? "DONE" : "NOT YET",
+		Add(stats, "P-18", "TEST PH/PL", "76 %", any ? "CUMPLIDO" : "PENDIENTE",
 			any ? DashboardTone.Bull : DashboardTone.Muted);
 
 		// P-19 is the contrary extreme: it needs one side already tested.
 		if (any)
 		{
-			Add(stats, "P-19", "OPP PH/PL", "11 %", high && low ? "DONE" : "NOT YET",
+			Add(stats, "P-19", "OPUESTO PH/PL", "11 %", high && low ? "CUMPLIDO" : "PENDIENTE",
 				high && low ? DashboardTone.Bull : DashboardTone.Muted);
 		}
 	}
@@ -271,7 +271,7 @@ public static class ProbabilityEngine
 			"P-22",
 			"HALF GAP",
 			"94 %",
-			snapshot.Gap.HalfGapReached ? "DONE" : "NOT YET",
+			snapshot.Gap.HalfGapReached ? "CUMPLIDO" : "PENDIENTE",
 			snapshot.Gap.HalfGapReached ? DashboardTone.Bull : DashboardTone.Muted);
 	}
 
