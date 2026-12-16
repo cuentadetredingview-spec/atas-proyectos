@@ -47,6 +47,7 @@ internal static class Program
 		HolidaySessionsAreIgnored();
 		MarketContextDirectRules();
 		TargetProjections();
+		ConditionalScenarioEngine();
 		ProbabilityBarsAndSpanishDashboard();
 		LabelLayoutAvoidsOverlap();
 		LongHistoryPerformance();
@@ -709,6 +710,16 @@ internal static class Program
 		&& a.Gap.FilledFraction == b.Gap.FilledFraction
 		&& a.OvernightSizeClass == b.OvernightSizeClass
 		&& a.InitialBalanceSizeClass == b.InitialBalanceSizeClass
+		&& a.OvernightFirstTouchBar == b.OvernightFirstTouchBar
+		&& a.OvernightHighTouchBar == b.OvernightHighTouchBar
+		&& a.OvernightLowTouchBar == b.OvernightLowTouchBar
+		&& a.PreviousFirstTouchBar == b.PreviousFirstTouchBar
+		&& a.PreviousHighTouchBar == b.PreviousHighTouchBar
+		&& a.PreviousLowTouchBar == b.PreviousLowTouchBar
+		&& a.InitialBalanceBreakUpBar == b.InitialBalanceBreakUpBar
+		&& a.InitialBalanceBreakDownBar == b.InitialBalanceBreakDownBar
+		&& a.InitialBalanceHighTestBar == b.InitialBalanceHighTestBar
+		&& a.InitialBalanceLowTestBar == b.InitialBalanceLowTestBar
 		&& a.BarMinutes == b.BarMinutes;
 
 	private static void RthValueArea()
@@ -1651,13 +1662,19 @@ internal static class Program
 		Check("overnight high projection uses the catalog figure",
 			onh.SourceId == "P-14" && onh.Probability == "97 %" && onh.Price == 20_020m);
 		Check("overnight high was reached", onh.IsReached);
-		Check("overnight low is still active",
-			projections.Any(item => item.Target == "ONL" && item.Price == 19_990m && item.State == ProjectionState.Active));
+		Check("overnight low switches to the contrary scenario",
+			projections.Any(item => item.Target == "ONL" && item.Price == 19_990m && item.SourceId == "P-15"
+				&& item.State == ProjectionState.NotApplicable && !item.HasProbability));
+		Check("overnight low no longer shows the initial figure",
+			projections.All(item => !(item.Target == "ONL" && item.Probability == "97 %")));
 		Check("primary projection starts at the rth open", onh.ActivationBar == snapshot.Rth.StartBar);
 
-		Check("ib extremes are projected with the catalog figure",
-			projections.Any(item => item.Target == "IBH" && item.SourceId == "P-16" && item.Probability == "96 %" && item.IsReached)
-			&& projections.Any(item => item.Target == "IBL" && item.Probability == "96 %"));
+		Check("ib high is reached with the catalog figure",
+			projections.Any(item => item.Target == "IBH" && item.SourceId == "P-16" && item.Probability == "96 %" && item.IsReached));
+		Check("ib low switches to the contrary scenario without the initial figure",
+			projections.Any(item => item.Target == "IBL" && item.SourceId == "P-17" && !item.HasProbability
+				&& item.State is ProjectionState.Discarded or ProjectionState.NotApplicable)
+			&& projections.All(item => !(item.Target == "IBL" && item.Probability == "96 %")));
 		Check("ib projections start after the ib closes",
 			projections.First(item => item.Target == "IBH").ActivationBar == snapshot.InitialBalance.EndBar);
 
@@ -1704,18 +1721,19 @@ internal static class Program
 
 		// Chart and dashboard share the same projections and states.
 		var sections = DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot, targets, stats, projections);
-		var block = sections.FirstOrDefault(section => section.Title == "PROYECCIONES ACTIVAS");
+		var block = sections.FirstOrDefault(section => section.Title == "PROBABILIDADES Y PROYECCIONES ACTIVAS");
 
 		Check("dashboard shows the active projections block", block is not null);
 		Check("the block warns that the figure is not a signal",
 			block!.Rows.Any(row => row.BadgeText == "NO ES SEÑAL"));
 
-		var projectionRows = block.Rows.Where(row => row.Label.StartsWith("P-") || row.Label.StartsWith("T-")).ToList();
+		var projectionRows = block.Rows.Where(row => row.Target.Length > 0).ToList();
 
 		Check("dashboard and chart share the same projections", projectionRows.Count == projections.Count);
-		Check("projection rows carry target price, probability and state",
+		Check("projection rows carry event, scenario, target, price, probability and state",
 			projections.All(item => projectionRows.Any(row =>
-				row.Label.EndsWith("→ " + item.Target)
+				row.Label == item.Event + " → " + item.Scenario
+				&& row.Target == item.Target
 				&& row.Value == DashboardBuilder.Price(item.Price)
 				&& row.Extra == item.Probability
 				&& row.BadgeText == item.StateLabel)));
@@ -1724,13 +1742,249 @@ internal static class Program
 			new DashboardOptions { ShowProjections = false }, "NQ", snapshot, targets, stats, projections);
 
 		Check("projections block can be hidden without removing targets",
-			withoutBlock.All(section => section.Title != "PROYECCIONES ACTIVAS")
+			withoutBlock.All(section => section.Title != "PROBABILIDADES Y PROYECCIONES ACTIVAS")
 			&& withoutBlock.Any(section => section.Title == "OBJETIVOS"));
 
 		var objectives = sections.First(section => section.Title == "OBJETIVOS");
 
 		Check("all original targets stay in the dashboard",
 			objectives.Rows.Count(row => !row.IsHeader && row.Label.Length > 0) == targets.Count);
+	}
+
+	/// <summary>
+	/// Conditional scenario engine (V4.4): after the first extreme is reached the
+	/// contrary one switches to the documented exhaustion figure (ONH/ONL 28 %,
+	/// IBH/IBL 21 % only with Open Auction + poor high/low, PH/PL 11 %). Filters,
+	/// states, event bars and the shared dashboard block are checked here.
+	/// </summary>
+	private static void ConditionalScenarioEngine()
+	{
+		// --- ONH reached first: ONL switches from 97 % to the contrary 28 %.
+		var overnight = Engine();
+		overnight.Apply(OvernightProfile(20_000m, 10m, 100m, 110m, 120m, 130m, 140m, 140m, 140m, 130m, 120m, 110m, 100m), 0);
+		FeedCandle(overnight, 1, new DateTime(2026, 3, 11, 9, 31, 0), 20_050m, 20_110m, 20_040m, 20_100m);
+
+		var onhFirst = overnight.Snapshot();
+		var onhProjections = ProjectionEngine.Build(onhFirst);
+		var onhStats = ProbabilityEngine.Build(onhFirst);
+
+		Check("balanced overnight of 100 points is normal", onhFirst.OvernightShape == ProfileShape.Balance && onhFirst.Overnight.Size == 100m);
+		Check("ONH touch bar is tracked", onhFirst.OvernightHighTouchBar == 1 && onhFirst.OvernightLowTouchBar == -1);
+		Check("ONH keeps the initial 97 % and is reached",
+			onhProjections.Any(item => item.Target == "ONH" && item.SourceId == "P-14" && item.Probability == "97 %" && item.IsReached));
+		Check("ONL switches to the contrary 28 % scenario",
+			onhProjections.Any(item => item.Target == "ONL" && item.SourceId == "P-15" && item.Probability == "28 %"
+				&& item.State == ProjectionState.Active && item.IsOpposite && item.Tier == ProjectionTier.Secondary));
+		Check("ONL no longer shows the initial 97 %",
+			onhProjections.All(item => !(item.Target == "ONL" && item.Probability == "97 %")));
+		Check("contrary scenario starts at the first extreme bar",
+			onhProjections.First(item => item.Target == "ONL").ActivationBar == onhFirst.OvernightHighTouchBar);
+		Check("P-15 is shown in the catalog with the same 28 %",
+			Has(onhStats, "P-15") && Stat(onhStats, "P-15").Value == "28 %");
+
+		// The dashboard block uses the same list and shows the bar.
+		var onhSections = DashboardBuilder.Build(new DashboardOptions(), "NQ", onhFirst, null, onhStats, onhProjections);
+		var onhBlock = onhSections.First(section => section.Title == "PROBABILIDADES Y PROYECCIONES ACTIVAS");
+		var onlRow = onhBlock.Rows.First(row => row.Target == "ONL");
+
+		Check("projection block title is the new one", onhBlock.Title == "PROBABILIDADES Y PROYECCIONES ACTIVAS");
+		Check("projection block shares every projection", onhBlock.Rows.Count(row => row.Target.Length > 0) == onhProjections.Count);
+		Check("contrary row carries event, scenario, target, price, probability and state",
+			onlRow.Label == "ALCANCE ONH → OVN OPUESTO" && onlRow.Target == "ONL"
+			&& onlRow.Value == DashboardBuilder.Price(onhFirst.Overnight.Low)
+			&& onlRow.Extra == "28 %" && onlRow.BadgeText == "ACTIVO");
+		Check("contrary row has a bar with 28 %", onlRow.HasBar && Math.Abs((onlRow.BarTo ?? 0) - 0.28) < 1e-9);
+
+		// ONL reached later: the contrary scenario becomes reached and keeps 28 %.
+		FeedCandle(overnight, 2, new DateTime(2026, 3, 11, 9, 32, 0), 20_050m, 20_060m, 19_990m, 20_000m);
+
+		var bothOvernight = ProjectionEngine.Build(overnight.Snapshot());
+
+		Check("ONL reached keeps the contrary 28 % and changes state",
+			bothOvernight.Any(item => item.Target == "ONL" && item.SourceId == "P-15" && item.Probability == "28 %" && item.IsReached));
+		Check("ONH stays reached with 97 %",
+			bothOvernight.Any(item => item.Target == "ONH" && item.SourceId == "P-14" && item.Probability == "97 %" && item.IsReached));
+		Check("both overnight extremes tested marks P-15 done",
+			Stat(ProbabilityEngine.Build(overnight.Snapshot()), "P-15").State == "CUMPLIDO");
+
+		// --- ONL reached first: ONH switches to the contrary 28 %.
+		var lowFirst = Engine();
+		lowFirst.Apply(OvernightProfile(20_000m, 10m, 100m, 110m, 120m, 130m, 140m, 140m, 140m, 130m, 120m, 110m, 100m), 0);
+		FeedCandle(lowFirst, 1, new DateTime(2026, 3, 11, 9, 31, 0), 20_050m, 20_060m, 19_990m, 20_000m);
+
+		var lowProjections = ProjectionEngine.Build(lowFirst.Snapshot());
+
+		Check("ONL reached first keeps 97 %",
+			lowProjections.Any(item => item.Target == "ONL" && item.SourceId == "P-14" && item.Probability == "97 %" && item.IsReached));
+		Check("ONH switches to the contrary 28 % scenario",
+			lowProjections.Any(item => item.Target == "ONH" && item.SourceId == "P-15" && item.Probability == "28 %" && item.State == ProjectionState.Active));
+		Check("ONH no longer shows the initial 97 %",
+			lowProjections.All(item => !(item.Target == "ONH" && item.Probability == "97 %")));
+
+		// --- OVN range filter: 612.50 points discards P-15; 125 points is accepted.
+		var huge = Engine();
+		huge.Apply(OvernightProfile(20_000m, 61.25m, 100m, 110m, 120m, 130m, 140m, 140m, 140m, 130m, 120m, 110m, 100m), 0);
+		FeedCandle(huge, 1, new DateTime(2026, 3, 11, 9, 31, 0), 20_300m, 20_700m, 20_100m, 20_650m);
+
+		var hugeSnapshot = huge.Snapshot();
+		var hugeProjections = ProjectionEngine.Build(hugeSnapshot);
+		var hugeStats = ProbabilityEngine.Build(hugeSnapshot);
+		var hugeOpposite = hugeProjections.First(item => item.Target == "ONL");
+
+		Check("612.50 point overnight is balanced but large",
+			hugeSnapshot.OvernightShape == ProfileShape.Balance && hugeSnapshot.Overnight.Size == 612.5m);
+		Check("612.50 point overnight discards the contrary scenario",
+			hugeOpposite.SourceId == "P-15" && hugeOpposite.State == ProjectionState.Discarded && !hugeOpposite.HasProbability);
+		Check("discarded scenario shows no initial or exhaustion figure",
+			hugeOpposite.Probability == ProjectionEngine.NotApplicableProbability && hugeOpposite.Probability != "97 %" && hugeOpposite.Probability != "28 %");
+		Check("discard note names the range and the filter",
+			hugeOpposite.Note.Contains("612.50") && hugeOpposite.Note.Contains("80–130"));
+		Check("discarded scenario is not drawn on the chart", !hugeOpposite.IsDrawn);
+		Check("P-15 is hidden from the catalog when the range filter fails", !Has(hugeStats, "P-15"));
+
+		var hugeSections = DashboardBuilder.Build(new DashboardOptions(), "NQ", hugeSnapshot, null, hugeStats, hugeProjections);
+		var hugeRow = hugeSections.First(section => section.Title == "PROBABILIDADES Y PROYECCIONES ACTIVAS")
+			.Rows.First(row => row.Target == "ONL");
+
+		Check("discarded row is marked DESCARTADO without a bar",
+			hugeRow.BadgeText == "DESCARTADO" && hugeRow.Extra == "NO APLICA" && !hugeRow.HasBar);
+		Check("discarded row carries the reason", hugeRow.Note.Contains("612.50"));
+
+		var accepted = Engine();
+		accepted.Apply(OvernightProfile(20_000m, 12.5m, 100m, 110m, 120m, 130m, 140m, 140m, 140m, 130m, 120m, 110m, 100m), 0);
+		FeedCandle(accepted, 1, new DateTime(2026, 3, 11, 9, 31, 0), 20_060m, 20_130m, 20_050m, 20_120m);
+
+		var acceptedSnapshot = accepted.Snapshot();
+		var acceptedProjections = ProjectionEngine.Build(acceptedSnapshot);
+
+		Check("125 point overnight is above normal but inside the 80-130 filter",
+			acceptedSnapshot.OvernightSizeClass == RangeSizeClass.AboveNormal && acceptedSnapshot.Overnight.Size == 125m);
+		Check("125 point overnight keeps the contrary 28 % scenario",
+			acceptedProjections.Any(item => item.Target == "ONL" && item.SourceId == "P-15" && item.Probability == "28 %" && item.State == ProjectionState.Active));
+		Check("P-15 is shown for the 125 point overnight", Has(ProbabilityEngine.Build(acceptedSnapshot), "P-15"));
+
+		// --- PH/PL: after PH the contrary PL switches from 76 % to 11 %.
+		var previous = Engine();
+		var previousBar = 0;
+		FeedCandle(previous, previousBar++, new DateTime(2026, 3, 10, 9, 31, 0), 20_000m, 20_100m, 19_900m, 20_000m);
+		FeedCandle(previous, previousBar++, new DateTime(2026, 3, 10, 15, 59, 0), 20_000m, 20_050m, 19_950m, 20_000m);
+		FeedCandle(previous, previousBar++, new DateTime(2026, 3, 10, 19, 0, 0), 20_005m, 20_020m, 19_990m, 20_005m);
+		FeedCandle(previous, previousBar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_000m, 20_110m, 19_995m, 20_100m);
+
+		var phSnapshot = previous.Snapshot();
+		var phProjections = ProjectionEngine.Build(phSnapshot);
+
+		Check("PH touch bar is tracked", phSnapshot.PreviousHighTouchBar == 3 && phSnapshot.PreviousLowTouchBar == -1);
+		Check("PH keeps the initial 76 % and is reached",
+			phProjections.Any(item => item.Target == "PH" && item.SourceId == "P-18" && item.Probability == "76 %" && item.IsReached));
+		Check("PL switches to the contrary 11 % scenario",
+			phProjections.Any(item => item.Target == "PL" && item.SourceId == "P-19" && item.Probability == "11 %"
+				&& item.State == ProjectionState.Active && item.IsOpposite));
+		Check("PL no longer shows the initial 76 %",
+			phProjections.All(item => !(item.Target == "PL" && item.Probability == "76 %")));
+		Check("contrary PH/PL scenario starts at the first extreme bar",
+			phProjections.First(item => item.Target == "PL").ActivationBar == phSnapshot.PreviousHighTouchBar);
+
+		FeedCandle(previous, previousBar++, new DateTime(2026, 3, 11, 9, 32, 0), 20_050m, 20_060m, 19_890m, 19_900m);
+
+		var bothPrevious = ProjectionEngine.Build(previous.Snapshot());
+
+		Check("PL reached keeps the contrary 11 % and changes state",
+			bothPrevious.Any(item => item.Target == "PL" && item.SourceId == "P-19" && item.Probability == "11 %" && item.IsReached));
+		Check("PH stays reached with 76 %",
+			bothPrevious.Any(item => item.Target == "PH" && item.SourceId == "P-18" && item.Probability == "76 %" && item.IsReached));
+
+		// --- IB: P-16 is tested after the first hour; the contrary P-17 never shows 96 %.
+		var drive = Engine();
+		var driveBar = 0;
+		FeedCandle(drive, driveBar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_120m, 19_995m, 20_115m);
+		FeedCandle(drive, driveBar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_115m, 20_180m, 20_110m, 20_175m);
+		FeedCandle(drive, driveBar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_170m, 20_175m, 20_100m, 20_150m);
+
+		var ibClosed = drive.Snapshot();
+		var ibClosedProjections = ProjectionEngine.Build(ibClosed);
+
+		Check("IB closed without a touch keeps both P-16 figures",
+			ibClosed.InitialBalance.IsComplete && ibClosed.InitialBalanceHighTestBar == -1 && ibClosed.InitialBalanceLowTestBar == -1
+			&& ibClosedProjections.Any(item => item.Target == "IBH" && item.SourceId == "P-16" && item.Probability == "96 %" && item.State == ProjectionState.Active)
+			&& ibClosedProjections.Any(item => item.Target == "IBL" && item.SourceId == "P-16" && item.Probability == "96 %" && item.State == ProjectionState.Active));
+		Check("P-16 waits until an IB extreme is tested after the first hour",
+			Stat(ProbabilityEngine.Build(ibClosed), "P-16").State == "PENDIENTE");
+
+		FeedCandle(drive, driveBar++, new DateTime(2026, 3, 11, 11, 0, 0), 20_150m, 20_190m, 20_160m, 20_180m);
+
+		var ibTouched = drive.Snapshot();
+		var ibTouchedProjections = ProjectionEngine.Build(ibTouched);
+		var ibOpposite = ibTouchedProjections.First(item => item.Target == "IBL");
+
+		Check("IBH reached after the first hour keeps 96 %",
+			ibTouchedProjections.Any(item => item.Target == "IBH" && item.SourceId == "P-16" && item.Probability == "96 %" && item.IsReached));
+		Check("P-16 is done after the post-IB touch",
+			Stat(ProbabilityEngine.Build(ibTouched), "P-16").State == "CUMPLIDO");
+		Check("IBL switches to P-17 without the initial 96 %",
+			ibOpposite.SourceId == "P-17" && !ibOpposite.HasProbability && ibOpposite.Probability != "96 %"
+			&& ibOpposite.State == ProjectionState.Discarded && ibOpposite.Note == "REQUIERE OPEN AUCTION");
+		Check("P-17 never shows 21 % while R-12 is missing",
+			ibTouchedProjections.All(item => item.SourceId != "P-17" || item.Probability != "21 %"));
+
+		var auction = Engine();
+		var auctionBar = 0;
+		FeedCandle(auction, auctionBar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_060m, 19_960m, 20_020m);
+		FeedCandle(auction, auctionBar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_020m, 20_040m, 19_980m, 20_000m);
+		FeedCandle(auction, auctionBar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_000m, 20_020m, 19_980m, 20_010m);
+		FeedCandle(auction, auctionBar++, new DateTime(2026, 3, 11, 11, 0, 0), 20_010m, 20_070m, 20_000m, 20_060m);
+
+		var auctionSnapshot = auction.Snapshot();
+		var auctionOpposite = ProjectionEngine.Build(auctionSnapshot).First(item => item.Target == "IBL");
+
+		Check("open auction is classified for the IB contrary scenario", auctionSnapshot.OpeningType == OpeningType.OpenAuction);
+		Check("open auction still needs poor high/low (R-12): NO APLICABLE",
+			auctionOpposite.SourceId == "P-17" && auctionOpposite.State == ProjectionState.NotApplicable
+			&& auctionOpposite.Note.Contains("R-12") && !auctionOpposite.HasProbability);
+
+		// --- ORB break has no rule: no projection is created.
+		var orb = Engine();
+		var orbBar = 0;
+		FeedCandle(orb, orbBar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_040m, 19_960m, 20_000m);
+		FeedCandle(orb, orbBar++, new DateTime(2026, 3, 11, 9, 45, 0), 20_000m, 20_080m, 19_920m, 20_070m);
+
+		var orbProjections = ProjectionEngine.Build(orb.Snapshot());
+
+		Check("ORB break creates no projection",
+			orbProjections.All(item => item.Target != "ORBH" && item.Target != "ORBL" && !item.Event.Contains("ORB") && !item.Scenario.Contains("ORB")));
+
+		// --- IB break down: T-01 extensions start at the break bar.
+		var down = Engine();
+		var downBar = 0;
+		FeedCandle(down, downBar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_060m, 19_990m, 20_050m);
+		FeedCandle(down, downBar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_050m, 20_100m, 20_040m, 20_060m);
+		FeedCandle(down, downBar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_060m, 20_090m, 20_020m, 20_070m);
+		FeedCandle(down, downBar++, new DateTime(2026, 3, 11, 11, 0, 0), 20_070m, 20_070m, 19_950m, 19_960m);
+
+		var downSnapshot = down.Snapshot();
+		var downTargets = TargetEngine.BuildExtensions(downSnapshot, 0.25m, ExtensionAnchor.BrokenExtreme);
+		var downProjections = ProjectionEngine.Build(downSnapshot, downTargets);
+		var downExtensions = downProjections.Where(item => item.SourceId == "T-01").ToList();
+
+		Check("IB break down projects four extensions", downExtensions.Count == 4);
+		Check("IB break down extensions start at the break bar",
+			downExtensions.All(item => item.Event == "RUPTURA IBL" && item.ActivationBar == downSnapshot.InitialBalanceBreakDownBar));
+		Check("IB break down extension prices are the targets",
+			downExtensions.Select(item => item.Price).SequenceEqual(new[] { 19_935m, 19_880m, 19_825m, 19_770m }));
+		Check("IB break down extensions have no probability (T-06)",
+			downExtensions.All(item => !item.HasProbability && item.Probability == ProjectionEngine.NoProbability));
+
+		// --- States: no invalidation rule exists; discarded scenarios are not drawn.
+		Check("no projection is invalidated without a written rule",
+			onhProjections.Concat(hugeProjections).Concat(phProjections).Concat(ibTouchedProjections)
+				.All(item => item.State != ProjectionState.Invalidated));
+		Check("discarded and not applicable scenarios are not drawn",
+			onhProjections.Concat(hugeProjections).Concat(phProjections).Concat(ibTouchedProjections)
+				.Where(item => item.State is ProjectionState.Discarded or ProjectionState.NotApplicable)
+				.All(item => !item.IsDrawn));
+		Check("reached projections stay drawn",
+			onhProjections.Concat(phProjections).Concat(ibTouchedProjections)
+				.Where(item => item.IsReached).All(item => item.IsDrawn));
 	}
 
 	/// <summary>
@@ -1780,7 +2034,7 @@ internal static class Program
 			DashboardBuilder.TryParseFraction("45 % EST", out var estLow, out var estHigh) && estLow == 0.45 && estHigh == 0.45);
 		Check("percentage parser ignores empty text", !DashboardBuilder.TryParseFraction(string.Empty, out _, out _));
 		Check("no projections block without projections",
-			sections.All(section => section.Title != "PROYECCIONES ACTIVAS"));
+			sections.All(section => section.Title != "PROBABILIDADES Y PROYECCIONES ACTIVAS"));
 
 		var rows = sections.SelectMany(section => section.Rows).ToList();
 		var labels = rows.Select(row => row.Label).ToList();

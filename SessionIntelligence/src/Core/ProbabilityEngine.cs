@@ -58,7 +58,7 @@ public static class ProbabilityEngine
 	/// <summary>Fixture text of the unverified marker required by the course rules.</summary>
 	public const string NotVerified = "NO VERIFICADO";
 
-	public static List<CourseStat> Build(SessionSnapshot snapshot)
+	public static List<CourseStat> Build(SessionSnapshot snapshot, SessionSpec? spec = null)
 	{
 		var stats = new List<CourseStat>();
 
@@ -68,7 +68,7 @@ public static class ProbabilityEngine
 
 		AddOpening(snapshot, stats);
 		AddOpeningType(snapshot, stats);
-		AddInventory(snapshot, stats);
+		AddInventory(snapshot, stats, spec ?? SessionSpec.Default);
 		AddExtremes(snapshot, stats);
 		AddGap(snapshot, stats);
 
@@ -187,15 +187,17 @@ public static class ProbabilityEngine
 
 	// ---------------------------------------------------------------- inventory
 
-	private static void AddInventory(SessionSnapshot snapshot, List<CourseStat> stats)
+	private static void AddInventory(SessionSnapshot snapshot, List<CourseStat> stats, SessionSpec spec)
 	{
 		switch (snapshot.OvernightShape)
 		{
 			case ProfileShape.Balance:
 				Add(stats, "P-04", "OVN BALANCE", "75 %");
 
-				// P-15 only speaks about a balanced overnight of a normal size.
-				if (snapshot.OvernightSizeClass == RangeSizeClass.Normal && snapshot.Overnight.IsComplete)
+				// P-15: balanced overnight and range 80-120 points (maximum 130).
+				if (snapshot.Overnight.IsComplete
+					&& snapshot.Overnight.Size >= spec.OvernightNormalMin
+					&& snapshot.Overnight.Size <= spec.OvernightExceptional)
 				{
 					var both = BothOvernightExtremesTested(snapshot);
 
@@ -225,8 +227,7 @@ public static class ProbabilityEngine
 	{
 		if (snapshot.Overnight.IsFormed && snapshot.Overnight.IsComplete)
 		{
-			var tested = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.High)
-				|| Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.Low);
+			var tested = snapshot.OvernightHighTouchBar >= 0 || snapshot.OvernightLowTouchBar >= 0;
 
 			Add(stats, "P-14", "TEST EXT. OVN", "97 %", tested ? "CUMPLIDO" : "PENDIENTE",
 				tested ? DashboardTone.Bull : DashboardTone.Muted);
@@ -234,8 +235,8 @@ public static class ProbabilityEngine
 
 		if (snapshot.InitialBalance.IsFormed && snapshot.InitialBalance.IsComplete)
 		{
-			var tested = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.InitialBalance.High)
-				|| Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.InitialBalance.Low);
+			// P-16 speaks about testing an IB extreme after the first hour closed.
+			var tested = snapshot.InitialBalanceHighTestBar >= 0 || snapshot.InitialBalanceLowTestBar >= 0;
 
 			Add(stats, "P-16", "TEST EXT. IB", "96 %", tested ? "CUMPLIDO" : "PENDIENTE",
 				tested ? DashboardTone.Bull : DashboardTone.Muted);
@@ -244,8 +245,8 @@ public static class ProbabilityEngine
 		if (!snapshot.PreviousRth.IsFormed)
 			return;
 
-		var high = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.PreviousRth.High);
-		var low = Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.PreviousRth.Low);
+		var high = snapshot.PreviousHighTouchBar >= 0;
+		var low = snapshot.PreviousLowTouchBar >= 0;
 		var any = high || low;
 
 		Add(stats, "P-18", "TEST PH/PL", "76 %", any ? "CUMPLIDO" : "PENDIENTE",
@@ -278,8 +279,7 @@ public static class ProbabilityEngine
 	// ------------------------------------------------------------------ helpers
 
 	private static bool BothOvernightExtremesTested(SessionSnapshot snapshot) =>
-		Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.High)
-		&& Touched(snapshot.Rth.High, snapshot.Rth.Low, snapshot.Overnight.Low);
+		snapshot.OvernightHighTouchBar >= 0 && snapshot.OvernightLowTouchBar >= 0;
 
 	/// <summary>The RTH range reached the level at some point.</summary>
 	private static bool Touched(decimal high, decimal low, decimal level) =>

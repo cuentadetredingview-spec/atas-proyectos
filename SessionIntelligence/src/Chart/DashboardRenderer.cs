@@ -17,11 +17,11 @@ public sealed class DashboardRenderer
 {
 	private const int Margin = 10;
 	private const int PanelPad = 8;
-	private const int CardPad = 7;
-	private const int ModuleGap = 6;
-	private const int RowGap = 2;
-	private const int ColumnGap = 12;
-	private const int BadgePad = 6;
+	private const int CardPad = 6;
+	private const int ModuleGap = 8;
+	private const int RowGap = 3;
+	private const int ColumnGap = 16;
+	private const int BadgePad = 5;
 	private const int BarHeight = 3;
 
 	private readonly Dictionary<int, RenderFont> _fonts = new();
@@ -45,17 +45,29 @@ public sealed class DashboardRenderer
 		var titleFont = GetFont(baseSize + 2.0f, bold: true);
 		var sectionFont = GetFont(baseSize + 0.4f, bold: true);
 		var badgeFont = GetFont(Math.Max(6.5f, baseSize - 0.5f), bold: true);
+		var noteFont = GetFont(Math.Max(6.5f, baseSize - 1.0f), bold: false);
 
 		var lineHeight = Math.Max(14, (int)Math.Ceiling(baseSize * 2.15f));
 		var headerHeight = Math.Max(12, lineHeight - 4);
 		var barRowExtra = 2 + BarHeight;
+		var noteHeight = Math.Max(10, (int)Math.Ceiling(baseSize * 1.35f));
 
-		int RowHeight(DashboardRow row) => row.IsHeader
-			? headerHeight
-			: row.HasBar ? lineHeight + barRowExtra : lineHeight;
+		int RowHeight(DashboardRow row)
+		{
+			if (row.IsHeader)
+				return headerHeight;
+
+			var height = row.HasBar ? lineHeight + barRowExtra : lineHeight;
+
+			if (row.HasNote)
+				height += noteHeight;
+
+			return height;
+		}
 
 		// ---- measure columns
 		var labelWidth = 0;
+		var targetWidth = 0;
 		var valueWidth = 0;
 		var valueBadgeWidth = 0;
 		var extraWidth = 0;
@@ -66,6 +78,7 @@ public sealed class DashboardRenderer
 			foreach (var row in section.Rows)
 			{
 				labelWidth = Math.Max(labelWidth, Measure(context, row.Label, body));
+				targetWidth = Math.Max(targetWidth, Measure(context, row.Target, body));
 
 				if (string.IsNullOrEmpty(row.Value))
 				{
@@ -77,7 +90,7 @@ public sealed class DashboardRenderer
 				}
 				else
 				{
-					valueWidth = Math.Max(valueWidth, Measure(context, row.Value, body));
+					valueWidth = Math.Max(valueWidth, Measure(context, row.Value, bodyBold));
 				}
 
 				extraWidth = Math.Max(extraWidth, Measure(context, row.Extra, body));
@@ -94,6 +107,7 @@ public sealed class DashboardRenderer
 		var titleWidth = Measure(context, title, titleFont);
 
 		var columnsWidth = labelWidth
+			+ (targetWidth > 0 ? ColumnGap + targetWidth : 0)
 			+ (valueColumn > 0 ? ColumnGap + valueColumn : 0)
 			+ (extraWidth > 0 ? ColumnGap + extraWidth : 0)
 			+ (badgeWidth > 0 ? ColumnGap + badgeWidth : 0);
@@ -140,22 +154,21 @@ public sealed class DashboardRenderer
 		var contentRight = left + width - PanelPad - CardPad;
 		var availableWidth = Math.Max(60, contentRight - contentLeft);
 
-		var fixedColumns = (valueColumn > 0 ? ColumnGap + valueColumn : 0)
+		var fixedColumns = (targetWidth > 0 ? ColumnGap + targetWidth : 0)
+			+ (valueColumn > 0 ? ColumnGap + valueColumn : 0)
 			+ (extraWidth > 0 ? ColumnGap + extraWidth : 0)
 			+ (badgeWidth > 0 ? ColumnGap + badgeWidth : 0);
 		var labelMaxWidth = Math.Max(40, availableWidth - fixedColumns);
 
-		var valueRight = contentRight
-			- (badgeWidth > 0 ? badgeWidth + ColumnGap : 0)
-			- (extraWidth > 0 ? extraWidth + ColumnGap : 0);
-		var extraRight = contentRight - (badgeWidth > 0 ? badgeWidth + ColumnGap : 0);
 		var badgeRight = contentRight;
+		var extraRight = contentRight - (badgeWidth > 0 ? badgeWidth + ColumnGap : 0);
+		var valueRight = extraRight - (extraWidth > 0 ? extraWidth + ColumnGap : 0);
+		var targetRight = valueRight - (valueColumn > 0 ? valueColumn + ColumnGap : 0);
 
 		var y = top + PanelPad;
 
 		context.DrawString(title, titleFont, TextPrimary, contentLeft, y);
 		y += titleHeight - 3;
-		context.DrawLine(GetPen(Divider, 1f), contentLeft, y, contentRight, y);
 		y += 3;
 
 		for (var i = 0; i < sections.Count; i++)
@@ -188,15 +201,18 @@ public sealed class DashboardRenderer
 					rowY,
 					rowHeight,
 					lineHeight,
+					noteHeight,
 					contentLeft,
 					contentRight,
+					targetRight,
 					valueRight,
 					extraRight,
 					badgeRight,
 					labelMaxWidth,
 					body,
 					bodyBold,
-					badgeFont);
+					badgeFont,
+					noteFont);
 
 				rowY += rowHeight + RowGap;
 			}
@@ -211,23 +227,28 @@ public sealed class DashboardRenderer
 		int rowY,
 		int rowHeight,
 		int lineHeight,
+		int noteHeight,
 		int contentLeft,
 		int contentRight,
+		int targetRight,
 		int valueRight,
 		int extraRight,
 		int badgeRight,
 		int labelMaxWidth,
 		RenderFont body,
 		RenderFont bodyBold,
-		RenderFont badgeFont)
+		RenderFont badgeFont,
+		RenderFont noteFont)
 	{
 		var label = Fit(context, row.Label, body, labelMaxWidth);
+		var target = Fit(context, row.Target, body, labelMaxWidth);
 
 		if (row.IsHeader)
 		{
 			if (label.Length > 0)
 				context.DrawString(label, bodyBold, HeaderColor, contentLeft, rowY);
 
+			DrawRight(context, target, body, HeaderColor, targetRight, rowY);
 			DrawRight(context, row.Value, body, HeaderColor, valueRight, rowY);
 			DrawRight(context, row.Extra, body, HeaderColor, extraRight, rowY);
 
@@ -237,12 +258,21 @@ public sealed class DashboardRenderer
 		if (label.Length > 0)
 			context.DrawString(label, body, LabelColor, contentLeft, rowY);
 
+		if (row.HasNote)
+		{
+			var note = Fit(context, row.Note, noteFont, labelMaxWidth);
+			context.DrawString(note, noteFont, TextSecondary, contentLeft, rowY + lineHeight - 1);
+		}
+
+		if (target.Length > 0)
+			DrawRight(context, target, body, TextSecondary, targetRight, rowY);
+
 		if (row.Value.Length > 0)
 		{
 			if (row.ValueIsBadge)
 				DrawBadge(context, row.Value, badgeFont, row.Tone, valueRight, rowY, lineHeight, rightAligned: true);
 			else
-				DrawRight(context, row.Value, body, ToneColor(row.Tone), valueRight, rowY);
+				DrawRight(context, row.Value, bodyBold, ToneColor(row.Tone), valueRight, rowY);
 		}
 
 		if (row.Extra.Length > 0)
@@ -257,7 +287,7 @@ public sealed class DashboardRenderer
 		if (!row.HasBar)
 			return;
 
-		var barTop = rowY + lineHeight + 2;
+		var barTop = rowY + lineHeight + (row.HasNote ? noteHeight : 0) + 2;
 		var barWidth = Math.Max(1, contentRight - contentLeft);
 		var track = new Rectangle(contentLeft, barTop, barWidth, BarHeight);
 
@@ -303,7 +333,7 @@ public sealed class DashboardRenderer
 			return;
 
 		var badgeWidth = size.Width + BadgePad * 2;
-		var badgeHeight = Math.Max(size.Height + 3, lineHeight - 5);
+		var badgeHeight = Math.Max(size.Height + 2, lineHeight - 7);
 		var x = rightAligned ? right - badgeWidth : right;
 		var y = rowY + Math.Max(0, (lineHeight - badgeHeight) / 2);
 		var rect = new Rectangle(x, y, badgeWidth, badgeHeight);
@@ -407,12 +437,11 @@ public sealed class DashboardRenderer
 	private static readonly Color CardBackground = Color.FromArgb(238, 0x19, 0x1F, 0x2B);
 	private static readonly Color PanelBorder = Color.FromArgb(255, 0x2A, 0x33, 0x45);
 	private static readonly Color CardBorder = Color.FromArgb(255, 0x22, 0x2A, 0x3A);
-	private static readonly Color Divider = Color.FromArgb(60, 0x2A, 0x33, 0x45);
 	private static readonly Color BarTrack = Color.FromArgb(255, 0x23, 0x2B, 0x3A);
 	private static readonly Color TextPrimary = Color.FromArgb(0xE8, 0xED, 0xF5);
 	private static readonly Color TextSecondary = Color.FromArgb(0x87, 0x92, 0xA5);
 	private static readonly Color HeaderColor = Color.FromArgb(0x87, 0x92, 0xA5);
-	private static readonly Color LabelColor = Color.FromArgb(0x9A, 0xA5, 0xB8);
+	private static readonly Color LabelColor = Color.FromArgb(0xA7, 0xB2, 0xC4);
 	private static readonly Color Bull = Color.FromArgb(0x20, 0xC9, 0x97);
 	private static readonly Color Bear = Color.FromArgb(0xF0, 0x5B, 0x70);
 	private static readonly Color Warn = Color.FromArgb(0xE5, 0xB8, 0x5C);

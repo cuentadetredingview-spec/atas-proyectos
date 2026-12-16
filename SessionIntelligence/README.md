@@ -7,8 +7,9 @@ Proyecto en curso, por versiones. **Esta entrega es la V3 más la primera parte 
 sesiones, rangos, niveles, dibujo, value area del RTH, targets manuales, Half GAP, motor
 de probabilidades del curso, tipos de apertura, fase (inside bar / One Time Framing),
 Normal Day, las cifras P-07, P-08 y P-09, las extensiones del IB (T-01), las
-**proyecciones dinámicas** sobre el gráfico y el **rediseño visual** del panel y de las
-etiquetas, todo en español.
+**proyecciones dinámicas** sobre el gráfico, el **motor de escenarios condicionales**
+(extremos contrarios 97→28 / 96→21 / 76→11, filtros y estados) y el **rediseño visual**
+del panel y de las etiquetas, todo en español.
 
 ## Estado por versiones
 
@@ -20,8 +21,10 @@ etiquetas, todo en español.
 | **V3** | Motor de probabilidades: las cifras del catálogo que aplican al contexto, con marca `REFERENCIA DEL CURSO — NO VERIFICADO` y estado `CUMPLIDO` / `PENDIENTE`; POC/VAH/VAL del día anterior | **hecho** |
 | **V4 parcial** | Tipos de apertura (Open Drive, ORR, Open Auction), fase (inside bar / OTF), Normal Day y cifras P-07/P-08/P-09 en el dashboard | **hecho** |
 | **V4.2** | Extensión del IB (T-01): 50, 100, 150 y 200 % del rango del IB después de romperlo, con anclaje configurable (extremo roto por defecto), como targets automáticos | **hecho** |
-| **V4.3** | Proyecciones dinámicas: eventos ya definidos (extremos OVN/IB/PH/PL, Half GAP, cierre/POC previo y ruptura del IB) proyectan su objetivo y su probabilidad del catálogo; bloque `PROYECCIONES ACTIVAS` y líneas en el gráfico | **hecho** |
+| **V4.3** | Proyecciones dinámicas: eventos ya definidos (extremos OVN/IB/PH/PL, Half GAP, cierre/POC previo y ruptura del IB) proyectan su objetivo y su probabilidad del catálogo; bloque de proyecciones (hoy `PROBABILIDADES Y PROYECCIONES ACTIVAS`) y líneas en el gráfico | **hecho** |
 | **UI 1.5** | Rediseño institucional del panel (tarjetas, jerarquía, insignias, barras de probabilidad, todo en español) y etiquetas del gráfico en una columna a la derecha sin superposiciones | **hecho** |
+| **V4.4** | Motor de escenarios condicionales: al alcanzar un extremo el contrario pasa a la cifra de agotamiento (ONH/ONL 97→28 %, IBH/IBL 96→21 % pendiente de R-12, PH/PL 76→11 %), filtro OVN 80–130, estados `ACTIVO`/`ALCANZADO`/`DESCARTADO`/`NO APLICABLE`, bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS` | **hecho** |
+| **UI 1.6** | Etiquetas de proyección en dos líneas, columna separada de las de niveles con línea guía, proyecciones secundarias más discretas, sombreado OVN suave y columnas del panel más separadas | **hecho** |
 | V4 (resto) | Normal Variation Day, Neutral Day, extensión del IB por escenario | pendiente |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
 
@@ -63,11 +66,12 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-365 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+418 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
 value area del RTH, targets manuales, por niveles y extensiones del IB, Half GAP, motor de probabilidades,
 POC del día anterior, tipos de apertura, One Time Framing, fase, Normal Day, festivos
 y cierres tempranos, línea de diagnóstico, dashboard en español con barras de
-probabilidad, proyecciones dinámicas (evento, objetivo, probabilidad y estado),
+probabilidad, proyecciones dinámicas (evento, escenario, objetivo, probabilidad y estado),
+motor condicional de extremos contrarios, filtros de rango y estados,
 colocación de etiquetas sin solape, relleno desde la barra 0 y cinco sesiones completas.
 
 ## Instalar sin compilar (DLL listo)
@@ -100,8 +104,8 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.15.656 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.15.656`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.5.0.0, 112 640 bytes.
-**SHA-256:** `231abccb97b228937a50b32201e2ef79837003c1521c07f5fa7a6b48564a8e98`
+**Versión del archivo:** 1.6.0.0, 122 368 bytes.
+**SHA-256:** `af1cb71f629b650016effac87354a77eb51ce7cff0950382bcfd14a59c4fb38a`
 
 La compilación es reproducible: dos compilaciones limpias del mismo código dan el
 mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).
@@ -136,7 +140,7 @@ Los nombres de los ajustes se muestran en español; el valor guardado por ATAS n
 | Gráfico | Mostrar proyecciones en el gráfico | sí |
 | Gráfico | Mostrar puntos medios / etiquetas | no / sí |
 | Gráfico | Extensión de niveles | SessionEnd |
-| Gráfico | Opacidad de relleno / grosor de línea / letra de etiquetas | 14 / 1 / 8 |
+| Gráfico | Opacidad de relleno / opacidad de relleno OVN / grosor de línea / letra de etiquetas | 14 / 6 / 1 / 8 |
 | Gráfico | Colores OVN / IB / ORB / día anterior | gris azulado / azul / violeta / gris |
 | Gráfico | Colores área de valor / GAP / objetivos / alcanzado | ámbar / verde azulado / ámbar / gris |
 | Objetivos | Objetivo 1–3 precio (0 = apagado) | 0 |

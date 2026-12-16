@@ -132,14 +132,32 @@ public sealed class SessionSnapshot
 	/// <summary>RTH bar where the range first touched ONH or ONL.</summary>
 	public int OvernightFirstTouchBar { get; init; } = -1;
 
+	/// <summary>RTH bar where the range first touched ONH.</summary>
+	public int OvernightHighTouchBar { get; init; } = -1;
+
+	/// <summary>RTH bar where the range first touched ONL.</summary>
+	public int OvernightLowTouchBar { get; init; } = -1;
+
 	/// <summary>RTH bar where the range first touched PH or PL.</summary>
 	public int PreviousFirstTouchBar { get; init; } = -1;
+
+	/// <summary>RTH bar where the range first touched PH.</summary>
+	public int PreviousHighTouchBar { get; init; } = -1;
+
+	/// <summary>RTH bar where the range first touched PL.</summary>
+	public int PreviousLowTouchBar { get; init; } = -1;
 
 	/// <summary>RTH bar where the range first broke the IB high after the IB closed.</summary>
 	public int InitialBalanceBreakUpBar { get; init; } = -1;
 
 	/// <summary>RTH bar where the range first broke the IB low after the IB closed.</summary>
 	public int InitialBalanceBreakDownBar { get; init; } = -1;
+
+	/// <summary>First bar after the IB closed that reached the IB high (P-16).</summary>
+	public int InitialBalanceHighTestBar { get; init; } = -1;
+
+	/// <summary>First bar after the IB closed that reached the IB low (P-16).</summary>
+	public int InitialBalanceLowTestBar { get; init; } = -1;
 
 	public decimal? OvernightMidpoint => Overnight.IsFormed ? Overnight.Midpoint : null;
 	public decimal? InitialBalanceMidpoint => InitialBalance.IsFormed ? InitialBalance.Midpoint : null;

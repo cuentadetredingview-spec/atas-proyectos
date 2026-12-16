@@ -1,7 +1,7 @@
 # 00 — Arquitectura
 
 **Proyecto:** SESSION INTELLIGENCE — ATAS
-**Versión del documento:** 5 (V4 parcial, T-01, proyecciones y rediseño visual 1.5)
+**Versión del documento:** 6 (V4 parcial, T-01, motor condicional V4.4, proyecciones y UI 1.6)
 **Entorno verificado:** ATAS X instalado en `C:\Program Files\ATAS X` (ensamblados del 28-oct), .NET SDK 10.0.405.
 
 ## 1. Regla de oro
@@ -9,7 +9,7 @@
 La lógica no conoce la plataforma. Todo cálculo de sesiones, rangos, perfiles y
 texto del dashboard vive en `src/Core` y no usa ningún tipo de ATAS. Solo
 `src/Chart` y la clase del indicador tocan ATAS. Esto permite probar las reglas
-en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 365 comprobaciones).
+en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 418 comprobaciones).
 
 ## 2. Módulos
 
@@ -21,11 +21,11 @@ El diseño del prompt (§2) se reparte así:
 | B. Level Engine | **V1 parcial** (OVN, IB, ORB, PH/PL/PC, POC*) | `src/Core/SessionEngine.cs` + `src/Chart/ChartProjection.cs` |
 | C. Market Context Engine | V1 mínimo (sesión, apertura dentro/fuera, inventario OVN) + V4 parcial (tipo de apertura, OTF, fase inside bar, Normal Day) | `src/Core/ProfileClassifier.cs`, `MarketContextEngine.cs`, `DashboardBuilder.cs` |
 | D. Probability Engine | V3: `ProbabilityEngine` lee el snapshot y devuelve las cifras del catálogo que aplican. Sin ATAS, sin estado | hecho |
-| E. Scenario Engine | V4 | — |
+| E. Scenario Engine | **V4.4 parcial**: eventos → escenario → probabilidad → objetivo; transiciones ONH/ONL 97→28, IBH/IBL 96→21 (bloqueada por R-12), PH/PL 76→11; filtros y estados | `src/Core/ProjectionEngine.cs` |
 | F. Target Engine | V2 (manuales y por niveles) / V4.2 (extensiones del IB, T-01). Por escenario: pendiente | `src/Core/TargetEngine.cs` |
-| F.2 Projection Engine | **V4.3 hecho**: eventos definidos → objetivo + probabilidad del catálogo + estado; sin asociaciones inventadas | `src/Core/ProjectionEngine.cs` |
-| G. Chart Projection Engine | **1.5**: rectángulos, líneas finas, proyecciones y columna de etiquetas a la derecha sin solape | `src/Chart/ChartProjection.cs`, `ChartOptions.cs`, `src/Core/LabelLayout.cs` |
-| H. Dashboard Engine | **1.5**: panel modular en español, tarjetas, insignias, barras de probabilidad y proyecciones; texto en Core, dibujo en Chart | `src/Core/DashboardBuilder.cs`, `DashboardModel.cs`, `src/Chart/DashboardRenderer.cs` |
+| F.2 Projection Engine | **V4.4 hecho**: eventos definidos → escenario + objetivo + probabilidad del catálogo + estado; sin asociaciones inventadas | `src/Core/ProjectionEngine.cs` |
+| G. Chart Projection Engine | **1.6**: rectángulos, líneas finas, proyecciones y dos columnas de etiquetas (niveles y proyecciones) con línea guía | `src/Chart/ChartProjection.cs`, `ChartOptions.cs`, `src/Core/LabelLayout.cs` |
+| H. Dashboard Engine | **1.6**: panel modular en español, tarjetas, insignias, barras de probabilidad y bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS`; texto en Core, dibujo en Chart | `src/Core/DashboardBuilder.cs`, `DashboardModel.cs`, `src/Chart/DashboardRenderer.cs` |
 | I. Configuration Engine | **V1 hecho** (5 grupos de ajustes) | `src/SessionIntelligenceIndicator.cs` |
 
 `*` POC/VAH/VAL del **Overnight** ya se calculan (perfil por volumen). El value area

@@ -8,6 +8,42 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 18 — 2026-12-16 (segunda iteración visual y motor de escenarios condicionales)
+
+Pedido del usuario: pulir las etiquetas de proyecciones, separar niveles y proyecciones,
+añadir el bloque de probabilidades y proyecciones activas, bajar la opacidad del OVN y
+construir el motor de escenarios condicionales con transiciones documentadas, sin
+inventar probabilidades, objetivos ni condiciones. Avisé en `EQUIPO/CANAL.md` (regla 5).
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/Enums.cs` | `ProjectionState` añade `Discarded` y `NotApplicable`; `Invalidated` sigue sin regla |
+| `src/Core/SessionSnapshot.cs` / `SessionEngine.cs` | barras de toque por extremo (`OvernightHighTouchBar`, `OvernightLowTouchBar`, `PreviousHighTouchBar`, `PreviousLowTouchBar`) y de test IB tras las 10:30 (`InitialBalanceHighTestBar`, `InitialBalanceLowTestBar`); se usa la barra concreta, no el rango RTH completo |
+| `src/Core/ProbabilityEngine.cs` | P-15 con filtro 80–130 (antes 80–120); P-16/P-17 con test posterior al cierre del IB; P-14/P-18 usan las barras de toque |
+| `src/Core/ProjectionEngine.cs` | reescrito: escenario, evento, objetivo, probabilidad, estado y motivo; transiciones ONH/ONL 97→28, IBH/IBL 96→21 (bloqueada por R-12), PH/PL 76→11; filtros y estados |
+| `src/Core/DashboardModel.cs` / `DashboardBuilder.cs` | columnas `Target` y `Note`; bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS` con barras y motivos; escenarios descartados sin barra |
+| `src/Chart/ChartOptions.cs` | `OvernightFillOpacity` (6 por defecto) y `ProjectionReachedColor` |
+| `src/Chart/ChartProjection.cs` | etiquetas de proyección en dos líneas y columna separada, probabilidad destacada, línea guía, proyecciones secundarias discontinuas más finas, alcanzado en gris tenue, OVN más suave |
+| `src/Chart/DashboardRenderer.cs` | columna objetivo, nota bajo la etiqueta, valores en negrita, columnas más separadas, insignias más compactas, sin divisor bajo el título |
+| `src/SessionIntelligenceIndicator.cs` | ajuste `Opacidad de relleno OVN`; `ProjectionEngine.Build` y `ProbabilityEngine.Build` reciben el `SessionSpec` |
+| `tests/.../Program.cs` | pruebas actualizadas y nueva `ConditionalScenarioEngine`; total 418 |
+| `docs/00`, `01` (sección H), `02` (AMB-21), `04`, `05`, `README`, `LEEME.txt`, `INSTALACION.md` | diseño, reglas, pendientes, recuento, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.6.0.0, 122 368 bytes, SHA-256 `af1cb71f629b650016effac87354a77eb51ce7cff0950382bcfd14a59c4fb38a`; dos builds limpias dan el mismo hash |
+
+**Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+0 errores, 0 avisos; `passed: 418, failed: 0` (antes 365). DLL copiado a
+`%APPDATA%\ATAS X\Indicators` (hash verificado).
+
+**Sin comprobar:** el aspecto en pantalla. No veo ATAS; el resultado de las etiquetas en
+dos columnas, las líneas guía, el bloque nuevo y el sombreado OVN hay que mirarlo en un
+gráfico real.
+
+**Pendiente de decisión:** C-08, C-10, R-12 (bloquea P-17), prompt §5.3, muestra para
+V3.0, AMB-04, P-09 formal, invalidación M-02, ruptura/test de ORB, alcance de VAH/VAL,
+excepción de P-19 y objetivo para la ruptura del OVN.
+
+---
+
 ## Ronda 17 — 2026-12-16 (rediseño visual en español y proyecciones dinámicas)
 
 Pedido del usuario: rediseño visual completo del panel y del gráfico, todo en español

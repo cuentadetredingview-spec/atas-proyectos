@@ -129,6 +129,9 @@ public class SessionIntelligenceIndicator : Indicator
 	[Display(Name = "Opacidad de relleno (0-100)", GroupName = "Gráfico", Order = 80)]
 	public int FillOpacity { get; set; } = 14;
 
+	[Display(Name = "Opacidad de relleno OVN (0-100)", GroupName = "Gráfico", Order = 85)]
+	public int OvernightFillOpacity { get; set; } = 6;
+
 	[Display(Name = "Grosor de línea", GroupName = "Gráfico", Order = 90)]
 	public float LineWidth { get; set; } = 1f;
 
@@ -304,7 +307,7 @@ public class SessionIntelligenceIndicator : Indicator
 			engine.Apply(ToSessionCandle(candle), bar);
 			_snapshot = engine.Snapshot();
 			_targets = BuildTargets();
-			_projections = ProjectionEngine.Build(_snapshot, _targets);
+			_projections = ProjectionEngine.Build(_snapshot, _targets, BuildSpec());
 			WriteDebug(bar);
 		}
 		catch (ArgumentOutOfRangeException)
@@ -391,7 +394,7 @@ public class SessionIntelligenceIndicator : Indicator
 		if (!ReferenceEquals(_renderedSnapshot, _snapshot))
 		{
 			_chartOptions = BuildChartOptions();
-			_stats = ProbabilityEngine.Build(_snapshot);
+			_stats = ProbabilityEngine.Build(_snapshot, BuildSpec());
 			_dashboardSections = ShowDashboard
 				? DashboardBuilder.Build(
 					BuildDashboardOptions(),
@@ -530,6 +533,7 @@ public class SessionIntelligenceIndicator : Indicator
 		TargetColor = TargetColor,
 		TargetReachedColor = TargetReachedColor,
 		FillOpacity = Math.Clamp(FillOpacity, 0, 100),
+		OvernightFillOpacity = Math.Clamp(OvernightFillOpacity, 0, 100),
 		LineWidth = Math.Clamp(LineWidth, 0.5f, 4f),
 		LabelFontSize = Math.Clamp(LabelFontSize, 5f, 20f)
 	};

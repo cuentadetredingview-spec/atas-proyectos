@@ -70,8 +70,9 @@ plataforma, la respuesta será "no se puede", no una aproximación falsa.
 | V2 | POC/VAH/VAL del RTH, targets manuales, Half GAP como evento | hecho |
 | V3 | Motor de probabilidades: catálogo del curso, solo las cifras que aplican al contexto, con marca de no verificado | hecho |
 | V3.0 | Estadísticas empíricas con N real, medidas en ATAS | siguiente |
-| V4 | Escenarios: fase, tipos de apertura, Normal Variation, Normal Day, Neutral Day, targets automáticos, proyecciones | parcial (V4.1 aperturas, fase, OTF, Normal Day; V4.2 extensión del IB; V4.3 proyecciones hechas) |
+| V4 | Escenarios: fase, tipos de apertura, Normal Variation, Normal Day, Neutral Day, targets automáticos, proyecciones | parcial (V4.1 aperturas, fase, OTF, Normal Day; V4.2 extensión del IB; V4.3 proyecciones; V4.4 motor condicional y filtros) |
 | UI 1.5 | Rediseño visual institucional en español: panel por tarjetas, insignias, barras de probabilidad, columna de etiquetas sin solape | hecho |
+| UI 1.6 | Etiquetas de proyección en dos líneas y columna separada, línea guía, OVN más suave, bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS`, panel más limpio | hecho |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
 
 ### Pendientes que necesitan una decisión antes de programarse
@@ -96,7 +97,8 @@ plataforma, la respuesta será "no se puede", no una aproximación falsa.
 - **V4.1** Tipos de apertura con las condiciones del prompt (§5.3). Hecho con los números del manual (ver AMB-17).
 - **V4.2** Extensión del IB con anclaje configurable (extremo roto por defecto). **Hecho** en 1.4.6.0 (T-01, AMB-19).
 - **V4.3** Proyecciones dinámicas por evento y probabilidad. **Hecho** en 1.5.0.0 (AMB-20, docs/01 sección H).
-- **Pendiente de regla para proyecciones:** ruptura de ORB con objetivo y probabilidad; invalidación de targets (M-02).
+- **V4.4** Motor de escenarios condicionales: transiciones ONH/ONL 97→28, IBH/IBL 96→21 (bloqueada por R-12), PH/PL 76→11; filtro OVN 80–130; estados `DESCARTADO`/`NO APLICABLE`. **Hecho** en 1.6.0.0 (AMB-21).
+- **Pendiente de regla para proyecciones:** ruptura/test de ORB con objetivo y probabilidad; alcance de VAH/VAL; invalidación de targets (M-02); excepción de P-19; objetivo para ruptura del OVN.
 - **V5.1** Detección de exceso y poor high/low con volumen por nivel.
 - **V2.1** Targets automáticos por niveles: PH/PL, POC/VAH/VAL, Half GAP.
 - **V1.3** Dibujar sesiones anteriores al navegar hacia atrás (hoy solo la sesión activa).

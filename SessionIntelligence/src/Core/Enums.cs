@@ -90,12 +90,19 @@ public enum TargetState
 	Reached
 }
 
-/// <summary>State of a projected target. No rule invalidates a projection yet (AMB-20).</summary>
+/// <summary>
+/// State of a projected target. <c>Invalidated</c> exists in the model but no
+/// written rule assigns it yet (M-02 pending). <c>Discarded</c> means the
+/// documented filter failed; <c>NotApplicable</c> means a condition cannot be
+/// evaluated with the data available (AMB-21).
+/// </summary>
 public enum ProjectionState
 {
 	Active,
 	Reached,
-	Invalidated
+	Invalidated,
+	Discarded,
+	NotApplicable
 }
 
 /// <summary>Main projection: solid line; secondary reference: dashed blue line.</summary>

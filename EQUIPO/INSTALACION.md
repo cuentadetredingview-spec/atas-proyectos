@@ -2,7 +2,7 @@
 
 ## 1. Descarga
 
-Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.5.0.0).
+Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.6.0.0).
 
 ## 2. Desbloquea el archivo
 
@@ -35,10 +35,10 @@ Get-FileHash .\SessionIntelligence.dll -Algorithm SHA256
 Debe decir:
 
 ```
-231ABCCB97B228937A50B32201E2EF79837003C1521C07F5FA7A6B48564A8E98
+AF1CB71F629B650016EFFAC87354A77EB51CE7CFF0950382BCFD14A59C4FB38A
 ```
 
-El archivo mide 112 640 bytes y su versión es 1.5.0.0.
+El archivo mide 122 368 bytes y su versión es 1.6.0.0.
 
 ## 5. Cárgalo en el gráfico
 
@@ -56,8 +56,10 @@ El archivo mide 112 640 bytes y su versión es 1.5.0.0.
 - [ ] Con un objetivo configurado aparece la línea `T1` y la fila en `OBJETIVOS`.
 - [ ] El bloque `PROBABILIDADES` abre con `REFERENCIA DEL CURSO` / `NO VERIFICADO` y cada fila tiene su barra.
 - [ ] Cada fila de probabilidad dice `CUMPLIDO`, `PENDIENTE` o su estado detallado.
-- [ ] Tras activarse un evento aparece `PROYECCIONES ACTIVAS` con evento, objetivo, precio, probabilidad y estado.
-- [ ] Las etiquetas de niveles están en una columna a la derecha sin superponerse.
+- [ ] Tras activarse un evento aparece `PROBABILIDADES Y PROYECCIONES ACTIVAS` con evento → escenario, objetivo, precio, probabilidad, estado y barra.
+- [ ] Al alcanzar ONH (OVN en balance 80–130) ONL pasa a `OVN OPUESTO` con 28 %; tras alcanzar PH, PL pasa a 11 %; tras alcanzar IBH, IBL no muestra 96 % ni 21 %.
+- [ ] Las etiquetas de niveles y las de proyecciones están en columnas separadas a la derecha, en dos líneas las de proyección, sin superponerse y con línea guía si se separan de su nivel.
+- [ ] El sombreado del OVN se ve suave y no tapa las velas ni las proyecciones.
 - [ ] El panel no tapa las velas ni se sale del gráfico.
 - [ ] Con `Modo diagnóstico (log)` activo aparece una línea por barra con la hora NY correcta.
 

@@ -28,10 +28,15 @@ public sealed class ChartOptions
 	public Color ProjectionBullColor { get; set; } = Color.FromArgb(32, 201, 151);
 	public Color ProjectionBearColor { get; set; } = Color.FromArgb(240, 91, 112);
 	public Color ProjectionSecondaryColor { get; set; } = Color.FromArgb(101, 155, 255);
+	public Color ProjectionReachedColor { get; set; } = Color.FromArgb(135, 146, 165);
 	public Color LabelBackground { get; set; } = Color.FromArgb(232, 17, 21, 29);
 	public Color LabelTextColor { get; set; } = Color.FromArgb(232, 237, 245);
 
 	public int FillOpacity { get; set; } = 14;
+
+	/// <summary>Overnight shading is lighter so it does not compete with candles or projections.</summary>
+	public int OvernightFillOpacity { get; set; } = 6;
+
 	public float LineWidth { get; set; } = 1f;
 	public float LabelFontSize { get; set; } = 8f;
 }

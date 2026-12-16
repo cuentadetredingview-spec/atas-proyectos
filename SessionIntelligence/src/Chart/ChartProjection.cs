@@ -10,8 +10,9 @@ namespace SessionIntelligence.Chart;
 
 /// <summary>
 /// Draws the session ranges as light rectangles, thin level lines, projected
-/// targets and one label column on the right. Level prices are never moved:
-/// only their labels are arranged to avoid overlap.
+/// targets and two label columns on the right: market levels and projections.
+/// Level prices are never moved: only their labels are arranged to avoid
+/// overlap, with a leader line back to the real price when a label moves.
 /// </summary>
 public sealed class ChartProjection
 {
@@ -24,18 +25,60 @@ public sealed class ChartProjection
 
 	private sealed class LabelCandidate
 	{
-		public LabelCandidate(decimal price, string text, Color color, int priority)
+		public LabelCandidate(
+			decimal price,
+			string line1,
+			string line2,
+			string probabilityText,
+			Color color,
+			int priority,
+			bool isProjection)
 		{
 			Price = price;
-			Text = text;
+			Line1 = line1;
+			Line2 = line2;
+			ProbabilityText = probabilityText;
 			Color = color;
 			Priority = priority;
+			IsProjection = isProjection;
 		}
 
 		public decimal Price { get; }
-		public string Text { get; }
+		public string Line1 { get; }
+		public string Line2 { get; }
+		public string ProbabilityText { get; }
 		public Color Color { get; }
 		public int Priority { get; }
+		public bool IsProjection { get; }
+	}
+
+	private sealed class MeasuredLabel
+	{
+		public MeasuredLabel(
+			LabelCandidate label,
+			int realY,
+			int width,
+			int height,
+			int lineHeight,
+			int line1Width,
+			int probabilityWidth)
+		{
+			Label = label;
+			RealY = realY;
+			Width = width;
+			Height = height;
+			LineHeight = lineHeight;
+			Line1Width = line1Width;
+			ProbabilityWidth = probabilityWidth;
+		}
+
+		public LabelCandidate Label { get; }
+		public int RealY { get; }
+		public int Width { get; }
+		public int Height { get; }
+		public int LineHeight { get; }
+		public int Line1Width { get; }
+		public int ProbabilityWidth { get; }
 	}
 
 	public void Render(
@@ -57,33 +100,42 @@ public sealed class ChartProjection
 
 		var rightBar = ResolveRightBar(container, extension, snapshot.LastBarIndex);
 		var shownProjections = options.ShowProjections && projections is { Count: > 0 }
-			? projections
+			? projections.Where(projection => projection.IsDrawn).ToList()
 			: null;
 
 		// Projection labels are reserved first: a level at the same price does not
 		// repeat its label, and the projection line carries the probability.
-		if (shownProjections is not null && options.ShowLabels)
+		if (shownProjections is { Count: > 0 } && options.ShowLabels)
 		{
 			foreach (var projection in shownProjections)
 			{
+				var probability = projection.HasProbability
+					? projection.Probability.Replace(" ", string.Empty, StringComparison.Ordinal)
+					: "SIN PROB.";
+
 				AddLabel(
 					projection.Price,
-					ProjectionLabel(chart, projection),
+					projection.Scenario + " → " + projection.Target,
 					ProjectionColor(options, projection),
-					projection.Tier == ProjectionTier.Primary ? 0 : 1);
+					projection.Tier == ProjectionTier.Primary ? 0 : 1,
+					isProjection: true,
+					line2: Price(chart, projection.Price) + " · " + projection.StateLabel,
+					probabilityText: probability);
 			}
 		}
 
 		if (options.ShowOvernight && snapshot.Overnight.IsFormed)
 		{
 			DrawRange(context, chart, container, snapshot.Overnight, options.OvernightColor, "OVN", "ONH", "ONL",
-				options.ShowMidpoints ? snapshot.OvernightMidpoint : null, options, rightBar, extension);
+				options.ShowMidpoints ? snapshot.OvernightMidpoint : null, options, rightBar, extension,
+				fillOpacity: options.OvernightFillOpacity);
 		}
 
 		if (options.ShowInitialBalance && snapshot.InitialBalance.IsFormed)
 		{
 			DrawRange(context, chart, container, snapshot.InitialBalance, options.InitialBalanceColor, "IB", "IBH", "IBL",
-				options.ShowMidpoints ? snapshot.InitialBalanceMidpoint : null, options, rightBar, extension);
+				options.ShowMidpoints ? snapshot.InitialBalanceMidpoint : null, options, rightBar, extension,
+				fillOpacity: options.FillOpacity);
 		}
 
 		if (options.ShowOpeningRange && snapshot.OpeningRange.IsFormed)
@@ -105,7 +157,7 @@ public sealed class ChartProjection
 		if (options.ShowTargets)
 			DrawTargets(context, chart, container, snapshot, options, rightBar, targets, shownProjections);
 
-		if (shownProjections is not null)
+		if (shownProjections is { Count: > 0 })
 		{
 			foreach (var projection in shownProjections)
 				DrawProjection(context, chart, container, snapshot, options, rightBar, projection);
@@ -126,6 +178,9 @@ public sealed class ChartProjection
 		int rightBar,
 		Projection projection)
 	{
+		if (!projection.IsDrawn)
+			return;
+
 		var startBar = Math.Clamp(projection.ActivationBar, 0, Math.Max(0, rightBar));
 		var x1 = container.GetXByBar(startBar, false);
 		var x2 = container.GetXByBar(rightBar, false) + (int)container.BarsWidth;
@@ -135,11 +190,15 @@ public sealed class ChartProjection
 
 		var y = container.GetYByPrice(projection.Price, false);
 		var color = ProjectionColor(options, projection);
-		var alpha = projection.IsReached ? 110 : 215;
-		var width = options.LineWidth * (projection.Tier == ProjectionTier.Primary ? 1.15f : 0.95f);
+		var primary = projection.Tier == ProjectionTier.Primary;
+		var reached = projection.IsReached;
+		var alpha = reached ? 115 : primary ? 235 : 155;
+		var width = reached
+			? options.LineWidth
+			: options.LineWidth * (primary ? 1.5f : 0.85f);
 		var pen = GetPen(WithAlpha(color, alpha), width);
 
-		if (projection.Tier == ProjectionTier.Primary)
+		if (primary)
 			context.DrawLine(pen, x1, y, x2, y);
 		else
 			DrawDashedLine(context, pen, x1, y, x2, y);
@@ -167,25 +226,15 @@ public sealed class ChartProjection
 		}
 	}
 
-	private static string ProjectionLabel(IChart chart, Projection projection)
+	private static Color ProjectionColor(ChartOptions options, Projection projection)
 	{
-		var text = projection.Event + " → " + projection.Target;
-
-		if (projection.HasProbability)
-			text += " " + projection.Probability.Replace(" ", string.Empty, StringComparison.Ordinal);
-
-		text += " " + Price(chart, projection.Price);
-
 		if (projection.IsReached)
-			text += " · ALC";
+			return options.ProjectionReachedColor;
 
-		return text;
-	}
-
-	private static Color ProjectionColor(ChartOptions options, Projection projection) =>
-		projection.Tier == ProjectionTier.Secondary
+		return projection.Tier == ProjectionTier.Secondary
 			? options.ProjectionSecondaryColor
 			: projection.IsUp ? options.ProjectionBullColor : options.ProjectionBearColor;
+	}
 
 	// ------------------------------------------------------------ label column
 
@@ -201,25 +250,85 @@ public sealed class ChartProjection
 
 		var font = GetFont(options.LabelFontSize, bold: false);
 		var boldFont = GetFont(options.LabelFontSize, bold: true);
+		var lineHeight = Math.Max(1, context.MeasureString("Ag", font).Height);
+		var probabilityLineHeight = Math.Max(lineHeight, context.MeasureString("Ag", boldFont).Height);
 
-		var items = new List<(LabelCandidate Label, int RealY, int Width, int Height, RenderFont Font)>();
+		var levels = new List<MeasuredLabel>();
+		var projections = new List<MeasuredLabel>();
 
 		foreach (var label in _labels)
 		{
 			var y = container.GetYByPrice(label.Price, false);
 
-			if (y < -20 || y > context.Size.Height + 20)
+			if (y < -30 || y > context.Size.Height + 30)
 				continue;
 
-			var labelFont = label.Priority == 0 ? boldFont : font;
-			var size = context.MeasureString(label.Text, labelFont);
+			if (label.IsProjection)
+			{
+				var line1Width = context.MeasureString(label.Line1, font).Width;
+				var probabilityWidth = string.IsNullOrEmpty(label.ProbabilityText)
+					? 0
+					: context.MeasureString(label.ProbabilityText, boldFont).Width;
+				var line2Width = context.MeasureString(label.Line2, font).Width;
+				var line1Total = line1Width + (probabilityWidth > 0 ? 6 + probabilityWidth : 0);
+				var width = Math.Max(line1Total, line2Width) + 8;
+				var height = lineHeight + probabilityLineHeight + 5;
+
+				if (width <= 0 || height <= 0)
+					continue;
+
+				projections.Add(new MeasuredLabel(label, y, width, height, lineHeight, line1Width, probabilityWidth));
+				continue;
+			}
+
+			var size = context.MeasureString(label.Line1, font);
 
 			if (size.Width <= 0 || size.Height <= 0)
 				continue;
 
-			items.Add((label, y, size.Width + 6, size.Height + 2, labelFont));
+			levels.Add(new MeasuredLabel(label, y, size.Width + 6, lineHeight + 3, lineHeight, size.Width, 0));
 		}
 
+		if (levels.Count == 0 && projections.Count == 0)
+			return;
+
+		var lineEnd = container.GetXByBar(rightBar, false) + (int)container.BarsWidth;
+		var maxWidth = Math.Max(1, context.Size.Width - 4);
+		var levelMaxWidth = levels.Count > 0 ? levels.Max(item => item.Width) : 0;
+		var projectionMaxWidth = projections.Count > 0 ? projections.Max(item => item.Width) : 0;
+		var columnGap = 7;
+		var needed = levelMaxWidth + (levels.Count > 0 && projections.Count > 0 ? columnGap : 0) + projectionMaxWidth;
+
+		if (needed <= maxWidth)
+		{
+			var columnX = Math.Max(2, Math.Min(lineEnd + 5, context.Size.Width - 4 - needed));
+			var projectionX = columnX + levelMaxWidth + (levels.Count > 0 ? columnGap : 0);
+
+			if (levels.Count > 0)
+				DrawColumn(context, options, levels, columnX, lineEnd);
+
+			if (projections.Count > 0)
+				DrawColumn(context, options, projections, projectionX, lineEnd);
+
+			return;
+		}
+
+		// Not enough horizontal room for two columns: one column, projections first.
+		var all = new List<MeasuredLabel>(projections.Count + levels.Count);
+		all.AddRange(projections);
+		all.AddRange(levels);
+		all.Sort((left, right) => left.RealY.CompareTo(right.RealY));
+		var singleX = Math.Max(2, Math.Min(lineEnd + 5, context.Size.Width - 4 - all.Max(item => item.Width)));
+		DrawColumn(context, options, all, singleX, lineEnd);
+	}
+
+	private void DrawColumn(
+		RenderContext context,
+		ChartOptions options,
+		List<MeasuredLabel> items,
+		int x,
+		int lineEnd)
+	{
 		if (items.Count == 0)
 			return;
 
@@ -244,37 +353,77 @@ public sealed class ChartProjection
 			heights[i] = items[i].Height;
 		}
 
-		var tops = LabelLayout.Arrange(centers, heights, 2, Math.Max(4, context.Size.Height - 3), gap: 2);
-
-		var maxWidth = items.Max(item => item.Width);
-		var lineEnd = container.GetXByBar(rightBar, false) + (int)container.BarsWidth;
-		var columnX = Math.Clamp(lineEnd + 5, 2, Math.Max(2, context.Size.Width - maxWidth - 4));
+		var tops = LabelLayout.Arrange(centers, heights, 2, Math.Max(4, context.Size.Height - 3), gap: 3);
+		var font = GetFont(options.LabelFontSize, bold: false);
+		var boldFont = GetFont(options.LabelFontSize, bold: true);
 
 		for (var i = 0; i < items.Count; i++)
 		{
 			var item = items[i];
-			var textY = tops[i];
-			var rect = new Rectangle(columnX, textY, item.Width, item.Height);
-			var color = item.Label.Color;
+			var top = tops[i];
+			var label = item.Label;
+			var centerY = top + item.Height / 2;
+
+			// Leader line: keeps the connection between a moved label and its real level.
+			if (Math.Abs(centerY - item.RealY) > 1)
+			{
+				var leaderPen = GetPen(WithAlpha(label.Color, 130), 1f);
+				context.DrawLine(leaderPen, lineEnd, item.RealY, x, centerY);
+			}
+
+			var rect = new Rectangle(x, top, item.Width, item.Height);
 
 			context.FillRectangle(options.LabelBackground, rect);
 
 			// Small color bar on the left: the label keeps its line color even when
 			// the layout moves it away from the level.
-			var accent = new Rectangle(columnX, textY, 2, item.Height);
-			context.FillRectangle(WithAlpha(color, 220), accent);
+			context.FillRectangle(WithAlpha(label.Color, 220), new Rectangle(x, top, label.IsProjection ? 3 : 2, item.Height));
 
-			context.DrawString(item.Label.Text, item.Font, color, columnX + 4, textY + 1);
+			if (!label.IsProjection)
+			{
+				context.DrawString(label.Line1, font, label.Color, x + 4, top + 1);
+
+				continue;
+			}
+
+			context.DrawRectangle(GetPen(WithAlpha(label.Color, 85), 1f), rect);
+
+			var textX = x + 5;
+			var textY = top + 2;
+
+			context.DrawString(label.Line1, font, label.Color, textX, textY);
+
+			if (item.ProbabilityWidth > 0)
+			{
+				var probabilityX = textX + item.Line1Width + 6;
+				var probabilityRect = new Rectangle(
+					probabilityX - 2,
+					textY,
+					item.ProbabilityWidth + 4,
+					item.LineHeight);
+
+				context.FillRectangle(WithAlpha(label.Color, 38), probabilityRect);
+				context.DrawString(label.ProbabilityText, boldFont, label.Color, probabilityX, textY);
+			}
+
+			context.DrawString(label.Line2, font, WithAlpha(label.Color, 220), textX, textY + item.LineHeight + 1);
 		}
 	}
 
-	private void AddLabel(decimal price, string text, Color color, int priority)
+	private void AddLabel(
+		decimal price,
+		string line1,
+		Color color,
+		int priority,
+		bool isProjection = false,
+		string line2 = "",
+		string probabilityText = "")
 	{
 		if (price <= 0m || _labelPrices.Contains(price))
 			return;
 
 		_labelPrices.Add(price);
-		_labels.Add(new LabelCandidate(price, text, color, priority));
+		_labels.Add(new LabelCandidate(price, line1, line2, probabilityText, color, priority, isProjection));
 	}
 
 	// ------------------------------------------------------------ value area
@@ -366,7 +515,8 @@ public sealed class ChartProjection
 
 		foreach (var target in targets)
 		{
-			// A projected price is drawn by its projection, not twice.
+			// A projected price is drawn by its projection, not twice. A discarded
+			// or not applicable projection leaves the target as a normal level.
 			if (projections is not null && projections.Any(projection => projection.Price == target.Price))
 				continue;
 
@@ -411,7 +561,8 @@ public sealed class ChartProjection
 		ChartOptions options,
 		int rightBar,
 		LevelExtension extension,
-		bool fill = true)
+		bool fill = true,
+		int? fillOpacity = null)
 	{
 		var leftBar = Math.Max(0, range.StartBar);
 		var endBar = extension == LevelExtension.SessionEnd && range.EndBar >= 0
@@ -430,9 +581,10 @@ public sealed class ChartProjection
 		var height = Math.Max(1, Math.Abs(yLow - yHigh));
 
 		var rectangle = new Rectangle(x1, top, x2 - x1, height);
+		var opacity = fillOpacity ?? options.FillOpacity;
 
-		if (fill && options.FillOpacity > 0)
-			context.FillRectangle(WithAlpha(color, options.FillOpacity), rectangle);
+		if (fill && opacity > 0)
+			context.FillRectangle(WithAlpha(color, opacity), rectangle);
 
 		context.DrawRectangle(GetPen(WithAlpha(color, 120), options.LineWidth), rectangle);
 

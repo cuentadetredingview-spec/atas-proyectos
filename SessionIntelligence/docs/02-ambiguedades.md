@@ -125,7 +125,7 @@ Drive no dice nada si no se sabe el tipo de apertura.
 - P-01 / P-20 solo con apertura dentro del rango anterior; P-02, P-03 y P-21 solo con
 apertura fuera.
 - P-04 con inventario en balance; P-05 y P-06 con desequilibrio.
-- P-15 solo con OVN en balance **y** tamaño normal (80–120).
+- P-15 solo con OVN en balance **y** rango 80–120 (máximo 130, la condición escrita en el manual; V4.4).
 - P-19 solo cuando un PH/PL ya se testeó.
 - P-14, P-16, P-18 y P-22 solo cuando el rango que comparan ya está formado.
 - P-07, P-08 y P-09 se muestran cuando C-03 conoce el tipo de apertura. P-10 a P-13,
@@ -305,3 +305,80 @@ sin inventar asociaciones. Repaso del material existente:
 
 Lo que falta para ampliar proyecciones: regla de ruptura de ORB con objetivo y
 estadística, regla de invalidación (M-02) y umbral de exceso (R-12).
+
+## AMB-21 — Motor de escenarios condicionales (V4.4)
+
+El pedido pide interpretar los eventos del mercado y actualizar las probabilidades
+de los extremos contrarios sin inventar nada. Se implementó solo lo que está
+escrito en el manual y en el catálogo.
+
+**Transiciones documentadas.**
+
+| Par | Inicial | Contraria | Condición de la contraria |
+|---|---:|---:|---|
+| ONH / ONL | 97 % (P-14) | 28 % (P-15) | OVN en balance y rango 80–120 pts (máximo 130) |
+| IBH / IBL | 96 % (P-16) | 21 % (P-17) | Open Auction y Poor High/Low contrario |
+| PH / PL | 76 % (P-18) | 11 % (P-19) | sin condición adicional escrita |
+
+- **ONH / ONL.** Antes de tocar ningún extremo, ONH y ONL muestran 97 %. Al tocar
+  el primero, ese extremo queda `ALCANZADO` con 97 % y el contrario pasa a P-15 con
+  28 % si el OVN está en balance y su rango está entre 80 y 130 puntos (el manual
+  dice «80–120 (máximo 130)»). Si el rango es 612.50 puntos, P-15 queda `DESCARTADO`
+  con el motivo `OVN 612.50 PTS FUERA DE 80–130`; si no hay perfil de volumen para
+  evaluar el balance, `NO APLICABLE`. La cifra inicial 97 % no se muestra en el
+  extremo contrario después del primer toque.
+- **IBH / IBL.** Antes de tocar ningún extremo tras cerrar la primera hora, ambos
+  muestran 96 %. El toque se mide **después de las 10:30**, no durante la primera
+  hora: el IB es la primera hora y su rango siempre tocaría IBH/IBL. Antes de esta
+  versión P-16 usaba el rango RTH completo y daba `CUMPLIDO` siempre; se corrigió.
+  Al tocar el primero, el contrario pasa a P-17. Como R-12 (Poor High/Low contrario)
+  no está implementado, P-17 **no muestra 21 %**: con Open Auction queda
+  `NO APLICABLE` (`REQUIERE POOR HIGH/LOW CONTRARIO (R-12)`), sin Open Auction
+  `DESCARTADO` (`REQUIERE OPEN AUCTION`) y sin tipo de apertura `NO APLICABLE`
+  (`SIN TIPO DE APERTURA (C-03)`). No se inventa la detección de Poor High/Low.
+- **PH / PL.** Antes de tocar ninguno, ambos muestran 76 %. Al tocar el primero, el
+  contrario pasa a P-19 con 11 % (sin condición adicional escrita). La excepción
+  del manual sobre una sesión previa muy estrecha (~144 pts) no tiene regla
+  cuantitativa: no se aplica y queda pendiente.
+- **Un extremo alcanzado no cambia la cifra inicial del propio extremo:** P-14,
+  P-16 y P-18 son «alcanzar al menos uno»; la cifra de agotamiento es la del
+  contrario (P-15, P-17, P-19). No se confunden.
+- **Si los dos extremos se tocan en la misma barra** no hay orden «primero»:
+  ambos conservan la cifra inicial P-14/P-16/P-18 como `ALCANZADO`.
+
+**Estados nuevos.** `ACTIVO` y `ALCANZADO` como antes; `DESCARTADO` cuando falla un
+filtro escrito; `NO APLICABLE` cuando falta un dato o una condición pendiente;
+`INVALIDADO` sigue sin regla que lo asigne (M-02). El gráfico dibuja solo `ACTIVO`
+y `ALCANZADO`; `DESCARTADO` y `NO APLICABLE` se ven en el panel con su motivo.
+
+**Eventos detectados y su uso:**
+
+- Alcance de ONH / ONL → P-14 y, tras el primero, P-15.
+- Alcance de PH / PL → P-18 y, tras el primero, P-19.
+- Test de IBH / IBL tras las 10:30 → P-16 y, tras el primero, P-17.
+- Ruptura de IBH / IBL tras cerrar el IB → extensiones T-01 (sin probabilidad).
+- Alcance de Half GAP → P-22.
+- Alcance de cierre previo o POC → P-20 / P-21.
+- Ruptura o test de ORB → sin regla ni estadística: no se proyecta.
+- Alcance de VAH / VAL → solo se usa en ORR (C-03); sin probabilidad ni objetivo
+  asociado: no se proyecta.
+- Rechazo, aceptación e invalidación → sin regla escrita: no se proyecta.
+
+**Cambio de cálculo corregido:** P-16/P-17 usan la primera barra posterior al cierre
+del IB que toca IBH o IBL (campos `InitialBalanceHighTestBar` y
+`InitialBalanceLowTestBar`). Los toques de OVN y PH/PL usan la barra concreta
+(`OvernightHighTouchBar`, `OvernightLowTouchBar`, `PreviousHighTouchBar`,
+`PreviousLowTouchBar`). Son solo números de barra para dibujar y evaluar eventos;
+no cambian rangos, niveles ni probabilidades.
+
+**Panel y gráfico:** el bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS` muestra
+evento → escenario, objetivo, precio, probabilidad, estado y barra; comparte la
+misma lista `_projections` que el gráfico. Los escenarios descartados no tienen
+barra y llevan su motivo debajo. Las etiquetas del gráfico van en dos líneas
+(escenario → objetivo y probabilidad destacada; precio y estado) y en una columna
+separada de las etiquetas de niveles, con línea guía cuando la etiqueta se separa
+del precio real. El sombreado del OVN baja a opacidad 6 por defecto.
+
+**Pendientes de documentación:** los de la tabla de `docs/01` sección H
+(ruptura/test de ORB, VAH/VAL, P-17/R-12, excepción de P-19, invalidación M-02,
+rechazo/aceptación, ruptura del OVN, P-03, P-23, P-09 formal).

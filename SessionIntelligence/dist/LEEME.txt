@@ -2,9 +2,9 @@ SESSION INTELLIGENCE — ATAS
 ===========================
 
 Archivo: SessionIntelligence.dll
-Version: 1.5.0.0   (V3 + V4 parcial + proyecciones + rediseno visual en espanol)
-Tamano:  112 640 bytes
-SHA-256: 231abccb97b228937a50b32201e2ef79837003c1521c07f5fa7a6b48564a8e98
+Version: 1.6.0.0   (V3 + V4 parcial + motor condicional + proyecciones + UI 1.6 en espanol)
+Tamano:  122 368 bytes
+SHA-256: af1cb71f629b650016effac87354a77eb51ce7cff0950382bcfd14a59c4fb38a
 Requisito: ATAS 8.0.15.656 o mas nuevo (compilado contra ATAS.Indicators 8.0.15.656)
 
 DONDE COPIARLO
@@ -32,6 +32,38 @@ izquierda) y elige este archivo.
 
 Luego, en el grafico de NQ o MNQ, abre la lista de indicadores y agrega
 "Session Intelligence". Esta en el grupo Clusters / Profiles / Levels.
+
+NOVEDADES DE LA 1.6
+--------------------
+- MOTOR DE ESCENARIOS CONDICIONALES: al alcanzar el primer extremo de un par,
+  el extremo contrario deja de mostrar la probabilidad inicial y pasa a la cifra
+  de agotamiento documentada:
+    ONH / ONL: 97 % -> 28 % (P-15), solo con OVN en balance y rango 80-130 pts.
+    IBH / IBL: 96 % -> 21 % (P-17), solo con Open Auction y Poor High/Low
+      contrario. R-12 no existe todavia: se marca DESCARTADO o NO APLICABLE y
+      nunca se muestra 21 %.
+    PH / PL:   76 % -> 11 % (P-19), sin condicion adicional escrita.
+- FILTRO DE RANGO: un OVN de 612.50 pts descarta P-15 (OVN 612.50 PTS FUERA DE
+  80-130), sin barra y sin dibujar. El escenario queda marcado DESCARTADO y el
+  motivo se ve debajo de la fila.
+- ESTADOS: ACTIVO, ALCANZADO, INVALIDADO (existe en el modelo; ninguna regla
+  escrita lo asigna), DESCARTADO y NO APLICABLE. El grafico solo dibuja ACTIVO y
+  ALCANZADO. P-16 ahora se mide despues de cerrar la primera hora (10:30).
+- BLOQUE PROBABILIDADES Y PROYECCIONES ACTIVAS: evento -> escenario, objetivo,
+  precio, probabilidad, estado y barra horizontal. Comparte la misma lista que
+  las lineas del grafico; no duplica calculos.
+- ETIQUETAS DEL GRAFICO: las proyecciones van en dos lineas (escenario -> objetivo
+  con la probabilidad destacada; precio y estado) y en una columna separada de
+  las etiquetas de niveles. Si una etiqueta se separa de su nivel, una linea guia
+  la une al precio real. Los niveles no se mueven.
+- PROYECCIONES MAS LIMPIAS: principal solida y con mas presencia; secundarias y
+  extremo contrario discontinuas azules y mas finas; ALCANZADO en gris tenue.
+- SOMBREADO OVN MAS SUAVE: opacidad 6 por defecto, ajustable en
+  "Opacidad de relleno OVN (0-100)".
+- PANEL: columnas mas separadas, valores en negrita, insignias mas compactas,
+  menos divisores y ligera separacion extra entre modulos.
+- Pruebas nuevas: transiciones ONH/ONL, IBH/IBL, PH/PL; filtros de rango;
+  estados; eventos ORB/IB; panel compartido. Total 418 comprobaciones.
 
 NOVEDADES DE LA 1.5
 --------------------
@@ -144,5 +176,5 @@ curso que aplican, con un panel de contexto en espanol. Las probabilidades son
 referencias historicas del curso, no senales de entrada.
 
 No envia ordenes. Es una herramienta de lectura de mercado.
-La logica tiene 365 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
+La logica tiene 418 comprobaciones automaticas. El dibujo en pantalla esta sin verificar:
 nadie lo ha visto todavia en un grafico real.

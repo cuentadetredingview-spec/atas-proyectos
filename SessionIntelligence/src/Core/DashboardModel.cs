@@ -23,7 +23,9 @@ public sealed class DashboardRow
 		string badgeText = "",
 		DashboardTone badgeTone = DashboardTone.Normal,
 		double? barFrom = null,
-		double? barTo = null)
+		double? barTo = null,
+		string target = "",
+		string note = "")
 	{
 		Label = label;
 		Value = value;
@@ -35,6 +37,8 @@ public sealed class DashboardRow
 		BadgeTone = badgeTone;
 		BarFrom = barFrom;
 		BarTo = barTo;
+		Target = target;
+		Note = note;
 	}
 
 	/// <summary>Left column.</summary>
@@ -45,6 +49,14 @@ public sealed class DashboardRow
 
 	/// <summary>Right-aligned secondary column, used for size, fill and probability.</summary>
 	public string Extra { get; }
+
+	/// <summary>Right-aligned target column, used by the projections block.</summary>
+	public string Target { get; }
+
+	/// <summary>Small muted line under the label, for a discard reason or a note.</summary>
+	public string Note { get; }
+
+	public bool HasNote => !string.IsNullOrEmpty(Note);
 
 	public DashboardTone Tone { get; }
 
@@ -89,7 +101,9 @@ public sealed class DashboardSection
 		string badgeText = "",
 		DashboardTone badgeTone = DashboardTone.Normal,
 		double? barFrom = null,
-		double? barTo = null)
+		double? barTo = null,
+		string target = "",
+		string note = "")
 	{
 		Rows.Add(new DashboardRow(
 			label,
@@ -101,7 +115,9 @@ public sealed class DashboardSection
 			badgeText,
 			badgeTone,
 			barFrom,
-			barTo));
+			barTo,
+			target,
+			note));
 
 		return this;
 	}

@@ -1,7 +1,9 @@
-# 04 — Diseño del dashboard y del gráfico (1.5)
+# 04 — Diseño del dashboard y del gráfico (1.6)
 
-Rediseño visual completo hecho sin tocar cálculos, probabilidades, condiciones ni
-niveles. Toda la interfaz visible está en español; se conservan las abreviaturas
+Rediseño visual de la 1.5 más la segunda iteración de la 1.6: panorama más limpio de
+las proyecciones, etiquetas en dos líneas y en columna propia, panel con columnas más
+separadas y sombreado OVN más suave. Hecho sin tocar cálculos, probabilidades,
+condiciones ni niveles; los cambios de lógica del motor condicional están en AMB-21. Toda la interfaz visible está en español; se conservan las abreviaturas
 técnicas del trading (POC, VAH, VAL, ORB, RTH, IB, ONB/ONL, PH/PL, OTF, GAP, HG).
 
 ## 1. Paleta y tipografía
@@ -79,10 +81,13 @@ cabe, se recorta con `…` en la etiqueta, nunca en los valores.
 │  POC                                                 │
 │  P-POC                 21250.00    160T  [ PENDIENTE ]│
 ├──────────────────────────────────────────────────────┤
-│ PROYECCIONES ACTIVAS                                 │
+│ PROBABILIDADES Y PROYECCIONES ACTIVAS                 │
 │  PROBABILIDAD HISTÓRICA        [ NO ES SEÑAL ]       │
-│  P-14 TEST EXT. OVN → ONH  21010.00   97 % [ ALCANZADO ]│
-│  P-18 TEST PH/PL → PH      21400.00   76 % [ ACTIVO ]│
+│  RTH ABIERTO → EXT. OVN   ONH  21010.00   97 % [ ALCANZADO ]│
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓        │
+│  ALCANCE ONH → OVN OPUESTO ONL 20880.00  28 % [ ACTIVO ]│
+│  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░        │
+│  OVN 612.50 PTS FUERA DE 80–130                       │
 └──────────────────────────────────────────────────────┘
 ```
 
@@ -117,10 +122,15 @@ Todos los objetivos existentes, agrupados: `MÁXIMOS` (PH), `MÍNIMOS` (PL), `PO
 `OBJETIVOS MANUALES` (T1–T3) y `OTROS NIVELES` (PC). Cada fila: nombre, precio,
 ticks y estado (`PENDIENTE` / `ALCANZADO`).
 
-### F. PROYECCIONES ACTIVAS
+### F. PROBABILIDADES Y PROYECCIONES ACTIVAS
 Solo aparece si hay proyecciones. Fila fija `PROBABILIDAD HISTÓRICA` / `NO ES SEÑAL`
-y una fila por proyección: identificador y evento `→` objetivo, precio, probabilidad
-y estado (`ACTIVO` / `ALCANZADO`). Ver sección 5 y AMB-20.
+y una fila por proyección con las columnas: evento → escenario, objetivo, precio,
+probabilidad, estado y barra horizontal del porcentaje. Comparte la misma lista
+`_projections` que el gráfico (sin cálculos duplicados). Los estados son `ACTIVO`,
+`ALCANZADO`, `INVALIDADO`, `DESCARTADO` y `NO APLICABLE`; los dos últimos no llevan
+barra y muestran el motivo debajo (`OVN 612.50 PTS FUERA DE 80–130`,
+`REQUIERE OPEN AUCTION`, `REQUIERE POOR HIGH/LOW CONTRARIO (R-12)`, etc.). Ver
+sección 5, AMB-20 y AMB-21.
 
 ## 3. Insignias y jerarquía
 
@@ -134,45 +144,60 @@ semántico, fuente base −0,5 en negrita. No se usan etiquetas gigantes.
 
 ## 4. Etiquetas y proyecciones en el gráfico
 
-- Las líneas de nivel se dibujan en su **precio real**; nunca se desplazan.
-- Las etiquetas se recogen y se colocan en una **columna a la derecha** del último
-  extremo visible. `LabelLayout.Arrange` las ordena por altura y las separa cuando
-  dos niveles están cerca (mínimo 2 px de separación), empujando hacia arriba las
-  que quedan cerca del borde inferior. Si el precio ya tiene una etiqueta de
+- Las líneas de nivel se dibujan en su **precio real**; nunca se desplazan. Las
+  proyecciones tampoco mueven el precio objetivo.
+- **Dos columnas de etiquetas** a la derecha del último extremo visible: primero las
+  etiquetas de niveles del mercado y, a su derecha, las etiquetas de proyecciones.
+  Cada columna se ordena y separa con `LabelLayout.Arrange` (mínimo 3 px). Cuando
+  una etiqueta se desplaza de su altura real, una **línea guía** fina la une al nivel
+  para que no se pierda la referencia. Si el precio ya tiene una etiqueta de
   proyección, la etiqueta de nivel de ese precio no se repite.
-- Estilo de etiqueta: fondo `#11151D` translúcido, barra vertical de 2 px del color
-  de la línea y texto del mismo color. Las principales van en negrita.
+- **Etiqueta de nivel:** una línea, fondo `#11151D` translúcido y barra vertical de
+  2 px del color de la línea.
+- **Etiqueta de proyección:** dos líneas y borde propio para distinguirla de los
+  niveles. Línea 1: `ESCENARIO → OBJETIVO` y, a la derecha, la **probabilidad
+  destacada** en negrita sobre una pastilla suave (o `SIN PROB.` si la regla no
+  tiene cifra, T-06). Línea 2: `PRECIO · ESTADO`. Ejemplo:
+  `EXT. OVN → ONH   97 %` / `21010.00 · ACTIVO`.
 - Niveles primarios (ONH/ONL, IBH/IBL, ORBH/ORBL, PH/PL) con línea al 75 % de
   opacidad; secundarios (área de valor, Half GAP, objetivos) más finos y tenues.
-- Proyecciones: línea sólida para el objetivo principal (verde `#20C997` si el
-  objetivo está o queda por encima del último precio, rojo `#F05B70` si por debajo);
-  línea discontinua azul `#659BFF` para referencias secundarias y para las
-  extensiones del IB. La línea empieza en la barra donde se activa el escenario y
-  termina en el extremo derecho configurado. Etiqueta:
-  `EVENTO → OBJETIVO 97% precio` (con `· ALC` si ya se alcanzó).
-- Un precio con proyección se dibuja una sola vez (la proyección sustituye a la
-  línea de objetivo duplicada).
+- Proyecciones: línea sólida y algo más gruesa para el objetivo principal
+  (verde `#20C997` si queda por encima del último precio, rojo `#F05B70` si por
+  debajo); línea discontinua azul `#659BFF` y más fina para escenarios secundarios
+  (extremo contrario P-15/P-17/P-19, cierre/POC previo y extensiones del IB).
+  `ALCANZADO` se pinta en gris azulado tenue; `DESCARTADO` y `NO APLICABLE` no se
+  dibujan en el gráfico (quedan en el panel con su motivo). La línea empieza en la
+  barra donde se activa el escenario y termina en el extremo derecho configurado.
+- Sombreado del rango OVN con opacidad propia (6 por defecto): se ve, pero no
+  compite con las velas ni con las proyecciones. IB y ORB conservan su relleno.
+- Un precio con proyección dibujada se dibuja una sola vez (la proyección sustituye
+  a la línea de objetivo duplicada); si la proyección está descartada, el objetivo
+  vuelve a dibujarse como nivel normal.
 - Se puede ocultar con `Mostrar proyecciones en el gráfico` sin apagar cálculos.
 
 ## 5. Proyecciones: qué existe y qué no
 
 Solo se proyecta lo que ya está definido en el catálogo o en T-01 (detalle en
-AMB-20 y docs/01 sección H):
+AMB-20, AMB-21 y docs/01 sección H):
 
-| Regla | Evento | Objetivo | Probabilidad | Tipo |
-|---|---|---|---|---|
-| P-14 | Extremos OVN testeados | ONH, ONL | 97 % | principal |
-| P-18 | Extremos PH/PL testeados | PH, PL | 76 % | principal |
-| P-16 | Extremos IB testeados (tras la 1.ª hora) | IBH, IBL | 96 % | principal |
-| P-22 | Half GAP | HG | 94 % | principal |
-| P-20 / P-21 | Cierre previo o POC testeado (dentro / fuera) | PC, P-POC | 86 % / 55 % | secundaria |
-| T-01 | Ruptura del IB tras cerrarlo | IB 50/100/150/200 % | sin probabilidad (T-06) | secundaria |
+| Regla | Evento | Escenario | Objetivo | Probabilidad | Tipo |
+|---|---|---|---|---|---|
+| P-14 | RTH abierto, OVN completo | prueba de un extremo OVN | ONH, ONL | 97 % | principal |
+| P-15 | primer extremo OVN alcanzado | extremo contrario OVN | ONL u ONH | 28 % si OVN en balance y 80–130 pts | secundario |
+| P-16 | IB cerrado | prueba de un extremo IB tras la 1.ª hora | IBH, IBL | 96 % | principal |
+| P-17 | primer extremo IB alcanzado | extremo contrario IB | IBL o IBH | 21 % solo con Open Auction + Poor High/Low (R-12 pendiente) | secundario |
+| P-18 | RTH abierto, PH/PL formados | prueba de un extremo PH/PL | PH, PL | 76 % | principal |
+| P-19 | primer extremo PH/PL alcanzado | extremo contrario PH/PL | PL o PH | 11 % | secundario |
+| P-22 | GAP vigente | Half GAP | HG | 94 % | principal |
+| P-20 / P-21 | Apertura dentro / fuera | cierre previo o POC | PC, P-POC | 86 % / 55 % | secundario |
+| T-01 | Ruptura del IB tras cerrarlo | extensión del IB | IB 50/100/150/200 % | sin probabilidad (T-06) | secundario |
 
-**No implementado por falta de regla escrita:** ruptura de ORB (no hay regla ni
-estadística; AMB-07), ruptura de OVN con objetivo asociado, estado `INVALIDADO`
-(no hay regla de invalidación de targets) y P-15/P-19 como línea propia (su precio
-coincide con ONH/ONL o PH/PL; el precio ya está proyectado por P-14/P-18 y no se
-duplica; sus cifras siguen en PROBABILIDADES).
+**Filtros y pendientes:** P-15 se descarta si el OVN no está en balance o si su rango
+sale de 80–130 pts (por ejemplo 612.50 pts); P-17 no muestra 21 % mientras falte
+R-12 (Poor High/Low contrario) y se marca `DESCARTADO` o `NO APLICABLE` según el
+caso. No hay proyección para la ruptura de ORB (sin regla ni estadística; AMB-07),
+ni para el alcance de VAH/VAL, ni estado `INVALIDADO` (no hay regla de invalidación
+escrita, M-02). La lista completa de relaciones pendientes está en docs/01 H.
 
 ## 6. Ajustes del panel y del gráfico
 
@@ -185,7 +210,7 @@ duplica; sus cifras siguen en PROBABILIDADES).
 | Gráfico | Mostrar proyecciones en el gráfico | sí |
 | Gráfico | Mostrar puntos medios / Mostrar etiquetas | no / sí |
 | Gráfico | Extensión de niveles | SessionEnd |
-| Gráfico | Opacidad de relleno / Grosor de línea / Tamaño de letra de etiquetas | 14 / 1 / 8 |
+| Gráfico | Opacidad de relleno / Opacidad de relleno OVN / Grosor de línea / Tamaño de letra de etiquetas | 14 / 6 / 1 / 8 |
 | Panel | Mostrar bloque estado / rangos / contexto | sí |
 | Panel | Mostrar bloque probabilidades / objetivos / proyecciones | sí |
 | Objetivos | Mostrar objetivos por niveles / Extensiones del IB | sí / sí |

@@ -277,28 +277,54 @@ public static class DashboardBuilder
 
 	// ------------------------------------------------------ projections
 
+	/// <summary>
+	/// One row per projection from the same list the chart uses: event, scenario,
+	/// target, price, probability, state and a bar with the same percentage.
+	/// Discarded or not applicable scenarios stay visible with their reason and
+	/// without a bar; they are not drawn as active lines on the chart.
+	/// </summary>
 	private static DashboardSection BuildProjections(IReadOnlyList<Projection> projections)
 	{
-		var section = new DashboardSection("PROYECCIONES ACTIVAS");
+		var section = new DashboardSection("PROBABILIDADES Y PROYECCIONES ACTIVAS");
 
 		section.Add("PROBABILIDAD HISTÓRICA", string.Empty, string.Empty, DashboardTone.Warn,
 			badgeText: "NO ES SEÑAL", badgeTone: DashboardTone.Warn);
 
 		foreach (var projection in projections)
 		{
-			var tone = projection.IsReached
+			var withoutFigure = projection.State is ProjectionState.Discarded or ProjectionState.NotApplicable;
+			var tone = projection.IsReached || withoutFigure
 				? DashboardTone.Muted
 				: projection.Tier == ProjectionTier.Secondary
 					? DashboardTone.Info
 					: projection.IsUp ? DashboardTone.Bull : DashboardTone.Bear;
 
+			var probability = projection.HasProbability
+				? projection.Probability
+				: withoutFigure ? ProjectionEngine.NotApplicableProbability : projection.Probability;
+
+			double? barFrom = null;
+			double? barTo = null;
+
+			if (projection.HasProbability
+				&& projection.State is ProjectionState.Active or ProjectionState.Reached or ProjectionState.Invalidated
+				&& TryParseFraction(projection.Probability, out var low, out var high))
+			{
+				barFrom = low;
+				barTo = high;
+			}
+
 			section.Add(
-				projection.SourceId + " " + projection.Event + " → " + projection.Target,
+				projection.Event + " → " + projection.Scenario,
 				Price(projection.Price),
-				projection.Probability,
+				probability,
 				tone,
 				badgeText: projection.StateLabel,
-				badgeTone: tone);
+				badgeTone: tone,
+				barFrom: barFrom,
+				barTo: barTo,
+				target: projection.Target,
+				note: projection.Note);
 		}
 
 		return section;

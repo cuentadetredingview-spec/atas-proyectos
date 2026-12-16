@@ -669,3 +669,71 @@ de objetivos por evento y probabilidad, sin tocar la lógica. Tomé `src/Core/`,
 
 **Sigue abierto:** C-08, C-10, R-12, prompt §5.3, muestra para V3.0, AMB-04, P-09
 formal y regla de invalidación para proyecciones (M-02).
+
+---
+
+### 2026-12-16 · Segunda iteración visual y motor de escenarios condicionales (V4.4 / UI 1.6) (regla 5: te aviso)
+
+El usuario pidió pulir las etiquetas de proyecciones, separarlas de los niveles, añadir
+el bloque de probabilidades y proyecciones activas, bajar la opacidad del OVN y,
+aparte, un motor de escenarios condicionales con las transiciones documentadas.
+Toqué `src/Core/`, `src/Chart/`, `src/SessionIntelligenceIndicator.cs`, `tests/` y
+documentos. No cambié niveles, rangos ni cifras del catálogo.
+
+**Motor condicional (AMB-21, docs/01 sección H):**
+
+- ONH/ONL: 97 % inicial; al alcanzar el primero, el contrario pasa a P-15 con 28 %
+  solo si el OVN está en balance y su rango está entre 80 y 130 pts (la nota del
+  manual dice 80–120, máximo 130). Un OVN de 612.50 pts queda `DESCARTADO` con el
+  motivo visible; no se muestra 97 % ni 28 %.
+- IBH/IBL: 96 % inicial; P-16 se mide **después** de las 10:30 (antes usaba el rango
+  RTH completo y siempre daba `CUMPLIDO`; corregido). Al alcanzar el primero, el
+  contrario pasa a P-17. R-12 (Poor High/Low contrario) no existe: P-17 se marca
+  `NO APLICABLE` con Open Auction o `DESCARTADO` sin Open Auction, y **nunca** muestra 21 %.
+- PH/PL: 76 % inicial; al alcanzar el primero, el contrario pasa a P-19 con 11 %.
+- Estados: `ACTIVO`, `ALCANZADO`, `INVALIDADO` (sigue sin regla que lo asigne),
+  `DESCARTADO` y `NO APLICABLE`. El gráfico solo dibuja `ACTIVO` y `ALCANZADO`.
+- Eventos: alcance ONH/ONL, PH/PL, Half GAP, cierre/POC; test IBH/IBL tras la primera
+  hora; ruptura IBH/IBL para T-01. Ruptura/test de ORB y alcance VAH/VAL no tienen
+  regla ni cifra: no se proyectan y quedan en la lista de pendientes.
+- Se registran barras de toque por extremo (`OvernightHighTouchBar`, `OvernightLowTouchBar`,
+  `PreviousHighTouchBar`, `PreviousLowTouchBar`, `InitialBalanceHighTestBar`,
+  `InitialBalanceLowTestBar`) solo para dibujar y evaluar eventos.
+
+**Panel y gráfico (UI 1.6):**
+
+- Bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS`: evento → escenario, objetivo, precio,
+  probabilidad, estado y barra. Usa la misma lista `_projections` que el gráfico; los
+  descartados no llevan barra y muestran el motivo debajo.
+- Etiquetas de proyección en dos líneas (`ESCENARIO → OBJETIVO` + probabilidad destacada;
+  `PRECIO · ESTADO`) y en columna separada de las de niveles. Línea guía cuando una
+  etiqueta se desplaza; los precios reales no se mueven.
+- Proyección principal sólida y con más presencia; secundarias y extremo contrario
+  discontinuas azules más finas; `ALCANZADO` en gris tenue.
+- Sombreado OVN con opacidad 6 por defecto (ajuste nuevo `Opacidad de relleno OVN`).
+- Panel: columnas más separadas, valores en negrita, insignias más compactas, sin línea
+divisoria bajo el título y ligera separación extra entre módulos.
+
+**Comprobado en esta máquina:**
+
+| Comprobación | Resultado |
+|---|---|
+| `SessionIntelligence.csproj` Release y `DeepTradesOrderFlow.csproj` Release | 0 errores, 0 avisos |
+| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 418, failed: 0` (antes 365) |
+| `dist/SessionIntelligence.dll` | 1.6.0.0, 122 368 bytes, SHA-256 `af1cb71f629b650016effac87354a77eb51ce7cff0950382bcfd14a59c4fb38a`; dos builds limpias dan el mismo hash |
+| Copia a `%APPDATA%\ATAS X\Indicators\SessionIntelligence.dll` | hecha, hash coincidente |
+
+**Sin comprobar:** el gráfico. No veo la pantalla de ATAS; el aspecto de las etiquetas
+en dos columnas, las líneas guía y el nuevo bloque hay que mirarlo ahí.
+
+**Lo que necesito de ti:**
+
+1. Recarga ATAS con la 1.6.0.0 y mira el panel y el gráfico.
+2. Dime si las etiquetas de proyección se leen bien, si la columna de proyecciones se
+   separa de la de niveles y si alguna se sale del ancho.
+3. Con un OVN grande (fuera de 80–130) confirma que P-15 sale `DESCARTADO`; tras tocar
+   IBH confirma que IBL no muestra 96 % ni 21 %.
+
+**Sigue abierto:** C-08, C-10, R-12 (bloquea P-17), prompt §5.3, muestra para V3.0,
+AMB-04, P-09 formal, regla de invalidación M-02, ruptura/test de ORB, alcance de
+VAH/VAL, excepción de P-19 y objetivo para ruptura del OVN.

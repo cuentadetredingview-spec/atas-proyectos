@@ -138,28 +138,74 @@ Reglas de presentación obligatorias para P-01…P-23:
 | M-04 | Cambio de sesgo si el extremo falla 2–4 veces por 1–2 pts | V5 |
 | M-05 | El indicador no envía órdenes | V1 (no existe código de órdenes) |
 
-## H. Proyecciones sobre el gráfico (V4.3)
+## H. Motor de escenarios condicionales y proyecciones (V4.4)
 
-Solo se proyecta una relación evento → objetivo → probabilidad que ya esté escrita
-en el catálogo (sección E) o en T-01. El motor es `ProjectionEngine` y la decisión
-completa está en AMB-20.
+Solo se proyecta una relación evento → regla → probabilidad → objetivo que ya esté
+escrita en el catálogo (sección E) o en T-01. El motor es `ProjectionEngine`; las
+decisiones y los pendientes están en AMB-20 y AMB-21.
 
-| ID | Evento | Objetivo | Probabilidad | Estado |
-|---|---|---|---|---|
-| PR-14 | RTH abierto, OVN completo | ONH, ONL | 97 % (P-14) | V1 (1.5.0.0) |
-| PR-18 | RTH abierto, PH/PL formados | PH, PL | 76 % (P-18) | V1 (1.5.0.0) |
-| PR-16 | IB cerrado | IBH, IBL | 96 % (P-16) | V1 (1.5.0.0) |
-| PR-22 | GAP vigente | HG | 94 % (P-22) | V1 (1.5.0.0) |
-| PR-20/21 | Apertura dentro / fuera | PC, P-POC | 86 % / 55 % (P-20/P-21) | V1 (1.5.0.0) |
-| PR-T01 | Ruptura del IB tras cerrarlo | IB 50/100/150/200 % | sin probabilidad (T-06) | V1 (1.5.0.0) |
+| ID | Evento | Escenario | Objetivo | Probabilidad | Tipo |
+|---|---|---|---|---|---|
+| PR-14 | RTH abierto, OVN completo | prueba de un extremo OVN | ONH, ONL | 97 % (P-14) | principal |
+| PR-15 | Primer extremo OVN alcanzado | extremo OVN contrario | ONL u ONH | 28 % (P-15) si OVN en balance y rango 80–130 | secundario |
+| PR-16 | IB cerrado | prueba de un extremo IB tras la 1.ª hora | IBH, IBL | 96 % (P-16) | principal |
+| PR-17 | Primer extremo IB alcanzado | extremo IB contrario | IBL o IBH | 21 % (P-17) solo con Open Auction y Poor High/Low contrario (R-12 pendiente) | secundario |
+| PR-18 | RTH abierto, PH/PL formados | prueba de un extremo PH/PL | PH, PL | 76 % (P-18) | principal |
+| PR-19 | Primer extremo PH/PL alcanzado | extremo PH/PL contrario | PL o PH | 11 % (P-19) | secundario |
+| PR-22 | GAP vigente | alcanzar Half GAP | HG | 94 % (P-22) | principal |
+| PR-20/21 | Apertura dentro / fuera | probar cierre previo o POC | PC, P-POC | 86 % / 55 % (P-20/P-21) | secundario |
+| PR-T01 | Ruptura del IB tras cerrarlo | extensión del IB | IB 50/100/150/200 % | sin probabilidad (T-06) | secundario |
 
-- Estados: `ACTIVO` y `ALCANZADO` con el criterio ya existente (rango RTH que tocó el
-  nivel o estado del target). `INVALIDADO` existe en el modelo pero ninguna regla lo
-  asigna (no hay regla de invalidación escrita).
-- Sin duplicados: un precio se proyecta una sola vez; la regla principal tiene
-  prioridad (P-14 sobre P-15, P-18 sobre P-19).
-- **Pendiente de regla:** ruptura de ORB High/Low (sin objetivo ni cifra definidos),
-  objetivo para la ruptura del OVN, invalidación y cualquier asociación que no esté
-  en la tabla anterior.
-- El bloque `PROYECCIONES ACTIVAS` y las líneas del gráfico usan la misma lista
-  (`_projections`) y el mismo estado.
+### Transiciones de extremos contrarios
+
+| Par | Probabilidad inicial | Probabilidad contraria | Condición de la contraria |
+|---|---:|---:|---|
+| ONH / ONL | 97 % (P-14) | 28 % (P-15) | OVN en balance y rango 80–120 pts (máximo 130) |
+| IBH / IBL | 96 % (P-16) | 21 % (P-17) | Open Auction y Poor High/Low contrario |
+| PH / PL | 76 % (P-18) | 11 % (P-19) | sin condición adicional escrita |
+
+- Mientras ningún extremo se alcance, los dos muestran la probabilidad inicial.
+- Al alcanzar el primero, ese extremo queda `ALCANZADO` con la cifra inicial y el
+  contrario pasa al escenario de agotamiento con su cifra documentada, si cumple
+  la condición. Si no la cumple queda `DESCARTADO` (la condición falla) o
+  `NO APLICABLE` (no hay datos para evaluarla) y **no** muestra la cifra inicial.
+- ONH/ONL: la prueba se mide en barras RTH que tocan ONH u ONL (mecha incluida).
+- IBH/IBL: la prueba se mide **después** de cerrar la primera hora (10:30), no
+  durante ella. La primera hora es el propio IB y siempre tocaría sus extremos.
+- PH/PL: la prueba se mide en barras RTH que tocan PH o PL.
+- P-17 no se activa todavía: falta R-12 (Poor High/Low contrario). Con Open Auction
+  se marca `NO APLICABLE` y sin Open Auction `DESCARTADO`; nunca se muestra 21 %.
+- P-15 con rango OVN 612.50 pts: `DESCARTADO`, sin barra y con el motivo en el panel.
+
+### Estados
+
+| Estado | Significado |
+|---|---|
+| `ACTIVO` | Escenario válido, objetivo pendiente. |
+| `ALCANZADO` | El precio alcanzó el objetivo; el registro se conserva. |
+| `INVALIDADO` | Existe en el modelo, pero **ninguna regla escrita lo asigna** (M-02 pendiente). |
+| `DESCARTADO` | El filtro documentado del escenario no se cumple. |
+| `NO APLICABLE` | No hay datos o una condición pendiente para evaluar el escenario. |
+
+- Sin duplicados: un precio se proyecta una sola vez.
+- El bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS` y las líneas del gráfico usan
+  la misma lista (`_projections`) y el mismo estado. El gráfico solo dibuja
+  `ACTIVO` y `ALCANZADO`; `DESCARTADO` y `NO APLICABLE` quedan en el panel con su
+  motivo.
+
+### Relaciones pendientes de documentación
+
+| Evento o relación | Qué falta |
+|---|---|
+| Ruptura de ORB High/Low | regla, objetivo y probabilidad (AMB-07: el ORB no tiene cifras propias) |
+| Test de ORB High/Low | regla y estadística |
+| Alcance de VAH/VAL | probabilidad y objetivo asociado (solo se usan en ORR, C-03) |
+| P-17 (extremo IB contrario) | R-12 Poor High/Low contrario |
+| Excepción de P-19 | sesión previa muy estrecha (~144 pts): no hay regla cuantitativa |
+| Invalidación de proyecciones | regla M-02 |
+| Invalidación de targets por estructura | regla M-02 |
+| Rechazo / aceptación | definición y regla de proyección |
+| Ruptura del OVN | objetivo y probabilidad asociados |
+| P-03 (reingreso 76 %) | su objetivo PH/PL ya lo cubre P-18; no se duplica |
+| P-23 (6 %) | complemento de P-22, sin fila propia (AMB-15) |
+| P-09 (45 % EST) | porcentaje formal, Sesión 3 Parte 2 |

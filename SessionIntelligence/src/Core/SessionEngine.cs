@@ -136,9 +136,15 @@ public sealed class SessionEngine
 				&& state.InitialBalance.IsComplete
 				&& state.InitialBalance.Size > _spec.NormalDayInitialBalance,
 			OvernightFirstTouchBar = state.OvernightFirstTouchBar,
+			OvernightHighTouchBar = state.OvernightHighTouchBar,
+			OvernightLowTouchBar = state.OvernightLowTouchBar,
 			PreviousFirstTouchBar = state.PreviousFirstTouchBar,
+			PreviousHighTouchBar = state.PreviousHighTouchBar,
+			PreviousLowTouchBar = state.PreviousLowTouchBar,
 			InitialBalanceBreakUpBar = state.InitialBalanceBreakUpBar,
-			InitialBalanceBreakDownBar = state.InitialBalanceBreakDownBar
+			InitialBalanceBreakDownBar = state.InitialBalanceBreakDownBar,
+			InitialBalanceHighTestBar = state.InitialBalanceHighTestBar,
+			InitialBalanceLowTestBar = state.InitialBalanceLowTestBar
 		};
 	}
 
@@ -313,7 +319,7 @@ public sealed class SessionEngine
 
 		UpdateOvernightBreaks(candle);
 
-		TrackProjectionEvents(bar, newYork);
+		TrackProjectionEvents(candle, bar, newYork);
 
 		// The value area needs a sort of the bins, so it is rebuilt on a new bar,
 		// not on every tick of the bar in progress.
@@ -326,27 +332,44 @@ public sealed class SessionEngine
 	/// the overnight or the previous range, and the first break of the IB after
 	/// it closed. Only the bar number is stored; no range or signal changes.
 	/// </summary>
-	private void TrackProjectionEvents(int bar, DateTime newYork)
+	private void TrackProjectionEvents(SessionCandle candle, int bar, DateTime newYork)
 	{
 		if (!_state.Rth.IsFormed)
 			return;
 
-		var high = _state.Rth.High;
-		var low = _state.Rth.Low;
+		// Use the bar itself, not the whole RTH range: the IB extremes sit inside
+		// the RTH range, so the range would always count as a touch.
+		var high = candle.High;
+		var low = candle.Low;
 
-		if (_state.OvernightFirstTouchBar < 0
-			&& _state.Overnight.IsFormed
-			&& _state.Overnight.IsComplete
-			&& (Touches(high, low, _state.Overnight.High) || Touches(high, low, _state.Overnight.Low)))
+		if (_state.Overnight.IsFormed && _state.Overnight.IsComplete)
 		{
-			_state.OvernightFirstTouchBar = bar;
+			if (_state.OvernightHighTouchBar < 0 && high >= _state.Overnight.High)
+				_state.OvernightHighTouchBar = bar;
+
+			if (_state.OvernightLowTouchBar < 0 && low <= _state.Overnight.Low)
+				_state.OvernightLowTouchBar = bar;
+
+			if (_state.OvernightFirstTouchBar < 0
+				&& (Touches(high, low, _state.Overnight.High) || Touches(high, low, _state.Overnight.Low)))
+			{
+				_state.OvernightFirstTouchBar = bar;
+			}
 		}
 
-		if (_state.PreviousFirstTouchBar < 0
-			&& _state.PreviousRth.IsFormed
-			&& (Touches(high, low, _state.PreviousRth.High) || Touches(high, low, _state.PreviousRth.Low)))
+		if (_state.PreviousRth.IsFormed)
 		{
-			_state.PreviousFirstTouchBar = bar;
+			if (_state.PreviousHighTouchBar < 0 && high >= _state.PreviousRth.High)
+				_state.PreviousHighTouchBar = bar;
+
+			if (_state.PreviousLowTouchBar < 0 && low <= _state.PreviousRth.Low)
+				_state.PreviousLowTouchBar = bar;
+
+			if (_state.PreviousFirstTouchBar < 0
+				&& (Touches(high, low, _state.PreviousRth.High) || Touches(high, low, _state.PreviousRth.Low)))
+			{
+				_state.PreviousFirstTouchBar = bar;
+			}
 		}
 
 		var ib = _state.InitialBalance;
@@ -354,6 +377,13 @@ public sealed class SessionEngine
 
 		if (!ibClosed)
 			return;
+
+		// P-16: the IB extremes are tested after the first hour, not during it.
+		if (_state.InitialBalanceHighTestBar < 0 && high >= ib.High)
+			_state.InitialBalanceHighTestBar = bar;
+
+		if (_state.InitialBalanceLowTestBar < 0 && low <= ib.Low)
+			_state.InitialBalanceLowTestBar = bar;
 
 		if (_state.InitialBalanceBreakUpBar < 0 && high > ib.High)
 			_state.InitialBalanceBreakUpBar = bar;
@@ -604,9 +634,15 @@ public sealed class SessionEngine
 		public bool ReenteredAbove;
 		public bool ReenteredBelow;
 		public int OvernightFirstTouchBar = -1;
+		public int OvernightHighTouchBar = -1;
+		public int OvernightLowTouchBar = -1;
 		public int PreviousFirstTouchBar = -1;
+		public int PreviousHighTouchBar = -1;
+		public int PreviousLowTouchBar = -1;
 		public int InitialBalanceBreakUpBar = -1;
 		public int InitialBalanceBreakDownBar = -1;
+		public int InitialBalanceHighTestBar = -1;
+		public int InitialBalanceLowTestBar = -1;
 		public ProfileShape OvernightShape = ProfileShape.Unknown;
 		public decimal? Poc;
 		public decimal? ValueAreaHigh;
@@ -667,9 +703,15 @@ public sealed class SessionEngine
 			ReenteredAbove = ReenteredAbove,
 			ReenteredBelow = ReenteredBelow,
 			OvernightFirstTouchBar = OvernightFirstTouchBar,
+			OvernightHighTouchBar = OvernightHighTouchBar,
+			OvernightLowTouchBar = OvernightLowTouchBar,
 			PreviousFirstTouchBar = PreviousFirstTouchBar,
+			PreviousHighTouchBar = PreviousHighTouchBar,
+			PreviousLowTouchBar = PreviousLowTouchBar,
 			InitialBalanceBreakUpBar = InitialBalanceBreakUpBar,
 			InitialBalanceBreakDownBar = InitialBalanceBreakDownBar,
+			InitialBalanceHighTestBar = InitialBalanceHighTestBar,
+			InitialBalanceLowTestBar = InitialBalanceLowTestBar,
 			OvernightShape = OvernightShape,
 			Poc = Poc,
 			ValueAreaHigh = ValueAreaHigh,
