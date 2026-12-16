@@ -15,7 +15,7 @@ dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
 Salida: una línea por comprobación, `passed: N, failed: 0`, y código de salida 1 si
-alguna falla. **Estado actual: 418 comprobaciones, 0 fallos.**
+alguna falla. **Estado actual: 475 comprobaciones, 0 fallos.**
 
 > En esta máquina Windows bloqueó el ejecutable de pruebas con una política de control de
 > aplicaciones (error `0x800711C7`). Las mismas fuentes se compilaron y ejecutaron desde
@@ -50,6 +50,9 @@ alguna falla. **Estado actual: 418 comprobaciones, 0 fallos.**
 | 20. Motor condicional de extremos | ONH/ONL: antes del toque 97 % y 97 %; tras ONH, ONL pasa a P-15 28 % (y al revés); al alcanzar los dos, P-15 queda `ALCANZADO` con 28 %; PH/PL: tras PH, PL pasa a P-19 11 % (y al revés); IB: tras IBH, IBL pasa a P-17 `EXTREMO CONTRARIO` 21 % (y al revés), sin 96 %, dibujado y con la misma fila en el bloque; P-16 espera al toque posterior a las 10:30; el primer extremo conserva su cifra inicial | probado (1.6.1) |
 | 21. Filtros de escenario | OVN en balance de 100 pts acepta P-15; 125 pts (sobre lo normal, dentro del máximo 130) lo acepta; 612.50 pts lo descarta con motivo `OVN 612.50 PTS FUERA DE 80–130`, sin barra y sin dibujar; P-15 no aparece en el catálogo si el rango falla | probado (1.6.1) |
 | 23. Half GAP y ubicación de apertura | con GAP vigente y apertura `DENTRO PREV`: P-22 queda `NO APLICABLE`, `NO APLICA`, sin barra y sin dibujar, nota `SIN CONDICIÓN: REQUIERE APERTURA FUERA DEL RANGO PREVIO`, sin fila P-22 en `PROBABILIDADES`; el nivel `HG` sigue en `TargetEngine`; con apertura `FUERA PREV` (encima o debajo del rango): P-22 muestra 94 % `ACTIVO`, barra 0,94, se dibuja y aparece en el catálogo | probado (1.6.1) |
+| 24. Estructura 30 min independiente de la temporalidad | gráficos de 1, 3, 5 y 15 min con el mismo recorrido dan el mismo tipo de apertura (Open Drive), OTF alcista x5, fase de tendencia alcista y tipo de día; 3 y 15 min no pueden construir 5 min y muestran `INDETERMINADO` en movimiento inmediato | probado (1.6.2) |
+| 25. Movimiento inmediato 5 min separado | estructura alcista 30m con dos velas bajistas 5m en curso: OTF y fase no cambian y el panel muestra dirección 5M bajista e impulso bajista; espejo bajista con rebote alcista 5m; con datos insuficientes, estructura e inmediato en `INDETERMINADO` | probado (1.6.2) |
+| 26. Extensiones IB contextuales | Normal Variation alcista: 4 extensiones `U` operativas y 4 `D` `REFERENCIA`, T-01 solo `U`, alcanzadas cambian estado; Normal Variation bajista: solo `D`; Normal Day: las 8 `REFERENCIA` y sin T-01; sin ruptura tras cerrar IB: 0 extensiones; ambos lados rotos: solo el primero operativo | probado (1.6.2) |
 | 22. Estados, eventos y panel compartido | `INVALIDADO` no se asigna sin regla; `DESCARTADO` y `NO APLICABLE` no se dibujan; `ALCANZADO` sigue dibujado; ruptura de ORB no crea proyección; ruptura de IB a la baja crea las 4 extensiones T-01 desde la barra de ruptura; el bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS` tiene las mismas filas que la lista del gráfico, con evento → escenario, objetivo, precio, probabilidad, estado y barra | probado (1.6) |
 
 ## 3. Pruebas de integración (automáticas)
@@ -91,7 +94,9 @@ Marca cada línea al hacerla sobre un gráfico real:
 - [ ] `DÍA NORMAL` sale `SÍ` cuando el IB supera 230 puntos.
 - [ ] Cambiar a 1 h: `TIPO DE APERTURA` = `-`, `FASE DE MERCADO` = `INDETERMINADO`, sin excepción en el log.
 - [ ] Activar `Modo diagnóstico (log)`: aparece una línea por barra con la hora NY correcta.
-- [ ] Después de las 10:30 y de romper el IB: en `OBJETIVOS` aparecen `IB 50%`, `IB 100%`, `IB 150%`, `IB 200%` del lado roto, y la línea se dibuja en el gráfico.
+- [ ] Después de las 10:30 y de romper el IB en Normal Variation: solo el lado roto aparece operativo en `EXTENSIONES IB` y el contrario en `EXTENSIONES IB (REFERENCIA)` con insignia `REFERENCIA`; en Normal Day o sin filtros todo queda como referencia; sin ruptura no hay cajas.
+- [ ] Cambiar entre 1, 3, 5 y 15 min: `TIPO DE APERTURA`, `FASE DE MERCADO`, `TENDENCIA ESTRUCTURAL` y `OTF` no cambian; `DIRECCIÓN 5M` e `IMPULSO INMEDIATO` solo se calculan en 1 y 5 min.
+- [ ] Reducir el alto de la ventana: el panel se desplaza con la rueda del ratón dentro de él y la barra lateral marca la posición; ninguna sección queda cortada.
 - [ ] Con las proyecciones activas: `PROBABILIDADES Y PROYECCIONES ACTIVAS` muestra evento → escenario, objetivo, precio, probabilidad, estado y barra; la línea empieza en la barra del evento y su etiqueta de dos líneas coincide con la fila.
 - [ ] Tras alcanzar ONH (OVN en balance 80–130): ONH queda `ALCANZADO` 97 % y ONL aparece como `ALCANCE ONH → OVN OPUESTO` con 28 %; con OVN de 612.50 pts, ONL sale `DESCARTADO` y sin barra.
 - [ ] Tras alcanzar PH: PL aparece como `ALCANCE PH → PH/PL OPUESTO` con 11 %; tras alcanzar IBH: IBL aparece como `ALCANCE IBH → EXTREMO CONTRARIO` con 21 % (y al revés), nunca 96 % y nunca una línea sin cifra.

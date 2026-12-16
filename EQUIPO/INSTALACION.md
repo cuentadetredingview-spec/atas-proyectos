@@ -2,7 +2,7 @@
 
 ## 1. Descarga
 
-Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.6.1.0).
+Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.6.2.0).
 
 ## 2. Desbloquea el archivo
 
@@ -38,7 +38,7 @@ Debe decir:
 1A1A95755BB99AE57E5F3F7E2A97397C84CABD7548B8F942366E571E53D5106F
 ```
 
-El archivo mide 122 368 bytes y su versión es 1.6.1.0.
+El archivo mide 131 584 bytes y su versión es 1.6.2.0.
 
 ## 5. Cárgalo en el gráfico
 

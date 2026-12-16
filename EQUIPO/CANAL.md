@@ -773,3 +773,43 @@ snapshot tenga GAP vigente y la apertura correspondiente.
 **Sigue abierto:** C-08, C-10, R-12 (exceso/P-13), prompt §5.3, muestra para V3.0,
 AMB-04, P-09 formal, invalidación M-02, ruptura/test de ORB, alcance de VAH/VAL,
 excepción de P-19 y objetivo para ruptura del OVN.
+
+---
+
+### 2026-12-16 · Iteración 1.6.2: estructura 30 min, movimiento 5 min, extensiones IB contextuales y dashboard compacto
+
+Toqué `src/Core/`, `src/Chart/`, `src/SessionIntelligenceIndicator.cs`, `tests/` y
+documentación. Aviso por regla 5.
+
+- **Estructura principal (30 min):** el tipo de apertura, OTF, fase y tendencia
+  estructural se calculan siempre con velas de 30 min propias, sea cual sea la
+  temporalidad visual (1, 3, 5, 15 o 30 min). Solo cuentan velas completas; con
+  datos insuficientes se muestra `INDETERMINADO`. Dos velas de 5 min en contra no
+  cambian la estructura de 30 min.
+- **Movimiento inmediato (5 min):** `RthCandles5` + `EvaluateImmediate` calculan
+  dirección e impulso 5 min aparte. El panel separa `ESTRUCTURA PRINCIPAL · 30 MIN`
+  de `MOVIMIENTO INMEDIATO · 5 MIN`. En gráficos de 3 y 15 min el movimiento 5 min
+  queda `INDETERMINADO`.
+- **Extensiones IB contextuales:** Normal Variation parcial (apertura direccional,
+  IB ≤ máximo normal 150, exceso de apertura; R-12 sigue pendiente). Con ruptura
+  válida tras cerrar el IB se calculan las 8 referencias (`IB 50/100/150/200% U/D`),
+  pero solo el lado de la primera ruptura y solo en Normal Variation son operativas
+  y se proyectan como T-01. El lado contrario, Normal Day y días sin filtros quedan
+  como `REFERENCIA` en `EXTENSIONES IB (REFERENCIA)`; el gráfico las oculta salvo
+  `Mostrar extensiones IB de referencia` (nuevo ajuste, por defecto no). Sin ruptura
+  no hay cajas.
+- **Dashboard compacto:** menos margen, padding, filas, separación, badges y barras;
+  tipografía secundaria algo menor; columnas más juntas. Si no cabe en el alto, se
+  recorta y se desplaza con la rueda dentro del panel, con barra de posición; no se
+  elimina información ni secciones.
+
+| Comprobación | Resultado |
+|---|---|
+| `dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release` | 0 errores, 0 avisos |
+| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 475, failed: 0` (antes 429) |
+| `dist/SessionIntelligence.dll` | 1.6.2.0, 131 584 bytes, SHA-256 `578ee431c9bed03988ba8452f0da44acacc6e79547fca6ba195d3eb567e7faf9` |
+| Copia a `%APPDATA%\ATAS X\Indicators\SessionIntelligence.dll` | hecha |
+
+**Sin comprobar:** el aspecto en pantalla de ATAS (no veo la pantalla): el panel
+compacto, el desplazamiento con la rueda y la limpieza visual de las cajas IB hay
+que mirarlos en el gráfico.

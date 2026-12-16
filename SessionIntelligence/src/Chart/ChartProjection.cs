@@ -520,6 +520,17 @@ public sealed class ChartProjection
 			if (projections is not null && projections.Any(projection => projection.Price == target.Price))
 				continue;
 
+			if (target.IsReference)
+			{
+				if (!options.ShowReferenceExtensions)
+					continue;
+
+				DrawLevel(context, chart, container, leftBar, rightBar, target.Price, target.Name + " REF",
+					options.TargetReachedColor, options, 0.9f, secondary: true);
+
+				continue;
+			}
+
 			var color = target.State == TargetState.Reached ? options.TargetReachedColor : options.TargetColor;
 
 			DrawLevel(context, chart, container, leftBar, rightBar, target.Price, target.Name, color, options,

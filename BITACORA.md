@@ -8,6 +8,33 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 20 — 2026-12-16 (iteración 1.6.2: estructura 30 min, movimiento 5 min, extensiones IB contextuales y dashboard compacto)
+
+Pedido del usuario: separar estructura principal (30 min) del movimiento inmediato
+(5 min), gestionar las extensiones IB por contexto (lado de ruptura y tipo de sesión)
+y compactar el dashboard sin perder información. Avisé en `EQUIPO/CANAL.md` (regla 5).
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/MarketContextEngine.cs` | `Candle5`, `EvaluateImmediate`, `ImmediateMinutes = 5`; Normal Variation parcial (`NormalVariation`) con apertura direccional, IB ≤ máximo normal y exceso de apertura; `Evaluate` sigue usando solo velas de 30 min completas |
+| `src/Core/SessionEngine.cs` | `RthCandles5` y su cierre por reloj; `DayType`; campos de movimiento inmediato en el snapshot; `RthCandles30` sigue siendo la única fuente de OTF/fase/tendencia |
+| `src/Core/Enums.cs`, `SessionSnapshot.cs` | `DayType` (Unknown/Normal/NormalVariation/NormalDay) y lectura inmediata (`ImmediateReliable`, `ImmediateDirection`, `ImmediateImpulse`, `ImmediateImpulseCount`, `ImmediateCandles`) |
+| `src/Core/TargetEngine.cs` | `TargetLevel.IsReference`/`ContextNote`; extensiones U y D siempre con sufijo; operativas solo en Normal Variation y solo el lado de la primera ruptura; resto `REFERENCIA` |
+| `src/Core/ProjectionEngine.cs` | T-01 solo para extensiones operativas (no referencias) |
+| `src/Core/DashboardBuilder.cs` | secciones `ESTRUCTURA PRINCIPAL · 30 MIN` y `MOVIMIENTO INMEDIATO · 5 MIN`; fila `NORMAL VARIATION`; grupo `EXTENSIONES IB (REFERENCIA)` con insignia `REFERENCIA` |
+| `src/Chart/DashboardRenderer.cs` | espaciado compacto, fuentes y alturas menores, recorte con `SetClip`, scroll interno con rueda y barra de posición |
+| `src/Chart/ChartOptions.cs`, `ChartProjection.cs` | `ShowReferenceExtensions` (no por defecto); referencias IB ocultas o dibujadas como `REF` atenuado |
+| `src/SessionIntelligenceIndicator.cs` | ajuste `Mostrar extensiones IB de referencia`; `ProcessMouseWheel` sobre el panel con `RedrawChart` |
+| `tests/.../Program.cs` | pruebas actualizadas de extensiones contextuales y 3 funciones nuevas: `StructureIsIndependentOfChartTimeframe`, `ImmediateMovementIsSeparateFromStructure`, `ContextualIbExtensions`; total 475 |
+| `docs/00`–`05`, `README`, `LEEME.txt`, `INSTALACION.md`, `MEJORAS.md` | arquitectura, reglas, AMB-22, API (SetClip/rueda), dashboard, checklist, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.6.2.0, 131 584 bytes, SHA-256 `578ee431c9bed03988ba8452f0da44acacc6e79547fca6ba195d3eb567e7faf9` |
+
+**Comprobado:** Release de `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj`
+0 errores, 0 avisos; `passed: 475, failed: 0` (antes 429). DLL copiado a
+`dist/` y `%APPDATA%\ATAS X\Indicators`.
+
+---
+
 ## Ronda 19 — 2026-12-16 (corrección 1.6.1: IB contrario 21 % y Half GAP por apertura)
 
 Pedido del usuario: corregir dos inconsistencias estadísticas. (A) al alcanzar un extremo

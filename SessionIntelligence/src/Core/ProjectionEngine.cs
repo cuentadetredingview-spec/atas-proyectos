@@ -467,7 +467,9 @@ public static class ProjectionEngine
 
 		foreach (var target in targets)
 		{
-			if (target.Method != TargetMethod.Extension)
+			// Only the operational side of a Normal Variation Day is projected as a
+			// continuation target; references stay in the dashboard as secondary.
+			if (target.Method != TargetMethod.Extension || target.IsReference)
 				continue;
 
 			var up = target.Name.EndsWith(" D", StringComparison.Ordinal)

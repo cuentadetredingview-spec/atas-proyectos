@@ -48,6 +48,9 @@ internal static class Program
 		MarketContextDirectRules();
 		TargetProjections();
 		ConditionalScenarioEngine();
+		StructureIsIndependentOfChartTimeframe();
+		ImmediateMovementIsSeparateFromStructure();
+		ContextualIbExtensions();
 		ProbabilityBarsAndSpanishDashboard();
 		LabelLayoutAvoidsOverlap();
 		LongHistoryPerformance();
@@ -720,6 +723,12 @@ internal static class Program
 		&& a.InitialBalanceBreakDownBar == b.InitialBalanceBreakDownBar
 		&& a.InitialBalanceHighTestBar == b.InitialBalanceHighTestBar
 		&& a.InitialBalanceLowTestBar == b.InitialBalanceLowTestBar
+		&& a.DayType == b.DayType
+		&& a.ImmediateReliable == b.ImmediateReliable
+		&& a.ImmediateDirection == b.ImmediateDirection
+		&& a.ImmediateImpulse == b.ImmediateImpulse
+		&& a.ImmediateImpulseCount == b.ImmediateImpulseCount
+		&& a.ImmediateCandles == b.ImmediateCandles
 		&& a.BarMinutes == b.BarMinutes;
 
 	private static void RthValueArea()
@@ -918,26 +927,33 @@ internal static class Program
 		var up = engine.Snapshot();
 		var broken = TargetEngine.BuildExtensions(up, 0.25m, ExtensionAnchor.BrokenExtreme);
 		var names = broken.Select(level => level.Name).ToList();
+		var upLevels = broken.Where(level => level.Name.EndsWith(" U", StringComparison.Ordinal)).ToList();
+		var downLevels = broken.Where(level => level.Name.EndsWith(" D", StringComparison.Ordinal)).ToList();
 
-		Check("four IB extensions after the break", broken.Count == 4);
-		Check("IB extensions are named by percent",
-			names.SequenceEqual(new[] { "IB 50%", "IB 100%", "IB 150%", "IB 200%" }));
-		Check("broken extreme is the default anchor", broken[0].Price == 20_155m);
-		Check("IB 100% is one IB range above the high", broken[1].Price == 20_210m);
-		Check("IB 150% is 1.5 IB ranges above the high", broken[2].Price == 20_265m);
-		Check("IB 200% is two IB ranges above the high", broken[3].Price == 20_320m);
+		Check("IB break gives four extensions on each side", broken.Count == 8);
+		Check("IB extensions are named by percent and side",
+			upLevels.Select(level => level.Name).SequenceEqual(new[] { "IB 50% U", "IB 100% U", "IB 150% U", "IB 200% U" })
+			&& downLevels.Select(level => level.Name).SequenceEqual(new[] { "IB 50% D", "IB 100% D", "IB 150% D", "IB 200% D" }));
+		Check("broken extreme is the default anchor", upLevels[0].Price == 20_155m);
+		Check("IB 100% is one IB range above the high", upLevels[1].Price == 20_210m);
+		Check("IB 150% is 1.5 IB ranges above the high", upLevels[2].Price == 20_265m);
+		Check("IB 200% is two IB ranges above the high", upLevels[3].Price == 20_320m);
 		Check("a touched extension is reached and a far one is pending",
-			broken[0].State == TargetState.Reached && broken[1].State == TargetState.Pending);
+			upLevels[0].State == TargetState.Reached && upLevels[1].State == TargetState.Pending);
 		Check("IB extensions say they come from an extension",
 			broken.All(level => level.Method == TargetMethod.Extension));
+		Check("outside Normal Variation every extension is a reference",
+			up.DayType != DayType.NormalVariation && broken.All(level => level.IsReference));
 
 		var midpoint = TargetEngine.BuildExtensions(up, 0.25m, ExtensionAnchor.Midpoint);
 		Check("midpoint anchor measures from the IB midpoint",
-			midpoint[0].Price == 20_045m + 55m && midpoint[3].Price == 20_045m + 220m);
+			midpoint.First(level => level.Name == "IB 50% U").Price == 20_045m + 55m
+			&& midpoint.First(level => level.Name == "IB 200% U").Price == 20_045m + 220m);
 
 		var fromOpen = TargetEngine.BuildExtensions(up, 0.25m, ExtensionAnchor.RthOpen);
 		Check("open anchor measures from the RTH open",
-			fromOpen[0].Price == 20_000m + 55m && fromOpen[3].Price == 20_000m + 220m);
+			fromOpen.First(level => level.Name == "IB 50% U").Price == 20_000m + 55m
+			&& fromOpen.First(level => level.Name == "IB 200% U").Price == 20_000m + 220m);
 
 		var manual = new List<TargetLevel>
 		{
@@ -945,18 +961,19 @@ internal static class Program
 		};
 		var withoutDuplicate = TargetEngine.BuildExtensions(up, 0.25m, ExtensionAnchor.BrokenExtreme, manual);
 		Check("a manual target hides the extension with the same price",
-			withoutDuplicate.Count == 3 && withoutDuplicate.All(level => level.Price != 20_210m));
+			withoutDuplicate.Count == 7 && withoutDuplicate.All(level => level.Price != 20_210m));
 
 		// Break below the IB low: the down side uses the low as anchor.
 		var down = IbEngine();
 		FeedCandle(down, 3, new DateTime(2026, 3, 11, 11, 0, 0), 20_060m, 20_070m, 19_950m, 19_960m);
 
 		var below = TargetEngine.BuildExtensions(down.Snapshot(), 0.25m, ExtensionAnchor.BrokenExtreme);
+		var belowDown = below.Where(level => level.Name.EndsWith(" D", StringComparison.Ordinal)).ToList();
 		Check("a break below projects the down side from the IB low",
-			below.Count == 4 && below[0].Price == 19_935m && below[3].Price == 19_770m);
-		Check("a down extension not touched yet is pending", below[0].State == TargetState.Pending);
+			below.Count == 8 && belowDown[0].Price == 19_935m && belowDown[3].Price == 19_770m);
+		Check("a down extension not touched yet is pending", belowDown[0].State == TargetState.Pending);
 
-		// Both sides broken: both are projected and the direction goes in the name.
+		// Both sides broken: both sides exist and the names tell the direction.
 		var both = IbEngine();
 		FeedCandle(both, 3, new DateTime(2026, 3, 11, 11, 0, 0), 20_060m, 20_150m, 19_950m, 19_960m);
 
@@ -1700,13 +1717,11 @@ internal static class Program
 		Check("previous close projection is secondary", pc.Tier == ProjectionTier.Secondary);
 
 		var extensions = projections.Where(item => item.SourceId == "T-01").ToList();
-		Check("ib extensions are projected after the break", extensions.Count == 4);
-		Check("ib extensions have no probability (T-06)",
-			extensions.All(item => !item.HasProbability && item.Probability == ProjectionEngine.NoProbability));
-		Check("ib extension projection starts at the ib break bar",
-			extensions.All(item => item.ActivationBar == snapshot.InitialBalanceBreakUpBar));
-		Check("ib extension prices are the targets",
-			extensions.Select(item => item.Price).SequenceEqual(new[] { 20_087.5m, 20_115m, 20_142.5m, 20_170m }));
+		Check("extensions are not operational outside Normal Variation",
+			snapshot.DayType != DayType.NormalVariation && extensions.Count == 0);
+		Check("context extensions stay as secondary references in the targets",
+			targets.Count(item => item.Method == TargetMethod.Extension) == 8
+			&& targets.Where(item => item.Method == TargetMethod.Extension).All(item => item.IsReference));
 
 		var projectedIds = projections.Where(item => item.HasProbability).Select(item => item.SourceId).Distinct().ToList();
 		Check("every projected probability is the same catalog figure",
@@ -1720,10 +1735,9 @@ internal static class Program
 		var laterTargets = TargetEngine.BuildExtensions(later, 0.25m, ExtensionAnchor.BrokenExtreme);
 		var laterProjections = ProjectionEngine.Build(later, laterTargets);
 
-		Check("reached extension stays and changes state",
-			laterProjections.Any(item => item.SourceId == "T-01" && Math.Abs(item.Price - 20_087.5m) < 0.0001m && item.IsReached));
-		Check("an untouched extension stays active",
-			laterProjections.Any(item => item.SourceId == "T-01" && Math.Abs(item.Price - 20_170m) < 0.0001m && item.State == ProjectionState.Active));
+		Check("a context reference extension changes target state when reached",
+			laterTargets.Any(item => item.Name == "IB 50% U" && item.IsReference && item.State == TargetState.Reached)
+			&& laterProjections.All(item => item.SourceId != "T-01"));
 
 		// Chart and dashboard share the same projections and states.
 		var sections = DashboardBuilder.Build(new DashboardOptions(), "NQ", snapshot, targets, stats, projections);
@@ -2051,13 +2065,9 @@ internal static class Program
 		var downProjections = ProjectionEngine.Build(downSnapshot, downTargets);
 		var downExtensions = downProjections.Where(item => item.SourceId == "T-01").ToList();
 
-		Check("IB break down projects four extensions", downExtensions.Count == 4);
-		Check("IB break down extensions start at the break bar",
-			downExtensions.All(item => item.Event == "RUPTURA IBL" && item.ActivationBar == downSnapshot.InitialBalanceBreakDownBar));
-		Check("IB break down extension prices are the targets",
-			downExtensions.Select(item => item.Price).SequenceEqual(new[] { 19_935m, 19_880m, 19_825m, 19_770m }));
-		Check("IB break down extensions have no probability (T-06)",
-			downExtensions.All(item => !item.HasProbability && item.Probability == ProjectionEngine.NoProbability));
+		Check("IB break down on a non Normal Variation day stays as reference",
+			downSnapshot.DayType != DayType.NormalVariation && downExtensions.Count == 0
+			&& downTargets.Count == 8 && downTargets.All(item => item.IsReference));
 
 		// --- States: no invalidation rule exists; discarded scenarios are not drawn.
 		Check("no projection is invalidated without a written rule",
@@ -2070,6 +2080,310 @@ internal static class Program
 		Check("reached projections stay drawn",
 			onhProjections.Concat(phProjections).Concat(ibTouchedProjections)
 				.Where(item => item.IsReached).All(item => item.IsDrawn));
+	}
+
+	/// <summary>
+	/// The main structure (opening type, OTF, phase, day type) uses 30-minute
+	/// candles on the 1, 3, 5 and 15 minute charts. 5-minute movement cannot be
+	/// built on 3 and 15 minute charts and stays INDETERMINADO.
+	/// </summary>
+	private static void StructureIsIndependentOfChartTimeframe()
+	{
+		var start = new DateTime(2026, 3, 11, 9, 30, 0);
+		var minutes = new List<SessionCandle>();
+
+		for (var m = 0; m < 180; m++)
+		{
+			var price = 20_000m + m * 1.5m;
+			minutes.Add(new SessionCandle(ToBarTime(start.AddMinutes(m)), price, price + 4m,
+				m == 0 ? 19_999m : price - 1m, price + 2m, 100m));
+		}
+
+		SessionSnapshot Build(int timeframe)
+		{
+			var engine = Engine();
+			var bar = 0;
+
+			for (var i = 0; i < minutes.Count; i += timeframe)
+			{
+				var group = minutes.Skip(i).Take(timeframe).ToList();
+				var candle = new SessionCandle(
+					group[0].Time,
+					group[0].Open,
+					group.Max(item => item.High),
+					group.Min(item => item.Low),
+					group[^1].Close,
+					group.Sum(item => item.Volume));
+
+				engine.Apply(candle, bar++);
+			}
+
+			return engine.Snapshot();
+		}
+
+		var one = Build(1);
+		var three = Build(3);
+		var five = Build(5);
+		var fifteen = Build(15);
+
+		foreach (var (label, snapshot) in new[] { ("1m", one), ("3m", three), ("5m", five), ("15m", fifteen) })
+		{
+			Check("main structure opening on " + label + " chart",
+				snapshot.OpeningType == OpeningType.OpenDriveUp);
+			Check("main structure OTF on " + label + " chart",
+				snapshot.OtfDirection == OtfDirection.Up && snapshot.OtfCount == one.OtfCount && one.OtfCount == 5);
+			Check("main structure phase on " + label + " chart",
+				snapshot.MarketPhase == MarketPhase.TrendUp);
+			Check("day type on " + label + " chart", snapshot.DayType == one.DayType);
+			Check("structure is reliable on " + label + " chart", snapshot.OpeningContextReliable);
+		}
+
+		Check("5-minute reading is available on 1 minute chart", one.ImmediateReliable);
+		Check("5-minute reading is available on 5 minute chart", five.ImmediateReliable);
+		Check("3 minute chart cannot build the 5-minute reading", !three.ImmediateReliable && three.ImmediateCandles == 0);
+		Check("15 minute chart cannot build the 5-minute reading", !fifteen.ImmediateReliable && fifteen.ImmediateCandles == 0);
+
+		var fifteenRows = DashboardBuilder.Build(new DashboardOptions(), "NQ", fifteen)
+			.SelectMany(section => section.Rows).ToList();
+
+		Check("15 minute chart shows INDETERMINADO for the immediate movement",
+			fifteenRows.Any(row => row.Label == "DIRECCIÓN 5M" && row.Value == "INDETERMINADO")
+			&& fifteenRows.Any(row => row.Label == "IMPULSO INMEDIATO" && row.Value == "INDETERMINADO")
+			&& fifteenRows.Any(row => row.Label == "TENDENCIA ESTRUCTURAL" && row.Value == "ALCISTA"));
+	}
+
+	/// <summary>
+	/// Bearish 5-minute candles inside a 30-minute bucket do not change an
+	/// up 30-minute structure; bullish 5-minute candles do not change a down one.
+	/// </summary>
+	private static void ImmediateMovementIsSeparateFromStructure()
+	{
+		var start = new DateTime(2026, 3, 11, 9, 30, 0);
+
+		// 9:30-11:00: three rising 30m candles. 11:00-11:10: two bearish 5m candles.
+		var up = Engine();
+		var upBar = 0;
+
+		for (var b = 0; b < 18; b++)
+		{
+			var price = 20_000m + b * 6m;
+			FeedCandle(up, upBar++, start.AddMinutes(b * 5), price, price + 5m, price - 1m, price + 4m);
+		}
+
+		FeedCandle(up, upBar++, start.AddMinutes(90), 20_106m, 20_106m, 20_090m, 20_092m);
+		FeedCandle(up, upBar++, start.AddMinutes(95), 20_092m, 20_094m, 20_075m, 20_078m);
+		FeedCandle(up, upBar++, start.AddMinutes(100), 20_078m, 20_080m, 20_070m, 20_072m);
+
+		var upSnapshot = up.Snapshot();
+		var upRows = DashboardBuilder.Build(new DashboardOptions(), "NQ", upSnapshot)
+			.SelectMany(section => section.Rows).ToList();
+
+		Check("two bearish 5m candles do not change the 30m up structure",
+			upSnapshot.OtfDirection == OtfDirection.Up && upSnapshot.OtfCount == 3
+			&& upSnapshot.MarketPhase == MarketPhase.TrendUp);
+		Check("immediate 5m direction is down while the structure is up",
+			upSnapshot.ImmediateDirection == OtfDirection.Down && upSnapshot.ImmediateImpulse == OtfDirection.Down
+			&& upSnapshot.ImmediateImpulseCount == 3);
+		Check("dashboard shows structure and immediate movement apart",
+			upRows.Any(row => row.Label == "TENDENCIA ESTRUCTURAL" && row.Value == "ALCISTA")
+			&& upRows.Any(row => row.Label == "FASE DE MERCADO" && row.Value == "TENDENCIA ALCISTA")
+			&& upRows.Any(row => row.Label == "DIRECCIÓN 5M" && row.Value == "BAJISTA")
+			&& upRows.Any(row => row.Label == "IMPULSO INMEDIATO" && row.Value == "BAJISTA x3"));
+
+		// 9:30-11:00: three falling 30m candles. 11:00-11:10: two bullish 5m candles.
+		var down = Engine();
+		var downBar = 0;
+
+		for (var b = 0; b < 18; b++)
+		{
+			var price = 20_200m - b * 6m;
+			FeedCandle(down, downBar++, start.AddMinutes(b * 5), price, price + 1m, price - 5m, price - 4m);
+		}
+
+		FeedCandle(down, downBar++, start.AddMinutes(90), 20_094m, 20_110m, 20_095m, 20_108m);
+		FeedCandle(down, downBar++, start.AddMinutes(95), 20_108m, 20_125m, 20_106m, 20_122m);
+		FeedCandle(down, downBar++, start.AddMinutes(100), 20_122m, 20_130m, 20_118m, 20_120m);
+
+		var downSnapshot = down.Snapshot();
+		var downRows = DashboardBuilder.Build(new DashboardOptions(), "NQ", downSnapshot)
+			.SelectMany(section => section.Rows).ToList();
+
+		Check("two bullish 5m candles do not change the 30m down structure",
+			downSnapshot.OtfDirection == OtfDirection.Down && downSnapshot.OtfCount == 3
+			&& downSnapshot.MarketPhase == MarketPhase.TrendDown);
+		Check("immediate 5m direction is up while the structure is down",
+			downSnapshot.ImmediateDirection == OtfDirection.Up && downSnapshot.ImmediateImpulse == OtfDirection.Up
+			&& downSnapshot.ImmediateImpulseCount == 3);
+		Check("dashboard keeps the down structure with an up 5m bounce",
+			downRows.Any(row => row.Label == "TENDENCIA ESTRUCTURAL" && row.Value == "BAJISTA")
+			&& downRows.Any(row => row.Label == "FASE DE MERCADO" && row.Value == "TENDENCIA BAJISTA")
+			&& downRows.Any(row => row.Label == "DIRECCIÓN 5M" && row.Value == "ALCISTA")
+			&& downRows.Any(row => row.Label == "IMPULSO INMEDIATO" && row.Value == "ALCISTA x3"));
+
+		// Not enough data to confirm the structure: INDETERMINADO, not a guess.
+		var thin = Engine();
+		FeedCandle(thin, 0, start, 20_000m, 20_050m, 19_990m, 20_040m);
+
+		var thinSnapshot = thin.Snapshot();
+		var thinRows = DashboardBuilder.Build(new DashboardOptions(), "NQ", thinSnapshot)
+			.SelectMany(section => section.Rows).ToList();
+
+		Check("insufficient data leaves the structure undetermined",
+			thinSnapshot.MarketPhase == MarketPhase.Undetermined && thinSnapshot.OtfDirection == OtfDirection.None);
+		Check("dashboard shows INDETERMINADO without enough structure data",
+			thinRows.Any(row => row.Label == "FASE DE MERCADO" && row.Value == "INDETERMINADO")
+			&& thinRows.Any(row => row.Label == "OTF" && row.Value == "INDETERMINADO")
+			&& thinRows.Any(row => row.Label == "TENDENCIA ESTRUCTURAL" && row.Value == "INDETERMINADO"));
+	}
+
+	/// <summary>
+	/// Contextual IB extensions: Normal Variation Day shows the broken side as
+	/// operational and the opposite side as a reference; Normal Day and other
+	/// sessions keep every extension as a reference; no valid break, no boxes.
+	/// </summary>
+	private static void ContextualIbExtensions()
+	{
+		SessionEngine Feed(params (DateTime Time, decimal Open, decimal High, decimal Low, decimal Close)[] bars)
+		{
+			var engine = Engine();
+			var index = 0;
+
+			foreach (var bar in bars)
+				FeedCandle(engine, index++, bar.Time, bar.Open, bar.High, bar.Low, bar.Close);
+
+			return engine;
+		}
+
+		DateTime At(int hour, int minute) => new(2026, 3, 11, hour, minute, 0);
+
+		// --- Normal Variation Day up: Open Drive up, IB 130 points, opening excess.
+		var up = Feed(
+			(At(9, 30), 20_000m, 20_060m, 19_995m, 20_055m),
+			(At(10, 0), 20_065m, 20_125m, 20_060m, 20_120m),
+			(At(10, 30), 20_120m, 20_140m, 20_110m, 20_135m));
+
+		var upSnapshot = up.Snapshot();
+		var upTargets = TargetEngine.BuildExtensions(upSnapshot, 0.25m, ExtensionAnchor.BrokenExtreme);
+		var upProjections = ProjectionEngine.Build(upSnapshot, upTargets);
+		var upT01 = upProjections.Where(item => item.SourceId == "T-01").ToList();
+		var upRows = upTargets.Where(item => item.Name.EndsWith(" U", StringComparison.Ordinal)).ToList();
+		var downRows = upTargets.Where(item => item.Name.EndsWith(" D", StringComparison.Ordinal)).ToList();
+
+		Check("Normal Variation up day is classified with the three partial filters",
+			upSnapshot.DayType == DayType.NormalVariation && upSnapshot.NormalVariation
+			&& upSnapshot.OpeningType == OpeningType.OpenDriveUp
+			&& upSnapshot.InitialBalance.Size == 130m && upSnapshot.InitialBalanceBreakUpBar == 2);
+		Check("Normal Variation up shows four operational up extensions",
+			upRows.Count == 4 && upRows.All(item => !item.IsReference));
+		Check("Normal Variation up keeps the down side as four references",
+			downRows.Count == 4 && downRows.All(item => item.IsReference && item.ContextNote.Contains("LADO CONTRARIO")));
+		Check("Normal Variation up projects only the four up extensions",
+			upT01.Count == 4 && upT01.All(item => item.Event == "RUPTURA IBH" && item.Target.EndsWith(" U"))
+			&& upT01.All(item => item.ActivationBar == 2 && !item.HasProbability && item.Probability == ProjectionEngine.NoProbability));
+		Check("Normal Variation up extension prices come from the IB high",
+			upT01.Select(item => item.Price).SequenceEqual(new[] { 20_190m, 20_255m, 20_320m, 20_385m }));
+		Check("Normal Variation up down-side prices come from the IB low",
+			downRows[0].Price == 19_930m && downRows[3].Price == 19_735m);
+
+		var upSections = DashboardBuilder.Build(new DashboardOptions(), "NQ", upSnapshot, upTargets,
+			ProbabilityEngine.Build(upSnapshot), upProjections);
+		var upObjectives = upSections.First(section => section.Title == "OBJETIVOS");
+
+		Check("dashboard marks the Normal Variation context",
+			upSections.First(section => section.Title == "CONTEXTO DE MERCADO")
+				.Rows.Any(row => row.Label == "NORMAL VARIATION" && row.Value == "SÍ"));
+		Check("dashboard separates operational and reference IB extensions",
+			upObjectives.Rows.Any(row => row.Label == "EXTENSIONES IB")
+			&& upObjectives.Rows.Any(row => row.Label == "EXTENSIONES IB (REFERENCIA)")
+			&& upObjectives.Rows.Count(row => row.Label.StartsWith("IB ") && row.BadgeText == "REFERENCIA") == 4
+			&& upObjectives.Rows.Count(row => row.Label.StartsWith("IB ") && row.BadgeText != "REFERENCIA") == 4);
+
+		// The price reaches IB 50%: the target and the projection stay and change state.
+		FeedCandle(up, 3, At(11, 0), 20_135m, 20_200m, 20_130m, 20_195m);
+
+		var upLater = up.Snapshot();
+		var upLaterTargets = TargetEngine.BuildExtensions(upLater, 0.25m, ExtensionAnchor.BrokenExtreme);
+		var upLaterProjections = ProjectionEngine.Build(upLater, upLaterTargets);
+
+		Check("an operational up extension changes to reached and stays projected",
+			upLaterTargets.Any(item => item.Name == "IB 50% U" && !item.IsReference && item.State == TargetState.Reached)
+			&& upLaterProjections.Any(item => item.SourceId == "T-01" && Math.Abs(item.Price - 20_190m) < 0.0001m && item.IsReached)
+			&& upLaterProjections.Any(item => item.SourceId == "T-01" && Math.Abs(item.Price - 20_385m) < 0.0001m && item.State == ProjectionState.Active));
+
+		// --- Normal Variation Day down.
+		var down = Feed(
+			(At(9, 30), 20_200m, 20_205m, 20_140m, 20_145m),
+			(At(10, 0), 20_135m, 20_140m, 20_075m, 20_080m),
+			(At(10, 30), 20_080m, 20_090m, 20_060m, 20_075m));
+
+		var downSnapshot = down.Snapshot();
+		var downTargets = TargetEngine.BuildExtensions(downSnapshot, 0.25m, ExtensionAnchor.BrokenExtreme);
+		var downProjections = ProjectionEngine.Build(downSnapshot, downTargets);
+		var downT01 = downProjections.Where(item => item.SourceId == "T-01").ToList();
+
+		Check("Normal Variation down day is classified",
+			downSnapshot.DayType == DayType.NormalVariation
+			&& downSnapshot.OpeningType == OpeningType.OpenDriveDown
+			&& downSnapshot.InitialBalanceBreakDownBar == 2 && downSnapshot.InitialBalanceBreakUpBar == -1);
+		Check("Normal Variation down projects only the four down extensions",
+			downT01.Count == 4 && downT01.All(item => item.Event == "RUPTURA IBL" && item.Target.EndsWith(" D"))
+			&& downT01.Select(item => item.Price).SequenceEqual(new[] { 20_010m, 19_945m, 19_880m, 19_815m }));
+		Check("Normal Variation down keeps the up side as four references",
+			downTargets.Count(item => item.Name.EndsWith(" U", StringComparison.Ordinal) && item.IsReference) == 4);
+
+		// --- Normal Day: no continuation target; all extensions are references.
+		var normal = Feed(
+			(At(9, 30), 20_000m, 20_240m, 19_990m, 20_235m),
+			(At(10, 0), 20_245m, 20_260m, 20_240m, 20_255m),
+			(At(10, 30), 20_255m, 20_280m, 20_250m, 20_270m));
+
+		var normalSnapshot = normal.Snapshot();
+		var normalTargets = TargetEngine.BuildExtensions(normalSnapshot, 0.25m, ExtensionAnchor.BrokenExtreme);
+		var normalProjections = ProjectionEngine.Build(normalSnapshot, normalTargets);
+		var normalSections = DashboardBuilder.Build(new DashboardOptions(), "NQ", normalSnapshot, normalTargets,
+			ProbabilityEngine.Build(normalSnapshot), normalProjections);
+		var normalObjectives = normalSections.First(section => section.Title == "OBJETIVOS");
+
+		Check("Normal Day keeps every extension as a reference",
+			normalSnapshot.DayType == DayType.NormalDay && normalSnapshot.NormalDay
+			&& normalTargets.Count == 8 && normalTargets.All(item => item.IsReference && item.ContextNote.Contains("DÍA NORMAL")));
+		Check("Normal Day creates no continuation projection",
+			normalProjections.All(item => item.SourceId != "T-01"));
+		Check("dashboard shows Normal Day extensions only as references",
+			normalSections.First(section => section.Title == "CONTEXTO DE MERCADO")
+				.Rows.Any(row => row.Label == "DÍA NORMAL" && row.Value == "SÍ")
+			&& !normalObjectives.Rows.Any(row => row.Label == "EXTENSIONES IB")
+			&& normalObjectives.Rows.Count(row => row.Label.StartsWith("IB ") && row.BadgeText == "REFERENCIA") == 8);
+
+		// --- No valid break: the price stays inside the IB after it closes.
+		var noBreak = Feed(
+			(At(9, 30), 20_000m, 20_060m, 19_995m, 20_055m),
+			(At(10, 0), 20_065m, 20_125m, 20_060m, 20_120m),
+			(At(10, 30), 20_120m, 20_124m, 20_100m, 20_110m));
+
+		var noBreakSnapshot = noBreak.Snapshot();
+
+		Check("no extension exists without a valid IB break",
+			noBreakSnapshot.InitialBalanceBreakUpBar == -1 && noBreakSnapshot.InitialBalanceBreakDownBar == -1
+			&& TargetEngine.BuildExtensions(noBreakSnapshot, 0.25m, ExtensionAnchor.BrokenExtreme).Count == 0
+			&& ProjectionEngine.Build(noBreakSnapshot, TargetEngine.BuildExtensions(noBreakSnapshot, 0.25m, ExtensionAnchor.BrokenExtreme))
+				.All(item => item.SourceId != "T-01"));
+
+		// --- Both sides broken: only the first break side is operational.
+		var both = Feed(
+			(At(9, 30), 20_000m, 20_060m, 19_995m, 20_055m),
+			(At(10, 0), 20_065m, 20_125m, 20_060m, 20_120m),
+			(At(10, 30), 20_120m, 20_140m, 20_110m, 20_135m),
+			(At(11, 0), 20_135m, 20_140m, 19_900m, 19_910m));
+
+		var bothSnapshot = both.Snapshot();
+		var bothTargets = TargetEngine.BuildExtensions(bothSnapshot, 0.25m, ExtensionAnchor.BrokenExtreme);
+		var bothT01 = ProjectionEngine.Build(bothSnapshot, bothTargets).Where(item => item.SourceId == "T-01").ToList();
+
+		Check("both sides broken keep only the first side operational",
+			bothSnapshot.InitialBalanceBreakUpBar == 2 && bothSnapshot.InitialBalanceBreakDownBar == 3
+			&& bothT01.Count == 4 && bothT01.All(item => item.Target.EndsWith(" U"))
+			&& bothTargets.Count(item => item.IsReference && item.Name.EndsWith(" D", StringComparison.Ordinal)) == 4);
 	}
 
 	/// <summary>
@@ -2093,8 +2407,15 @@ internal static class Program
 		var status = sections.First(section => section.Title == "ESTADO DEL MERCADO");
 
 		Check("status block has no price row",
-			status.Rows.Count == 4
-			&& status.Rows.All(row => !row.Label.Contains("PRECIO") && !row.Label.Contains("PRICE")));
+			status.Rows.All(row => !row.Label.Contains("PRECIO") && !row.Label.Contains("PRICE")));
+		Check("status block separates 30m structure and 5m movement",
+			status.Rows.Any(row => row.Label == "ESTRUCTURA PRINCIPAL · 30 MIN")
+			&& status.Rows.Any(row => row.Label == "TENDENCIA ESTRUCTURAL")
+			&& status.Rows.Any(row => row.Label == "FASE DE MERCADO")
+			&& status.Rows.Any(row => row.Label == "OTF")
+			&& status.Rows.Any(row => row.Label == "MOVIMIENTO INMEDIATO · 5 MIN")
+			&& status.Rows.Any(row => row.Label == "DIRECCIÓN 5M")
+			&& status.Rows.Any(row => row.Label == "IMPULSO INMEDIATO"));
 		Check("status row values carry no price", status.Rows.All(row => !row.Value.Contains('.')));
 
 		var probabilities = sections.First(section => section.Title == "PROBABILIDADES");

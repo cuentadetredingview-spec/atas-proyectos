@@ -1,10 +1,12 @@
 # 04 — Diseño del dashboard y del gráfico (1.6)
 
-Rediseño visual de la 1.5 más la segunda iteración de la 1.6: panorama más limpio de
-las proyecciones, etiquetas en dos líneas y en columna propia, panel con columnas más
-separadas y sombreado OVN más suave. Hecho sin tocar cálculos, probabilidades,
-condiciones ni niveles; los cambios de lógica del motor condicional están en AMB-21. Toda la interfaz visible está en español; se conservan las abreviaturas
-técnicas del trading (POC, VAH, VAL, ORB, RTH, IB, ONB/ONL, PH/PL, OTF, GAP, HG).
+Rediseño visual de la 1.5 más las iteraciones de la 1.6. En 1.6.2 el panel es más
+compacto (menos margen, filas y separación), separa ESTRUCTURA PRINCIPAL (30 MIN) de
+MOVIMIENTO INMEDIATO (5 MIN) y usa desplazamiento interno con la rueda cuando no cabe
+en el alto de la pantalla. No se elimina información ni secciones. Los cambios de
+lógica contextual están en AMB-21 y AMB-22. Toda la interfaz visible está en español;
+se conservan las abreviaturas técnicas del trading (POC, VAH, VAL, ORB, RTH, IB,
+ONH/ONL, PH/PL, OTF, GAP, HG).
 
 ## 1. Paleta y tipografía
 
@@ -26,9 +28,9 @@ gradientes, sin sombras, sin fondos brillantes.
 
 Tipografía: **Segoe UI** (la fuente sans de Windows; Inter/IBM Plex Sans no se
 empaquetan en el DLL). Tamaños relativos al ajuste `Tamaño de letra del panel`
-(9 por defecto): título +2, títulos de sección +0,4 en negrita, cuerpo = base,
-insignias base −0,5 en negrita. Todo se mide con `MeasureString`; si el texto no
-cabe, se recorta con `…` en la etiqueta, nunca en los valores.
+(9 por defecto): título +1,5, títulos de sección +0,2 en negrita, cuerpo = base,
+insignias base −0,5 en negrita, notas base −1,0. Todo se mide con `MeasureString`; si
+el texto no cabe, se recorta con `…` en la etiqueta, nunca en los valores.
 
 ## 2. Estructura del panel
 
@@ -94,9 +96,13 @@ cabe, se recorta con `…` en la etiqueta, nunca en los valores.
 (Esquema; la alineación real la calcula el renderizador midiendo el texto.)
 
 ### A. ESTADO DEL MERCADO
-Instrumento, sesión actual (`RTH`, `NOCTURNA (OVN)`, `CERRADA`), fase de mercado
-(`TENDENCIA ALCISTA`, `TENDENCIA BAJISTA`, `BALANCE`, `INDETERMINADO`) y hora de
-Nueva York. **No muestra el precio actual**: ya está en el gráfico.
+Instrumento, sesión actual (`RTH`, `NOCTURNA (OVN)`, `CERRADA`) y hora de Nueva York.
+Dos grupos separados: `ESTRUCTURA PRINCIPAL · 30 MIN` con tendencia estructural
+(`ALCISTA`, `BAJISTA`, `LATERAL`, `INDETERMINADO`), fase de mercado (`TENDENCIA
+ALCISTA`, `TENDENCIA BAJISTA`, `BALANCE`, `INDETERMINADO`) y OTF; y `MOVIMIENTO
+INMEDIATO · 5 MIN` con dirección 5M e impulso inmediato. `INDETERMINADO` aparece
+cuando la temporalidad no permite construir las velas o faltan datos. **No muestra el
+precio actual**: ya está en el gráfico.
 
 ### B. RANGOS DE SESIÓN
 ONH/ONL, IBH/IBL, ORBH/ORBL con máximo, mínimo y tamaño; y bajo el grupo
@@ -104,8 +110,8 @@ ONH/ONL, IBH/IBL, ORBH/ORBL con máximo, mínimo y tamaño; y bajo el grupo
 VAL RTH. Columnas alineadas a la derecha.
 
 ### C. CONTEXTO DE MERCADO
-Ubicación de apertura, tipo de apertura, inventario de apertura, OTF, rango de
-balance, ruptura y reingreso del OVN, tamaño OVN/IB, día normal, GAP con llenado,
+Ubicación de apertura, tipo de apertura, inventario de apertura, rango de balance,
+ruptura y reingreso del OVN, tamaño OVN/IB, Normal Variation, día normal, GAP con llenado,
 Half GAP, tamaño de barra, relación del precio con OVN/IB/ORB y avisos. Los estados
 se pintan como **insignias** discretas.
 
@@ -118,9 +124,10 @@ El bloque abre con `REFERENCIA DEL CURSO` / `NO VERIFICADO`.
 
 ### E. OBJETIVOS
 Todos los objetivos existentes, agrupados: `MÁXIMOS` (PH), `MÍNIMOS` (PL), `POC`
-(P-POC), `VAH` (P-VAH), `VAL` (P-VAL), `HALF GAP` (HG), `EXTENSIONES IB` (IB 50…200 %),
-`OBJETIVOS MANUALES` (T1–T3) y `OTROS NIVELES` (PC). Cada fila: nombre, precio,
-ticks y estado (`PENDIENTE` / `ALCANZADO`).
+(P-POC), `VAH` (P-VAH), `VAL` (P-VAL), `HALF GAP` (HG), `EXTENSIONES IB` operativas,
+`EXTENSIONES IB (REFERENCIA)` (lado contrario o contexto no operativo, con insignia
+`REFERENCIA` y tono atenuado), `OBJETIVOS MANUALES` (T1–T3) y `OTROS NIVELES` (PC).
+Cada fila: nombre, precio, ticks y estado (`PENDIENTE` / `ALCANZADO` / `REFERENCIA`).
 
 ### F. PROBABILIDADES Y PROYECCIONES ACTIVAS
 Solo aparece si hay proyecciones. Fila fija `PROBABILIDAD HISTÓRICA` / `NO ES SEÑAL`
@@ -217,11 +224,15 @@ escrita, M-02). La lista completa de relaciones pendientes está en docs/01 H.
 | Panel | Mostrar bloque probabilidades / objetivos / proyecciones | sí |
 | Objetivos | Mostrar objetivos por niveles / Extensiones del IB | sí / sí |
 | Objetivos | Ancla de extensión del IB | BrokenExtreme |
+| Objetivos | Mostrar extensiones IB de referencia | no |
 | General | Modo diagnóstico (log) | no |
 
 Cada bloque se apaga sin afectar a los demás. Si el panel no cabe en el ancho, se
-recorta al ancho disponible y las etiquetas largas se acortan con `…`; si no cabe
-en el alto, no se dibuja una fila a medias: se corta antes de la siguiente tarjeta.
+recorta al ancho disponible y las etiquetas largas se acortan con `…`. Si no cabe en
+el alto, el panel se limita a la pantalla, el título queda fijo y el contenido se
+recorta y se desplaza con la rueda del ratón dentro del panel; una barra fina marca
+la posición. Así no se pierde ninguna sección ni se reduce la tipografía por debajo
+de la legibilidad.
 
 ## 7. Reglas de contenido (no cambiar)
 

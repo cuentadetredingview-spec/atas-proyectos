@@ -124,8 +124,29 @@ public sealed class SessionSnapshot
 	/// <summary>Initial balance above the Normal Day threshold, once the first hour closed.</summary>
 	public bool NormalDay { get; init; }
 
+	/// <summary>Session type from the documented filters (C-08 partial, C-09).</summary>
+	public DayType DayType { get; init; }
+
+	public bool NormalVariation => DayType == DayType.NormalVariation;
+
 	/// <summary>True when the chart bars can build 30-minute candles (C-03, C-04, C-07).</summary>
 	public bool OpeningContextReliable { get; init; }
+
+	// ---- immediate movement (5-minute candles, apart from the 30m structure) ----
+
+	/// <summary>True when the chart bars can build 5-minute candles (1 and 5 min charts).</summary>
+	public bool ImmediateReliable { get; init; }
+
+	/// <summary>Direction of the last completed 5-minute candle (close versus open).</summary>
+	public OtfDirection ImmediateDirection { get; init; }
+
+	/// <summary>One Time Framing sequence of the completed 5-minute candles.</summary>
+	public OtfDirection ImmediateImpulse { get; init; }
+
+	public int ImmediateImpulseCount { get; init; }
+
+	/// <summary>Completed 5-minute candles available. 0 = not enough data.</summary>
+	public int ImmediateCandles { get; init; }
 
 	// ---- presentation events (-1 = it did not happen yet) ----
 

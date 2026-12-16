@@ -214,6 +214,9 @@ public class SessionIntelligenceIndicator : Indicator
 	[Display(Name = "Ancla de extensión del IB", GroupName = "Objetivos", Order = 70)]
 	public ExtensionAnchor InitialBalanceExtensionAnchor { get; set; } = ExtensionAnchor.BrokenExtreme;
 
+	[Display(Name = "Mostrar extensiones IB de referencia", GroupName = "Objetivos", Order = 80)]
+	public bool ShowReferenceExtensions { get; set; }
+
 	// ------------------------------------------------------- reference metrics
 
 	[Display(Name = "OVN normal mínimo (pts)", GroupName = "Métricas de referencia", Order = 10)]
@@ -275,6 +278,28 @@ public class SessionIntelligenceIndicator : Indicator
 		_stats = new List<CourseStat>();
 		_projections = new List<Projection>();
 		_debugBar = -1;
+		_dashboard.ResetScroll();
+	}
+
+	/// <summary>
+	/// Mouse wheel over the dashboard scrolls its content when the panel is taller
+	/// than the screen. Outside the panel the chart keeps its normal wheel action.
+	/// </summary>
+	public override bool ProcessMouseWheel(int delta)
+	{
+		if (ShowDashboard && _dashboardSections.Count > 0)
+		{
+			var position = MouseLocationInfo?.LastPosition ?? System.Drawing.Point.Empty;
+
+			if (_dashboard.LastPanelBounds.Contains(position) && _dashboard.HandleWheel(delta))
+			{
+				RedrawChart(new RedrawArg(_dashboard.LastPanelBounds) { ForceRedraw = true });
+
+				return true;
+			}
+		}
+
+		return base.ProcessMouseWheel(delta);
 	}
 
 	protected override void OnCalculate(int bar, decimal value)
@@ -522,6 +547,7 @@ public class SessionIntelligenceIndicator : Indicator
 		ShowGap = ShowGap,
 		ShowTargets = ShowTargets,
 		ShowProjections = ShowProjections,
+		ShowReferenceExtensions = ShowReferenceExtensions,
 		ShowMidpoints = ShowMidpoints,
 		ShowLabels = ShowLabels,
 		OvernightColor = OvernightColor,

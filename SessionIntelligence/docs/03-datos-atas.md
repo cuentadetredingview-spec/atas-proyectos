@@ -65,6 +65,13 @@ horario de verano de EE. UU. se aplica solo.
 - `DrawLine(RenderPen, int, int, int, int)`
 - `DrawString(string, RenderFont, Color, int, int)`, `MeasureString(string, RenderFont)`
 - `Size` (tamaño del panel, útil para colocar el dashboard)
+- `SetClip(Rectangle)` / `ResetClip()` (confirmado en 8.0.15.656): recorte del panel para el desplazamiento interno
+
+`ChartObject` (base del indicador):
+
+- `ProcessMouseWheel(int)` público y virtual: la rueda dentro del panel desplaza el dashboard y devuelve `true`; fuera del panel sigue la acción normal del gráfico.
+- `MouseLocationInfo.LastPosition` (`Point`) para saber si el cursor está dentro del panel.
+- `ExtendedIndicator.RedrawChart(RedrawArg)` con `new RedrawArg(rect) { ForceRedraw = true }` para repintar tras el desplazamiento.
 
 `OFT.Rendering.Tools.RenderPen(Color, float)` y `RenderFont(string, float[, FontStyle])`.
 

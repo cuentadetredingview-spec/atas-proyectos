@@ -18,6 +18,7 @@ public static class DashboardBuilder
 		"VAL",
 		"HALF GAP",
 		"EXTENSIONES IB",
+		"EXTENSIONES IB (REFERENCIA)",
 		"OBJETIVOS MANUALES",
 		"OTROS NIVELES"
 	];
@@ -61,13 +62,25 @@ public static class DashboardBuilder
 
 		section.Add("INSTRUMENTO", string.IsNullOrWhiteSpace(instrument) ? "-" : instrument);
 		section.Add("SESIÓN", SessionLabel(snapshot.Phase), badge: true, tone: PhaseTone(snapshot.Phase));
-		section.Add("FASE DE MERCADO", MarketPhaseLabel(snapshot.MarketPhase), badge: true,
-			tone: MarketPhaseTone(snapshot.MarketPhase));
 		section.Add(
 			"HORA NUEVA YORK",
 			snapshot.NewYorkTime == default
 				? "-"
 				: snapshot.NewYorkTime.ToString("HH:mm", CultureInfo.InvariantCulture));
+
+		// Main structure (30m) and immediate movement (5m) are separate readings.
+		section.Add("ESTRUCTURA PRINCIPAL · 30 MIN", string.Empty, string.Empty, DashboardTone.Muted, header: true);
+		section.Add("TENDENCIA ESTRUCTURAL", StructureTrendLabel(snapshot.MarketPhase), badge: true,
+			tone: StructureTrendTone(snapshot.MarketPhase));
+		section.Add("FASE DE MERCADO", MarketPhaseLabel(snapshot.MarketPhase), badge: true,
+			tone: MarketPhaseTone(snapshot.MarketPhase));
+		section.Add("OTF", OtfLabel(snapshot), badge: true, tone: OtfTone(snapshot));
+
+		section.Add("MOVIMIENTO INMEDIATO · 5 MIN", string.Empty, string.Empty, DashboardTone.Muted, header: true);
+		section.Add("DIRECCIÓN 5M", ImmediateDirectionLabel(snapshot), badge: true,
+			tone: ImmediateDirectionTone(snapshot));
+		section.Add("IMPULSO INMEDIATO", ImmediateImpulseLabel(snapshot), badge: true,
+			tone: ImmediateImpulseTone(snapshot));
 
 		return section;
 	}
@@ -136,16 +149,6 @@ public static class DashboardBuilder
 		section.Add("INVENTARIO APERTURA", ShapeLabel(snapshot.OvernightShape), badge: true,
 			tone: ShapeTone(snapshot.OvernightShape));
 
-		if (snapshot.OtfDirection != OtfDirection.None)
-		{
-			section.Add(
-				"OTF",
-				(snapshot.OtfDirection == OtfDirection.Up ? "ALCISTA" : "BAJISTA")
-					+ " x" + snapshot.OtfCount.ToString(CultureInfo.InvariantCulture),
-				badge: true,
-				tone: snapshot.OtfDirection == OtfDirection.Up ? DashboardTone.Bull : DashboardTone.Bear);
-		}
-
 		if (snapshot.BalanceHigh is { } balanceHigh && snapshot.BalanceLow is { } balanceLow)
 			section.Add("BALANCE", Price(balanceHigh) + "  " + Price(balanceLow));
 
@@ -168,6 +171,9 @@ public static class DashboardBuilder
 			section.Add("RANGO IB", RangeSizeClassifier.ToLabel(snapshot.InitialBalanceSizeClass), badge: true,
 				tone: SizeTone(snapshot.InitialBalanceSizeClass));
 		}
+
+		if (snapshot.NormalVariation)
+			section.Add("NORMAL VARIATION", "SÍ", badge: true, tone: DashboardTone.Info);
 
 		if (snapshot.NormalDay)
 			section.Add("DÍA NORMAL", "SÍ", badge: true, tone: DashboardTone.Warn);
@@ -251,7 +257,7 @@ public static class DashboardBuilder
 
 		foreach (var group in TargetGroupOrder)
 		{
-			var rows = targets.Where(target => GroupOf(target.Name) == group).ToList();
+			var rows = targets.Where(target => GroupOf(target) == group).ToList();
 
 			if (rows.Count == 0)
 				continue;
@@ -261,6 +267,19 @@ public static class DashboardBuilder
 			foreach (var target in rows)
 			{
 				var reached = target.State == TargetState.Reached;
+
+				if (target.IsReference)
+				{
+					section.Add(
+						target.Name,
+						Price(target.Price),
+						Ticks(target.DistanceTicks) + "T",
+						DashboardTone.Muted,
+						badgeText: "REFERENCIA",
+						badgeTone: DashboardTone.Muted);
+
+					continue;
+				}
 
 				section.Add(
 					target.Name,
@@ -332,8 +351,13 @@ public static class DashboardBuilder
 
 	// ----------------------------------------------------------- helpers
 
-	private static string GroupOf(string name)
+	private static string GroupOf(TargetLevel target)
 	{
+		var name = target.Name;
+
+		if (name.StartsWith("IB ", StringComparison.Ordinal) || target.Method == TargetMethod.Extension)
+			return target.IsReference ? "EXTENSIONES IB (REFERENCIA)" : "EXTENSIONES IB";
+
 		if (name == "PH")
 			return "MÁXIMOS";
 
@@ -351,9 +375,6 @@ public static class DashboardBuilder
 
 		if (name == "HG")
 			return "HALF GAP";
-
-		if (name.StartsWith("IB ", StringComparison.Ordinal))
-			return "EXTENSIONES IB";
 
 		if (name.Length > 1 && name[0] == 'T' && char.IsDigit(name[1]))
 			return "OBJETIVOS MANUALES";
@@ -525,6 +546,86 @@ public static class DashboardBuilder
 		MarketPhase.Balance => "BALANCE",
 		_ => "INDETERMINADO"
 	};
+
+	private static string StructureTrendLabel(MarketPhase phase) => phase switch
+	{
+		MarketPhase.TrendUp => "ALCISTA",
+		MarketPhase.TrendDown => "BAJISTA",
+		MarketPhase.Balance => "LATERAL",
+		_ => "INDETERMINADO"
+	};
+
+	private static DashboardTone StructureTrendTone(MarketPhase phase) => phase switch
+	{
+		MarketPhase.TrendUp => DashboardTone.Bull,
+		MarketPhase.TrendDown => DashboardTone.Bear,
+		MarketPhase.Balance => DashboardTone.Warn,
+		_ => DashboardTone.Muted
+	};
+
+	private static string OtfLabel(SessionSnapshot snapshot)
+	{
+		if (!snapshot.OpeningContextReliable || snapshot.OtfDirection == OtfDirection.None)
+			return "INDETERMINADO";
+
+		return (snapshot.OtfDirection == OtfDirection.Up ? "ALCISTA" : "BAJISTA")
+			+ " x" + snapshot.OtfCount.ToString(CultureInfo.InvariantCulture);
+	}
+
+	private static DashboardTone OtfTone(SessionSnapshot snapshot)
+	{
+		if (!snapshot.OpeningContextReliable || snapshot.OtfDirection == OtfDirection.None)
+			return DashboardTone.Muted;
+
+		return snapshot.OtfDirection == OtfDirection.Up ? DashboardTone.Bull : DashboardTone.Bear;
+	}
+
+	private static string ImmediateDirectionLabel(SessionSnapshot snapshot)
+	{
+		if (!snapshot.ImmediateReliable || snapshot.ImmediateCandles == 0)
+			return "INDETERMINADO";
+
+		return snapshot.ImmediateDirection switch
+		{
+			OtfDirection.Up => "ALCISTA",
+			OtfDirection.Down => "BAJISTA",
+			_ => "LATERAL"
+		};
+	}
+
+	private static DashboardTone ImmediateDirectionTone(SessionSnapshot snapshot)
+	{
+		if (!snapshot.ImmediateReliable || snapshot.ImmediateCandles == 0)
+			return DashboardTone.Muted;
+
+		return snapshot.ImmediateDirection switch
+		{
+			OtfDirection.Up => DashboardTone.Bull,
+			OtfDirection.Down => DashboardTone.Bear,
+			_ => DashboardTone.Muted
+		};
+	}
+
+	private static string ImmediateImpulseLabel(SessionSnapshot snapshot)
+	{
+		if (!snapshot.ImmediateReliable || snapshot.ImmediateCandles < 2)
+			return "INDETERMINADO";
+
+		if (snapshot.ImmediateImpulse == OtfDirection.None)
+			return "SIN IMPULSO";
+
+		return (snapshot.ImmediateImpulse == OtfDirection.Up ? "ALCISTA" : "BAJISTA")
+			+ " x" + snapshot.ImmediateImpulseCount.ToString(CultureInfo.InvariantCulture);
+	}
+
+	private static DashboardTone ImmediateImpulseTone(SessionSnapshot snapshot)
+	{
+		if (!snapshot.ImmediateReliable || snapshot.ImmediateCandles < 2
+			|| snapshot.ImmediateImpulse == OtfDirection.None)
+			return DashboardTone.Muted;
+
+		return snapshot.ImmediateImpulse == OtfDirection.Up ? DashboardTone.Bull : DashboardTone.Bear;
+	}
 
 	private static DashboardTone MarketPhaseTone(MarketPhase phase) => phase switch
 	{

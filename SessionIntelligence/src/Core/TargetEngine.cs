@@ -32,7 +32,9 @@ public sealed class TargetLevel
 		decimal signedDistance,
 		decimal distanceTicks,
 		TargetMethod method,
-		TargetState state)
+		TargetState state,
+		bool isReference = false,
+		string contextNote = "")
 	{
 		Name = name;
 		Price = price;
@@ -40,6 +42,8 @@ public sealed class TargetLevel
 		DistanceTicks = distanceTicks;
 		Method = method;
 		State = state;
+		IsReference = isReference;
+		ContextNote = contextNote;
 	}
 
 	public string Name { get; }
@@ -56,6 +60,12 @@ public sealed class TargetLevel
 	public TargetMethod Method { get; }
 
 	public TargetState State { get; }
+
+	/// <summary>True for a secondary reference: not an operational continuation target.</summary>
+	public bool IsReference { get; }
+
+	/// <summary>Why the target is only a reference (context filter).</summary>
+	public string ContextNote { get; }
 
 	public bool IsAbove => SignedDistance >= 0m;
 }
@@ -180,10 +190,11 @@ public static class TargetEngine
 
 	/// <summary>
 	/// Extensions of the initial balance (T-01): 50, 100, 150 and 200 % of the IB
-	/// range, on each side the RTH range broke after the IB closed (AMB-19). The
-	/// anchor is configurable (AMB-08): the broken extreme (default), the IB
-	/// midpoint or the RTH open. No extension exists before the IB closes or while
-	/// the price has not left the IB.
+	/// range (AMB-19). They exist only when the IB closed and a break of one of its
+	/// extremes happened after the close. Context decides which side is operational:
+	/// only a Normal Variation Day (C-08 partial) and only the side of the first
+	/// break. The opposite side stays as a secondary reference, and in a Normal Day
+	/// (C-09) or without the Normal Variation filters every extension is a reference.
 	/// </summary>
 	public static List<TargetLevel> BuildExtensions(
 		SessionSnapshot? snapshot,
@@ -201,20 +212,24 @@ public static class TargetEngine
 		if (!ib.IsFormed || !ib.IsComplete || ib.Size <= 0m || !snapshot.Rth.IsFormed)
 			return targets;
 
-		var brokeUp = snapshot.Rth.High > ib.High;
-		var brokeDown = snapshot.Rth.Low < ib.Low;
+		// A valid break is a break after the IB closed, tracked by the engine.
+		var upBar = snapshot.InitialBalanceBreakUpBar;
+		var downBar = snapshot.InitialBalanceBreakDownBar;
+		var brokeUp = upBar >= 0;
+		var brokeDown = downBar >= 0;
 
 		if (!brokeUp && !brokeDown)
 			return targets;
 
-		// Both sides broken: the direction goes in the name so no two rows repeat.
-		var both = brokeUp && brokeDown;
+		var operational = snapshot.DayType == DayType.NormalVariation;
+		var primaryUp = brokeUp && (!brokeDown || upBar <= downBar);
 
-		if (brokeUp)
-			AddExtensions(targets, existing, snapshot, tickSize, anchor, 1m, both ? " U" : string.Empty);
-
-		if (brokeDown)
-			AddExtensions(targets, existing, snapshot, tickSize, anchor, -1m, both ? " D" : string.Empty);
+		AddExtensions(
+			targets, existing, snapshot, tickSize, anchor, 1m, " U",
+			operational && primaryUp, operational, snapshot.DayType);
+		AddExtensions(
+			targets, existing, snapshot, tickSize, anchor, -1m, " D",
+			operational && !primaryUp, operational, snapshot.DayType);
 
 		return targets;
 	}
@@ -226,7 +241,10 @@ public static class TargetEngine
 		decimal tickSize,
 		ExtensionAnchor anchor,
 		decimal direction,
-		string suffix)
+		string suffix,
+		bool isOperational,
+		bool variation,
+		DayType dayType)
 	{
 		var ib = snapshot.InitialBalance;
 		decimal? start = anchor switch
@@ -246,8 +264,14 @@ public static class TargetEngine
 		{
 			var price = basePrice + direction * ib.Size * percent / 100m;
 			var name = "IB " + percent.ToString("0", CultureInfo.InvariantCulture) + "%" + suffix;
+			var note = isOperational
+				? string.Empty
+				: dayType == DayType.NormalDay
+					? "DÍA NORMAL: SIN CONTINUACIÓN"
+					: variation ? "LADO CONTRARIO: REFERENCIA" : "SIN FILTROS NORMAL VARIATION";
 
-			AddLevel(targets, existing, name, price, snapshot.LastClose, tickSize, high, low, TargetMethod.Extension);
+			AddLevel(targets, existing, name, price, snapshot.LastClose, tickSize, high, low,
+				TargetMethod.Extension, !isOperational, note);
 		}
 	}
 
@@ -260,7 +284,9 @@ public static class TargetEngine
 		decimal tickSize,
 		decimal? rthHigh,
 		decimal? rthLow,
-		TargetMethod method = TargetMethod.Level)
+		TargetMethod method = TargetMethod.Level,
+		bool isReference = false,
+		string contextNote = "")
 	{
 		if (price <= 0m)
 			return;
@@ -280,6 +306,8 @@ public static class TargetEngine
 			signed,
 			ticks,
 			method,
-			ResolveState(price, rthHigh, rthLow)));
+			ResolveState(price, rthHigh, rthLow),
+			isReference,
+			contextNote));
 	}
 }

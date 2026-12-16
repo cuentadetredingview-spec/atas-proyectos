@@ -8,6 +8,15 @@ public enum SessionPhase
 	Rth
 }
 
+/// <summary>Session type used to decide whether IB continuation extensions are operational.</summary>
+public enum DayType
+{
+	Unknown,
+	Normal,
+	NormalVariation,
+	NormalDay
+}
+
 /// <summary>Size class of a session range, from the course reference metrics.</summary>
 public enum RangeSizeClass
 {

@@ -10,24 +10,59 @@ namespace SessionIntelligence.Chart;
 /// <summary>
 /// Draws the market intelligence dashboard: dark panel, one card per module,
 /// clear hierarchy (titles, data, secondary info), state badges and bars for the
-/// course figures. It sizes itself from the text and never draws a row that
-/// does not fit, so nothing overlaps.
+/// course figures. It sizes itself from the text, uses compact spacing and, when
+/// the screen is too short, clips the content and scrolls inside the panel with
+/// the mouse wheel so no section is lost.
 /// </summary>
 public sealed class DashboardRenderer
 {
-	private const int Margin = 10;
-	private const int PanelPad = 8;
-	private const int CardPad = 6;
-	private const int ModuleGap = 8;
-	private const int RowGap = 3;
-	private const int ColumnGap = 16;
-	private const int BadgePad = 5;
-	private const int BarHeight = 3;
+	private const int Margin = 8;
+	private const int PanelPad = 6;
+	private const int CardPad = 4;
+	private const int ModuleGap = 5;
+	private const int RowGap = 1;
+	private const int ColumnGap = 10;
+	private const int BadgePad = 3;
+	private const int BarHeight = 2;
+	private const int ScrollBarWidth = 4;
 
 	private readonly Dictionary<int, RenderFont> _fonts = new();
 	private readonly Dictionary<PenKey, RenderPen> _pens = new();
 
 	private readonly record struct PenKey(int Argb, int Thickness);
+
+	private int _scroll;
+	private int _scrollStep = 32;
+
+	/// <summary>Panel bounds from the last render, used for the mouse wheel hit test.</summary>
+	public Rectangle LastPanelBounds { get; private set; }
+
+	/// <summary>Maximum internal scroll in pixels. 0 = everything fits on screen.</summary>
+	public int MaxScroll { get; private set; }
+
+	public void ResetScroll()
+	{
+		_scroll = 0;
+		MaxScroll = 0;
+	}
+
+	/// <summary>
+	/// Scrolls the panel content. Positive wheel delta moves up. Returns false
+	/// when the panel has nothing to scroll.
+	/// </summary>
+	public bool HandleWheel(int delta)
+	{
+		if (MaxScroll <= 0 || delta == 0)
+			return false;
+
+		var step = Math.Max(20, _scrollStep);
+		var next = Math.Clamp(_scroll - Math.Sign(delta) * step, 0, MaxScroll);
+
+		if (next != _scroll)
+			_scroll = next;
+
+		return true;
+	}
 
 	public void Render(
 		RenderContext context,
@@ -42,15 +77,20 @@ public sealed class DashboardRenderer
 		var baseSize = Math.Clamp(fontSize, 6.5f, 16f);
 		var body = GetFont(baseSize, bold: false);
 		var bodyBold = GetFont(baseSize, bold: true);
-		var titleFont = GetFont(baseSize + 2.0f, bold: true);
-		var sectionFont = GetFont(baseSize + 0.4f, bold: true);
+		var titleFont = GetFont(baseSize + 1.5f, bold: true);
+		var sectionFont = GetFont(baseSize + 0.2f, bold: true);
 		var badgeFont = GetFont(Math.Max(6.5f, baseSize - 0.5f), bold: true);
 		var noteFont = GetFont(Math.Max(6.5f, baseSize - 1.0f), bold: false);
 
-		var lineHeight = Math.Max(14, (int)Math.Ceiling(baseSize * 2.15f));
-		var headerHeight = Math.Max(12, lineHeight - 4);
-		var barRowExtra = 2 + BarHeight;
-		var noteHeight = Math.Max(10, (int)Math.Ceiling(baseSize * 1.35f));
+		var lineHeight = Math.Max(12, (int)Math.Ceiling(baseSize * 1.85f));
+		var headerHeight = Math.Max(10, lineHeight - 4);
+		var barRowExtra = 1 + BarHeight;
+		var noteHeight = Math.Max(9, (int)Math.Ceiling(baseSize * 1.25f));
+		var titleHeight = context.MeasureString(title, titleFont).Height + 3;
+		var sectionTitleHeight = context.MeasureString("Ag", sectionFont).Height + 3;
+		var scrollStep = lineHeight * 3;
+
+		_scrollStep = scrollStep;
 
 		int RowHeight(DashboardRow row)
 		{
@@ -112,30 +152,33 @@ public sealed class DashboardRenderer
 			+ (extraWidth > 0 ? ColumnGap + extraWidth : 0)
 			+ (badgeWidth > 0 ? ColumnGap + badgeWidth : 0);
 
-		var contentWidth = Math.Max(Math.Max(columnsWidth, titleWidth), 220);
+		var contentWidth = Math.Max(Math.Max(columnsWidth, titleWidth), 200);
 		var chrome = (PanelPad + CardPad) * 2;
 		var maxWidth = Math.Max(160, context.Size.Width - Margin * 2);
 		var width = Math.Min(contentWidth + chrome, maxWidth);
 
 		var sectionHeights = new int[sections.Count];
-		var totalHeight = PanelPad * 2;
-		var titleHeight = context.MeasureString(title, titleFont).Height + 6;
+		var contentHeight = 0;
 
 		for (var i = 0; i < sections.Count; i++)
 		{
-			var sectionHeight = CardPad * 2 + context.MeasureString(sections[i].Title, sectionFont).Height + 5;
+			var sectionHeight = CardPad * 2 + sectionTitleHeight;
 
 			foreach (var row in sections[i].Rows)
 				sectionHeight += RowHeight(row) + RowGap;
 
 			sectionHeight -= RowGap;
 			sectionHeights[i] = sectionHeight;
-			totalHeight += sectionHeight + (i < sections.Count - 1 ? ModuleGap : 0);
+			contentHeight += sectionHeight + (i < sections.Count - 1 ? ModuleGap : 0);
 		}
 
-		totalHeight += titleHeight;
 		var maxHeight = Math.Max(120, context.Size.Height - Margin * 2);
+		var totalHeight = PanelPad * 2 + titleHeight + contentHeight;
 		var height = Math.Min(totalHeight, maxHeight);
+		var viewportHeight = Math.Max(0, height - PanelPad * 2 - titleHeight);
+
+		MaxScroll = Math.Max(0, contentHeight - viewportHeight);
+		_scroll = Math.Clamp(_scroll, 0, MaxScroll);
 
 		var left = corner is DashboardCorner.TopLeft or DashboardCorner.BottomLeft
 			? Margin
@@ -146,6 +189,7 @@ public sealed class DashboardRenderer
 			: Math.Max(Margin, context.Size.Height - height - Margin);
 
 		var panel = new Rectangle(left, top, width, height);
+		LastPanelBounds = panel;
 
 		context.FillRectangle(PanelBackground, panel);
 		context.DrawRectangle(GetPen(PanelBorder, 1f), panel);
@@ -165,60 +209,106 @@ public sealed class DashboardRenderer
 		var valueRight = extraRight - (extraWidth > 0 ? extraWidth + ColumnGap : 0);
 		var targetRight = valueRight - (valueColumn > 0 ? valueColumn + ColumnGap : 0);
 
-		var y = top + PanelPad;
+		// Title stays fixed; only the module cards scroll.
+		context.DrawString(title, titleFont, TextPrimary, contentLeft, top + PanelPad);
 
-		context.DrawString(title, titleFont, TextPrimary, contentLeft, y);
-		y += titleHeight - 3;
-		y += 3;
+		var contentTop = top + PanelPad + titleHeight;
+		var contentBottom = top + height - PanelPad;
+		var viewport = new Rectangle(
+			left + PanelPad,
+			contentTop,
+			width - PanelPad * 2,
+			Math.Max(0, contentBottom - contentTop));
 
-		for (var i = 0; i < sections.Count; i++)
+		if (viewport.Height > 0)
 		{
-			var cardHeight = sectionHeights[i];
+			context.SetClip(viewport);
 
-			if (y + cardHeight > top + height - PanelPad + 1)
-				break;
+			var y = contentTop - _scroll;
 
-			var card = new Rectangle(left + PanelPad, y, width - PanelPad * 2, cardHeight);
-
-			context.FillRectangle(CardBackground, card);
-			context.DrawRectangle(GetPen(CardBorder, 1f), card);
-
-			var rowY = y + CardPad;
-
-			context.DrawString(sections[i].Title, sectionFont, TextSecondary, contentLeft, rowY);
-			rowY += context.MeasureString(sections[i].Title, sectionFont).Height + 5;
-
-			foreach (var row in sections[i].Rows)
+			for (var i = 0; i < sections.Count; i++)
 			{
-				var rowHeight = RowHeight(row);
+				var cardHeight = sectionHeights[i];
 
-				if (rowY + rowHeight > card.Bottom - CardPad + 1)
+				if (y >= contentBottom)
 					break;
 
-				DrawRow(
-					context,
-					row,
-					rowY,
-					rowHeight,
-					lineHeight,
-					noteHeight,
-					contentLeft,
-					contentRight,
-					targetRight,
-					valueRight,
-					extraRight,
-					badgeRight,
-					labelMaxWidth,
-					body,
-					bodyBold,
-					badgeFont,
-					noteFont);
+				if (y + cardHeight > contentTop)
+				{
+					var card = new Rectangle(left + PanelPad, y, width - PanelPad * 2, cardHeight);
 
-				rowY += rowHeight + RowGap;
+					context.FillRectangle(CardBackground, card);
+					context.DrawRectangle(GetPen(CardBorder, 1f), card);
+
+					var rowY = y + CardPad;
+
+					context.DrawString(sections[i].Title, sectionFont, TextSecondary, contentLeft, rowY);
+					rowY += sectionTitleHeight;
+
+					foreach (var row in sections[i].Rows)
+					{
+						var rowHeight = RowHeight(row);
+
+						if (rowY + rowHeight > card.Bottom - CardPad + 1)
+							break;
+
+						if (rowY + rowHeight > contentTop && rowY < contentBottom)
+						{
+							DrawRow(
+								context,
+								row,
+								rowY,
+								rowHeight,
+								lineHeight,
+								noteHeight,
+								contentLeft,
+								contentRight,
+								targetRight,
+								valueRight,
+								extraRight,
+								badgeRight,
+								labelMaxWidth,
+								body,
+								bodyBold,
+								badgeFont,
+								noteFont);
+						}
+
+						rowY += rowHeight + RowGap;
+					}
+				}
+
+				y += cardHeight + ModuleGap;
 			}
 
-			y += cardHeight + ModuleGap;
+			context.ResetClip();
 		}
+
+		if (MaxScroll > 0)
+			DrawScrollBar(context, left + width - PanelPad - 1, contentTop, contentBottom, viewportHeight, contentHeight);
+	}
+
+	private void DrawScrollBar(
+		RenderContext context,
+		int right,
+		int top,
+		int bottom,
+		int viewportHeight,
+		int contentHeight)
+	{
+		var trackHeight = Math.Max(1, bottom - top);
+		var track = new Rectangle(right - ScrollBarWidth, top, ScrollBarWidth, trackHeight);
+
+		context.FillRectangle(BarTrack, track);
+
+		var thumbHeight = Math.Max(18, (int)Math.Round(trackHeight * (double)viewportHeight / Math.Max(1, contentHeight)));
+		thumbHeight = Math.Min(trackHeight, thumbHeight);
+
+		var travel = Math.Max(0, trackHeight - thumbHeight);
+		var thumbTop = top + (MaxScroll > 0 ? (int)Math.Round(travel * (double)_scroll / MaxScroll) : 0);
+		var thumb = new Rectangle(right - ScrollBarWidth, thumbTop, ScrollBarWidth, thumbHeight);
+
+		context.FillRectangle(ScrollThumb, thumb);
 	}
 
 	private void DrawRow(
@@ -287,7 +377,7 @@ public sealed class DashboardRenderer
 		if (!row.HasBar)
 			return;
 
-		var barTop = rowY + lineHeight + (row.HasNote ? noteHeight : 0) + 2;
+		var barTop = rowY + lineHeight + (row.HasNote ? noteHeight : 0) + 1;
 		var barWidth = Math.Max(1, contentRight - contentLeft);
 		var track = new Rectangle(contentLeft, barTop, barWidth, BarHeight);
 
@@ -333,7 +423,7 @@ public sealed class DashboardRenderer
 			return;
 
 		var badgeWidth = size.Width + BadgePad * 2;
-		var badgeHeight = Math.Max(size.Height + 2, lineHeight - 7);
+		var badgeHeight = Math.Max(size.Height + 1, lineHeight - 6);
 		var x = rightAligned ? right - badgeWidth : right;
 		var y = rowY + Math.Max(0, (lineHeight - badgeHeight) / 2);
 		var rect = new Rectangle(x, y, badgeWidth, badgeHeight);
@@ -438,6 +528,7 @@ public sealed class DashboardRenderer
 	private static readonly Color PanelBorder = Color.FromArgb(255, 0x2A, 0x33, 0x45);
 	private static readonly Color CardBorder = Color.FromArgb(255, 0x22, 0x2A, 0x3A);
 	private static readonly Color BarTrack = Color.FromArgb(255, 0x23, 0x2B, 0x3A);
+	private static readonly Color ScrollThumb = Color.FromArgb(180, 0x65, 0x9B, 0xFF);
 	private static readonly Color TextPrimary = Color.FromArgb(0xE8, 0xED, 0xF5);
 	private static readonly Color TextSecondary = Color.FromArgb(0x87, 0x92, 0xA5);
 	private static readonly Color HeaderColor = Color.FromArgb(0x87, 0x92, 0xA5);

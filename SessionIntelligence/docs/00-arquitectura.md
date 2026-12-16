@@ -1,7 +1,7 @@
 # 00 — Arquitectura
 
 **Proyecto:** SESSION INTELLIGENCE — ATAS
-**Versión del documento:** 6 (V4 parcial, T-01, motor condicional V4.4, proyecciones y UI 1.6)
+**Versión del documento:** 7 (V4 parcial, T-01 contextual, motor condicional V4.4, proyecciones, UI 1.6.2)
 **Entorno verificado:** ATAS X instalado en `C:\Program Files\ATAS X` (ensamblados del 28-oct), .NET SDK 10.0.405.
 
 ## 1. Regla de oro
@@ -9,7 +9,7 @@
 La lógica no conoce la plataforma. Todo cálculo de sesiones, rangos, perfiles y
 texto del dashboard vive en `src/Core` y no usa ningún tipo de ATAS. Solo
 `src/Chart` y la clase del indicador tocan ATAS. Esto permite probar las reglas
-en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 418 comprobaciones).
+en una consola sin abrir ATAS (`tests/SessionIntelligence.Tests`, 475 comprobaciones).
 
 ## 2. Módulos
 
@@ -19,13 +19,13 @@ El diseño del prompt (§2) se reparte así:
 |---|---|---|
 | A. Session Engine | **V1 hecho** | `src/Core/SessionEngine.cs`, `SessionClock.cs`, `SessionRange.cs` |
 | B. Level Engine | **V1 parcial** (OVN, IB, ORB, PH/PL/PC, POC*) | `src/Core/SessionEngine.cs` + `src/Chart/ChartProjection.cs` |
-| C. Market Context Engine | V1 mínimo (sesión, apertura dentro/fuera, inventario OVN) + V4 parcial (tipo de apertura, OTF, fase inside bar, Normal Day) | `src/Core/ProfileClassifier.cs`, `MarketContextEngine.cs`, `DashboardBuilder.cs` |
+| C. Market Context Engine | V1 mínimo (sesión, apertura dentro/fuera, inventario OVN) + V4 (tipo de apertura, OTF, fase inside bar, Normal Day, Normal Variation parcial) + movimiento inmediato 5m separado de la estructura 30m | `src/Core/ProfileClassifier.cs`, `MarketContextEngine.cs`, `DashboardBuilder.cs` |
 | D. Probability Engine | V3: `ProbabilityEngine` lee el snapshot y devuelve las cifras del catálogo que aplican. Sin ATAS, sin estado | hecho |
 | E. Scenario Engine | **V4.4**: eventos → escenario → probabilidad → objetivo; transiciones ONH/ONL 97→28, IBH/IBL 96→21 (`EXTREMO CONTRARIO`), PH/PL 76→11; filtros OVN 80–130 y Half GAP solo con apertura fuera del rango previo; estados | `src/Core/ProjectionEngine.cs` |
 | F. Target Engine | V2 (manuales y por niveles) / V4.2 (extensiones del IB, T-01). Por escenario: pendiente | `src/Core/TargetEngine.cs` |
 | F.2 Projection Engine | **V4.4 hecho**: eventos definidos → escenario + objetivo + probabilidad del catálogo + estado; sin asociaciones inventadas | `src/Core/ProjectionEngine.cs` |
-| G. Chart Projection Engine | **1.6**: rectángulos, líneas finas, proyecciones y dos columnas de etiquetas (niveles y proyecciones) con línea guía | `src/Chart/ChartProjection.cs`, `ChartOptions.cs`, `src/Core/LabelLayout.cs` |
-| H. Dashboard Engine | **1.6**: panel modular en español, tarjetas, insignias, barras de probabilidad y bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS`; texto en Core, dibujo en Chart | `src/Core/DashboardBuilder.cs`, `DashboardModel.cs`, `src/Chart/DashboardRenderer.cs` |
+| G. Chart Projection Engine | **1.6.2**: rectángulos, líneas finas, proyecciones, dos columnas de etiquetas y referencias de IB ocultas por defecto | `src/Chart/ChartProjection.cs`, `ChartOptions.cs`, `src/Core/LabelLayout.cs` |
+| H. Dashboard Engine | **1.6.2**: panel modular compacto en español, tarjetas, insignias, barras de probabilidad, bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS`, secciones de estructura 30m / movimiento 5m y desplazamiento interno con rueda | `src/Core/DashboardBuilder.cs`, `DashboardModel.cs`, `src/Chart/DashboardRenderer.cs` |
 | I. Configuration Engine | **V1 hecho** (5 grupos de ajustes) | `src/SessionIntelligenceIndicator.cs` |
 
 `*` POC/VAH/VAL del **Overnight** ya se calculan (perfil por volumen). El value area
@@ -61,7 +61,7 @@ SessionSnapshot  (inmutable, todo lo que se dibuja)
 | `SessionRange` | High/Low/Mid/Size de una ventana, con barras de inicio y fin. |
 | `RangeSizeClassifier` | Clasifica tamaño: below normal / normal / above normal / large. |
 | `ProfileClassifier` | POC, value area al 70 % y forma del perfil (D, P, b). |
-| `MarketContextEngine` | Velas de 30 min: tipo de apertura (C-03), One Time Framing (C-07), fase / inside bar (C-04) y rango de balance. |
+| `MarketContextEngine` | Velas de 30 min: tipo de apertura (C-03), One Time Framing (C-07), fase / inside bar (C-04), rango de balance y Normal Variation parcial (C-08). También calcula el movimiento inmediato con velas de 5 min. |
 | `HolidayCalendar` | Festivos de EE. UU. y cierres tempranos CME que no se usan como sesión de referencia (S-09). |
 | `SessionEngine` | Máquina de estados por barra. Es el único módulo que acumula. |
 | `SessionSnapshot` | Foto de todo lo calculado. Nadie dibuja leyendo el motor. |
@@ -69,7 +69,7 @@ SessionSnapshot  (inmutable, todo lo que se dibuja)
 | `LabelLayout` | Coloca las etiquetas del gráfico en una columna sin solape; no mueve los niveles. |
 | `DashboardBuilder` | Texto del dashboard en español (probable y testeable). |
 | `ChartProjection` | Dibujo de rangos, niveles, proyecciones y etiquetas, con caché de pinceles y fuentes. |
-| `DashboardRenderer` | Dibujo del panel: mide, coloca y pinta. |
+| `DashboardRenderer` | Dibujo del panel: mide, coloca, pinta, recorta y desplaza con la rueda cuando no cabe en pantalla. |
 | `SessionIntelligenceIndicator` | Ajustes (`[Display]`), `OnCalculate`, `OnRender`. Sin lógica de negocio. |
 
 ## 5. Decisiones de ingeniería

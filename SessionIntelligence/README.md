@@ -8,8 +8,10 @@ sesiones, rangos, niveles, dibujo, value area del RTH, targets manuales, Half GA
 de probabilidades del curso, tipos de apertura, fase (inside bar / One Time Framing),
 Normal Day, las cifras P-07, P-08 y P-09, las extensiones del IB (T-01), las
 **proyecciones dinámicas** sobre el gráfico, el **motor de escenarios condicionales**
-(extremos contrarios 97→28 / 96→21 / 76→11, filtros y estados) y el **rediseño visual**
-del panel y de las etiquetas, todo en español.
+(extremos contrarios 97→28 / 96→21 / 76→11, filtros y estados), el **rediseño visual**
+del panel y de las etiquetas, la separación entre **estructura principal de 30 min** y
+**movimiento inmediato de 5 min**, y las **extensiones IB contextuales** (solo el lado
+roto de un Normal Variation Day es operativo; el resto queda como referencia), todo en español.
 
 ## Estado por versiones
 
@@ -25,7 +27,8 @@ del panel y de las etiquetas, todo en español.
 | **UI 1.5** | Rediseño institucional del panel (tarjetas, jerarquía, insignias, barras de probabilidad, todo en español) y etiquetas del gráfico en una columna a la derecha sin superposiciones | **hecho** |
 | **V4.4** | Motor de escenarios condicionales: al alcanzar un extremo el contrario pasa a la cifra de agotamiento (ONH/ONL 97→28 %, IBH/IBL 96→21 % como `EXTREMO CONTRARIO`, PH/PL 76→11 %), filtro OVN 80–130, filtro de apertura para Half GAP (94 % solo fuera del rango previo), estados `ACTIVO`/`ALCANZADO`/`DESCARTADO`/`NO APLICABLE`, bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS` | **hecho** |
 | **UI 1.6** | Etiquetas de proyección en dos líneas, columna separada de las de niveles con línea guía, proyecciones secundarias más discretas, sombreado OVN suave y columnas del panel más separadas | **hecho** |
-| V4 (resto) | Normal Variation Day, Neutral Day, extensión del IB por escenario | pendiente |
+| **V4.5 / UI 1.6.2** | Estructura principal (OTF, fase, tendencia estructural) siempre con velas de 30 min independiente de la temporalidad visual; movimiento inmediato con velas de 5 min separado; extensiones IB contextuales por lado de ruptura y tipo de sesión; dashboard compacto con desplazamiento interno | **hecho** |
+| V4 (resto) | Neutral Day y filtro de exceso con umbral de R-12 | pendiente |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
 
 ## Comunicación del equipo
@@ -66,13 +69,15 @@ dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release --propert
 dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests
 ```
 
-418 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
-value area del RTH, targets manuales, por niveles y extensiones del IB, Half GAP, motor de probabilidades,
+475 comprobaciones sobre sesiones, rangos, GAP, DST, perfil, rupturas del OVN,
+value area del RTH, targets manuales, por niveles y extensiones contextuales del IB, Half GAP, motor de probabilidades,
 POC del día anterior, tipos de apertura, One Time Framing, fase, Normal Day, festivos
 y cierres tempranos, línea de diagnóstico, dashboard en español con barras de
 probabilidad, proyecciones dinámicas (evento, escenario, objetivo, probabilidad y estado),
-motor condicional de extremos contrarios, filtros de rango y estados,
-colocación de etiquetas sin solape, relleno desde la barra 0 y cinco sesiones completas.
+motor condicional de extremos contrarios, filtros de rango y estados, estructura 30m
+en gráficos de 1/3/5/15 min, movimiento inmediato 5m separado, Normal Variation Day,
+extensiones IB por lado y tipo de sesión, colocación de etiquetas sin solape, relleno
+desde la barra 0 y cinco sesiones completas.
 
 ## Instalar sin compilar (DLL listo)
 
@@ -104,8 +109,8 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.15.656 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.15.656`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.6.1.0, 122 368 bytes.
-**SHA-256:** `1a1a95755bb99ae57e5f3f7e2a97397c84cabd7548b8f942366e571e53d5106f`
+**Versión del archivo:** 1.6.2.0, 131 584 bytes.
+**SHA-256:** `578ee431c9bed03988ba8452f0da44acacc6e79547fca6ba195d3eb567e7faf9`
 
 La compilación es reproducible: dos compilaciones limpias del mismo código dan el
 mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).
@@ -149,6 +154,7 @@ Los nombres de los ajustes se muestran en español; el valor guardado por ATAS n
 | Objetivos | Mostrar objetivos por niveles (PH/PL/PC, POC/VAH/VAL del día anterior, Half GAP) | sí |
 | Objetivos | Mostrar extensiones del IB (50/100/150/200%) | sí |
 | Objetivos | Ancla de extensión del IB | BrokenExtreme (o Midpoint / RthOpen) |
+| Objetivos | Mostrar extensiones IB de referencia | no |
 | Panel | Mostrar bloque estado / rangos / contexto | sí / sí / sí |
 | Panel | Mostrar bloque probabilidades / objetivos / proyecciones | sí / sí / sí |
 | Métricas de referencia | OVN normal 80–120, máximo citado 130 | configurable |
@@ -173,10 +179,20 @@ Los nombres de los ajustes se muestran en español; el valor guardado por ATAS n
   describe el día, no cambia la cifra.
 - **POC del día anterior:** sale del perfil del RTH cerrado. Si el gráfico no trae
   volumen por precio, no hay POC del día anterior y P-20/P-21 usan solo el cierre.
-- **Contexto de 30 minutos:** el tipo de apertura, el One Time Framing y la fase usan
-  velas de 30 min construidas desde el gráfico (1, 5, 15, 30 min sirven; 60 min o más
-  deja el contexto en `-` / `UNDETERMINED`). Ver AMB-17.
-- **Extensiones del IB:** tras cerrar el IB (10:30) y romper su máximo o su mínimo, el bloque `TARGETS` muestra `IB 50%`, `IB 100%`, `IB 150%` e `IB 200%` del rango del IB. El anclaje se elige en `IB extension anchor` (extremo roto por defecto; ver AMB-19). Si se rompen los dos lados salen las dos series (`IB 50% U` / `IB 50% D`).
+- **Estructura de 30 minutos y movimiento de 5 minutos:** el tipo de apertura, el One
+  Time Framing, la fase y la tendencia estructural usan siempre velas de 30 min
+  construidas aparte de la temporalidad visual (1, 3, 5, 15 o 30 min sirven; 60 min o
+  más deja la estructura en `INDETERMINADO`). El movimiento inmediato (dirección y
+  impulso) usa velas de 5 min y solo está disponible en gráficos de 1 y 5 min; en 3 y
+  15 min queda `INDETERMINADO`. Un retroceso de 5 min no cambia la estructura de 30
+  min. Ver AMB-17 y AMB-22.
+- **Extensiones del IB:** tras cerrar el IB (10:30) y romper su máximo o su mínimo hay
+  cuatro extensiones por lado (`IB 50/100/150/200% U` y `D`). Solo son operativas en un
+  Normal Variation Day (C-08 parcial) y solo las del lado de la primera ruptura; el lado
+  contrario, un Normal Day y los días sin filtros de Normal Variation quedan como
+  `REFERENCIA` en el panel y solo se dibujan si se activa `Mostrar extensiones IB de
+  referencia`. El anclaje se elige en `Ancla de extensión del IB` (extremo roto por
+  defecto; ver AMB-19 y AMB-22).
 - **P-09 es estimado:** el 45 % de Open Auction es 100 − 33 − 22, pendiente de la
   Sesión 3 Parte 2; se muestra como `45 % EST`.
 - **Festivos:** el indicador trae un calendario CME/US 2024–2027. Un festivo o cierre

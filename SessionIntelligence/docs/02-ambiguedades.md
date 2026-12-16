@@ -245,17 +245,20 @@ temprano el 2-jul ni el 23-dic.
 La regla T-01 dice «extensión del IB: 50 %, 100 %, 150 %, 200 % (anclaje configurable)»,
 pero no dice desde qué extremo, ni si se pintan los dos lados, ni desde cuándo.
 
-**Decisión.**
+**Decisión (actualizada en 1.6.2).**
 
-- La extensión se calcula solo cuando el IB ya cerró (10:30 NY) y el rango RTH salió
-  de él: máximo RTH por encima de IBH → serie alcista; mínimo RTH por debajo de IBL →
-  serie bajista. Mientras el precio siga dentro del IB no hay extensiones.
+- La extensión se calcula solo cuando el IB ya cerró (10:30 NY) y hubo una ruptura
+  después del cierre: ruptura de IBH → serie `U`; ruptura de IBL → serie `D`. Se
+  calculan las dos series, pero solo las del lado de la primera ruptura son
+  operativas y solo en un Normal Variation Day. El lado contrario queda como
+  `REFERENCIA`; en un Normal Day o sin filtros de Normal Variation todas las
+  extensiones son `REFERENCIA`. Mientras el precio siga dentro del IB no hay
+  extensiones (AMB-22).
 - Cada nivel es `ancla ± k × rango del IB`, con k = 50, 100, 150 y 200 % del rango.
 - Anclaje (`ExtensionAnchor`): el **extremo roto** (IBH arriba, IBL abajo) por defecto,
   el **punto medio** del IB o la **apertura del RTH** (AMB-08).
-- Si en el día se rompen los dos lados, salen las dos series y el nombre lleva la
-  dirección (`IB 50% U`, `IB 50% D`) para que ninguna fila se repita. Con un solo lado
-  el nombre es `IB 50%`.
+- Desde 1.6.2 el nombre siempre lleva la dirección (`IB 50% U`, `IB 50% D`), porque
+  ambas series existen en cuanto hay una ruptura válida.
 - Son targets automáticos con la misma regla de estado que los demás: alcanzado si el
   rango RTH ya lo tocó. Si un precio ya es target manual o de otra serie, no se repite.
 - No tienen probabilidad propia (T-06). Se apagan con `Show IB extensions`.
@@ -389,6 +392,45 @@ sin 94 % y sin dibujarse; la figura P-22 tampoco se añade al catálogo
 cambia). Con `ENCIMA PREV` o `DEBAJO PREV` (apertura fuera) y GAP vigente, P-22
 muestra 94 % como antes. Si no hay ubicación de apertura, queda `NO APLICABLE`
 con la nota `SIN UBICACIÓN DE APERTURA`.
+
+## AMB-22 — Estructura de 30 min, movimiento de 5 min y extensiones contextuales (1.6.2)
+
+**Estructura principal.** El manual define tipo de apertura, One Time Framing y fase
+con velas de 30 minutos. Desde 1.6.2 `SessionEngine` construye siempre sus propias
+velas de 30 min (`RthCandles30`) agrupando las barras del gráfico por reloj de Nueva
+York, sea cual sea la temporalidad visual (1, 3, 5, 15 o 30 min; con 60 min o más no
+se puede construir y todo queda `INDETERMINADO`). Solo se usan velas de 30 min
+completas; la vela en curso nunca cambia OTF ni fase. Si no hay dos velas completas
+suficientes, la fase y el OTF quedan `INDETERMINADO`. Un retroceso de dos velas de 5
+min dentro de la vela de 30 min en curso no cambia la estructura principal.
+
+**Movimiento inmediato.** La lectura inmediata (dirección de la última vela de 5 min
+completada e impulso por One Time Framing de 5 min) se calcula aparte con
+`RthCandles5` y `MarketContextEngine.EvaluateImmediate`. Solo existe en gráficos de
+1 o 5 min (temporalidades que dividen 5 min); en 3 y 15 min se muestra
+`INDETERMINADO`. No altera la estructura de 30 min.
+
+**Normal Variation Day (C-08 parcial).** Se confirma con los filtros escritos que se
+pueden medir: 1) apertura direccional (Open Drive u ORR); 2) IB formado y cerrado con
+tamaño positivo y no mayor que el máximo normal configurado (150 pts por defecto; «un
+IB menor no preocupa», y el tramo 150–180 no está definido, así que solo se confirma
+hasta el máximo normal); 3) exceso de apertura: espacio entre el extremo de la primera
+vela de 30 min en la dirección de la apertura y la segunda vela (`segunda.Open` o
+`segunda.Low` por encima de `primera.High` en alcista; espejo en bajista). El umbral
+cuantitativo del exceso (R-12) sigue pendiente y este criterio es la lectura mínima
+binaria de la frase del manual. Normal Day (IB > 230) tiene prioridad sobre Normal
+Variation.
+
+**Extensiones IB contextuales.** Con el IB cerrado y una ruptura posterior de IBH o
+IBL (campos `InitialBalanceBreakUpBar` / `InitialBalanceBreakDownBar`), se calculan
+las cuatro extensiones de cada lado con el ancla configurada. Solo son operativas y
+se proyectan como T-01 las del lado de la primera ruptura (si ambas rompen en la
+misma barra, se prioriza `U`) y solo si el día es Normal Variation. El lado contrario,
+los días Normal Day y los días sin filtros de Normal Variation quedan marcados
+`IsReference` con nota de contexto; el panel los muestra en `EXTENSIONES IB
+(REFERENCIA)` con insignia `REFERENCIA`, y el gráfico solo los dibuja si se activa
+`Mostrar extensiones IB de referencia` (por defecto no). No hay extensiones si no
+hay ruptura válida tras cerrar el IB.
 
 **Pendientes de documentación:** los de la tabla de `docs/01` sección H
 (ruptura/test de ORB, VAH/VAL, excepción de P-19, invalidación M-02,

@@ -41,6 +41,57 @@ public readonly struct Candle30
 		new(Index, Open, High, Low, Close, true);
 }
 
+/// <summary>One 5-minute candle of the RTH session, for the immediate movement reading.</summary>
+public readonly struct Candle5
+{
+	public Candle5(
+		int index,
+		decimal open,
+		decimal high,
+		decimal low,
+		decimal close,
+		bool complete)
+	{
+		Index = index;
+		Open = open;
+		High = high;
+		Low = low;
+		Close = close;
+		Complete = complete;
+	}
+
+	/// <summary>Position of the candle inside the RTH session: 0 = 09:30–09:35 NY.</summary>
+	public int Index { get; }
+	public decimal Open { get; }
+	public decimal High { get; }
+	public decimal Low { get; }
+	public decimal Close { get; }
+	public bool Complete { get; }
+
+	public Candle5 Merge(decimal high, decimal low, decimal close) =>
+		new(Index, Open, high, low, close, Complete);
+
+	public Candle5 CompleteCandle() =>
+		new(Index, Open, High, Low, Close, true);
+}
+
+/// <summary>Immediate 5-minute reading, kept apart from the 30-minute main structure.</summary>
+public sealed class ImmediateMovement
+{
+	public static readonly ImmediateMovement Empty = new();
+
+	/// <summary>Direction of the last completed 5-minute candle (close versus open).</summary>
+	public OtfDirection Direction { get; init; }
+
+	/// <summary>One Time Framing sequence of the completed 5-minute candles.</summary>
+	public OtfDirection Impulse { get; init; }
+
+	public int ImpulseCount { get; init; }
+
+	/// <summary>Completed 5-minute candles available. 0 = not enough data.</summary>
+	public int Candles { get; init; }
+}
+
 /// <summary>V4 context derived from the 30-minute candles of the RTH session.</summary>
 public sealed class MarketContext
 {
@@ -52,6 +103,9 @@ public sealed class MarketContext
 	public MarketPhase Phase { get; init; }
 	public decimal? BalanceHigh { get; init; }
 	public decimal? BalanceLow { get; init; }
+
+	/// <summary>C-08 partial: directional opening, normal IB size and opening excess.</summary>
+	public bool NormalVariation { get; init; }
 }
 
 /// <summary>
@@ -63,6 +117,9 @@ public static class MarketContextEngine
 {
 	public const int CandleMinutes = 30;
 
+	/// <summary>Length of the immediate-movement candle, independent of the chart time frame.</summary>
+	public const int ImmediateMinutes = 5;
+
 	public static MarketContext Evaluate(
 		IReadOnlyList<Candle30>? candles,
 		decimal? rthOpen,
@@ -70,7 +127,8 @@ public static class MarketContextEngine
 		decimal? overnightLow,
 		decimal? previousValueAreaHigh,
 		decimal? previousValueAreaLow,
-		SessionSpec spec)
+		SessionSpec spec,
+		decimal? initialBalanceSize = null)
 	{
 		if (candles is null || candles.Count == 0 || spec is null)
 			return MarketContext.Empty;
@@ -152,22 +210,149 @@ public static class MarketContextEngine
 			}
 		}
 
+		var openingType = ClassifyOpening(
+			completed,
+			rthOpen,
+			overnightHigh,
+			overnightLow,
+			previousValueAreaHigh,
+			previousValueAreaLow,
+			spec);
+
 		return new MarketContext
 		{
-			OpeningType = ClassifyOpening(
-				completed,
-				rthOpen,
-				overnightHigh,
-				overnightLow,
-				previousValueAreaHigh,
-				previousValueAreaLow,
-				spec),
+			OpeningType = openingType,
 			OtfDirection = otfDirection,
 			OtfCount = otfCount,
 			Phase = phase,
 			BalanceHigh = balanceHigh,
-			BalanceLow = balanceLow
+			BalanceLow = balanceLow,
+			NormalVariation = IsNormalVariation(completed, openingType, initialBalanceSize, spec)
 		};
+	}
+
+	// ------------------------------------------------------- immediate 5 min
+
+	/// <summary>
+	/// Immediate reading from the completed 5-minute candles. It never touches the
+	/// 30-minute opening type, One Time Framing or phase.
+	/// </summary>
+	public static ImmediateMovement EvaluateImmediate(IReadOnlyList<Candle5>? candles)
+	{
+		if (candles is null || candles.Count == 0)
+			return ImmediateMovement.Empty;
+
+		var completed = new List<Candle5>(candles.Count);
+
+		foreach (var candle in candles)
+		{
+			if (candle.Complete)
+				completed.Add(candle);
+		}
+
+		if (completed.Count == 0)
+			return ImmediateMovement.Empty;
+
+		var last = completed[^1];
+		var direction = last.Close > last.Open
+			? OtfDirection.Up
+			: last.Close < last.Open
+				? OtfDirection.Down
+				: OtfDirection.None;
+
+		var impulse = OtfDirection.None;
+		var count = 0;
+
+		if (completed.Count >= 2)
+		{
+			var runDirection = OtfDirection.None;
+			var runCount = 0;
+
+			for (var i = 1; i < completed.Count; i++)
+			{
+				var previous = completed[i - 1];
+				var current = completed[i];
+
+				if (current.Index != previous.Index + 1)
+				{
+					runDirection = OtfDirection.None;
+					runCount = 0;
+
+					continue;
+				}
+
+				var step = Step(previous.High, previous.Low, current.High, current.Low);
+
+				if (step == OtfDirection.None)
+				{
+					runDirection = OtfDirection.None;
+					runCount = 0;
+				}
+				else if (step == runDirection)
+				{
+					runCount++;
+				}
+				else
+				{
+					runDirection = step;
+					runCount = 2;
+				}
+			}
+
+			impulse = runDirection;
+			count = runCount;
+		}
+
+		return new ImmediateMovement
+		{
+			Direction = direction,
+			Impulse = impulse,
+			ImpulseCount = count,
+			Candles = completed.Count
+		};
+	}
+
+	/// <summary>
+	/// C-08 partial with the written filters: directional opening (Open Drive or
+	/// ORR), normal IB size (not above the normal maximum; the 150–180 band is not
+	/// defined, so only values up to the normal maximum confirm) and opening excess.
+	/// The excess threshold is still pending (R-12); here it is the presence of
+	/// space between the first candle extreme and the second candle opening.
+	/// </summary>
+	private static bool IsNormalVariation(
+		IReadOnlyList<Candle30> completed,
+		OpeningType openingType,
+		decimal? initialBalanceSize,
+		SessionSpec spec)
+	{
+		var up = openingType is OpeningType.OpenDriveUp or OpeningType.OrrUp;
+		var down = openingType is OpeningType.OpenDriveDown or OpeningType.OrrDown;
+
+		if ((!up && !down) || initialBalanceSize is not { } size || size <= 0m)
+			return false;
+
+		var max = Math.Max(spec.InitialBalanceNormalMin, spec.InitialBalanceNormalMax);
+
+		if (size > max)
+			return false;
+
+		Candle30? first = null;
+		Candle30? second = null;
+
+		foreach (var candle in completed)
+		{
+			if (candle.Index == 0)
+				first = candle;
+			else if (candle.Index == 1)
+				second = candle;
+		}
+
+		if (first is not { } c0 || second is not { } c1)
+			return false;
+
+		return up
+			? c1.Open > c0.High || c1.Low > c0.High
+			: c1.Open < c0.Low || c1.High < c0.Low;
 	}
 
 	/// <summary>
@@ -246,12 +431,15 @@ public static class MarketContextEngine
 		return OpeningType.Unknown;
 	}
 
-	private static OtfDirection Step(Candle30 previous, Candle30 current)
+	private static OtfDirection Step(Candle30 previous, Candle30 current) =>
+		Step(previous.High, previous.Low, current.High, current.Low);
+
+	private static OtfDirection Step(decimal previousHigh, decimal previousLow, decimal high, decimal low)
 	{
-		if (current.High > previous.High && current.Low >= previous.Low)
+		if (high > previousHigh && low >= previousLow)
 			return OtfDirection.Up;
 
-		if (current.Low < previous.Low && current.High <= previous.High)
+		if (low < previousLow && high <= previousHigh)
 			return OtfDirection.Down;
 
 		return OtfDirection.None;

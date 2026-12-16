@@ -63,7 +63,7 @@ ver `02-ambiguedades.md`. El material base del curso está en
 | C-05 | Migración del área de valor | V4 |
 | C-06 | Regla del 50 % (vela que devuelve ≥ 50 % de su recorrido) | V4 parcial (dentro de C-03; uso general en V5) |
 | C-07 | One Time Framing (secuencia de extremos de 30 min que no vulneran la vela anterior) | V4 (AMB-17) |
-| C-08 | Normal Variation Day (3 filtros) | V4 |
+| C-08 | Normal Variation Day (3 filtros) | V4 parcial: apertura direccional, IB dentro del máximo normal y exceso de apertura (umbral R-12 pendiente). Ver AMB-22 |
 | C-09 | Normal Day (rango del IB > 230 pts) | V4 (umbral configurable) |
 | C-10 | Neutral Day (expansión, fallo, reingreso, extremo opuesto) | V4 |
 
@@ -154,7 +154,18 @@ decisiones y los pendientes están en AMB-20 y AMB-21.
 | PR-19 | Primer extremo PH/PL alcanzado | extremo PH/PL contrario | PL o PH | 11 % (P-19) | secundario |
 | PR-22 | GAP vigente y apertura fuera del rango previo | alcanzar Half GAP | HG | 94 % (P-22); con apertura dentro prev: `NO APLICABLE` | principal |
 | PR-20/21 | Apertura dentro / fuera | probar cierre previo o POC | PC, P-POC | 86 % / 55 % (P-20/P-21) | secundario |
-| PR-T01 | Ruptura del IB tras cerrarlo | extensión del IB | IB 50/100/150/200 % | sin probabilidad (T-06) | secundario |
+| PR-T01 | Ruptura del IB tras cerrarlo, solo en Normal Variation Day y solo el lado de la primera ruptura | extensión del IB | IB 50/100/150/200 % U o D | sin probabilidad (T-06) | secundario |
+
+- **Contexto de las extensiones IB (1.6.2):** tras cualquier ruptura válida se calculan las
+dos series (`U` y `D`), pero solo las del lado de la primera ruptura y solo en un
+Normal Variation Day son objetivos operativos y proyecciones T-01. El lado contrario,
+un Normal Day y los días sin filtros de Normal Variation quedan como `REFERENCIA` en
+el panel y solo se dibujan con `Mostrar extensiones IB de referencia`. Sin ruptura
+tras cerrar el IB no hay extensiones.
+- **Estructura principal y movimiento inmediato (1.6.2):** OTF, fase de mercado, tipo
+de apertura y tendencia estructural usan siempre velas de 30 min, con independencia
+de la temporalidad visual. El movimiento inmediato (dirección e impulso) usa velas
+de 5 min y no modifica la estructura principal. Ver AMB-22.
 
 ### Transiciones de extremos contrarios
 

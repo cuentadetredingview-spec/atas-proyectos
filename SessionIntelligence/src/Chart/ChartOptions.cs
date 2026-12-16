@@ -16,6 +16,9 @@ public sealed class ChartOptions
 	public bool ShowLabels { get; set; } = true;
 	public bool ShowProjections { get; set; } = true;
 
+	/// <summary>Draw the opposite-side / non-operational IB extensions as references.</summary>
+	public bool ShowReferenceExtensions { get; set; }
+
 	// Institutional palette, dark and low saturation (see docs/04).
 	public Color OvernightColor { get; set; } = Color.FromArgb(135, 146, 165);
 	public Color InitialBalanceColor { get; set; } = Color.FromArgb(101, 155, 255);
