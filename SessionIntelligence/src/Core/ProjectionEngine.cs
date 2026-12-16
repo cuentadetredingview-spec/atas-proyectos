@@ -98,7 +98,9 @@ public sealed class Projection
 /// P-16 96 %, P-18 76 %); after the first extreme is reached the contrary one
 /// switches to the documented exhaustion figure (P-15 28 %, P-17 21 %,
 /// P-19 11 %) only when its written conditions are met. Otherwise it is marked
-/// DESCARTADO or NO APLICABLE and no initial figure is shown (AMB-21).
+/// DESCARTADO or NO APLICABLE and no initial figure is shown (AMB-21). P-17 is
+/// shown as the opposite extreme (21 %) once the first IB extreme is reached.
+/// Half GAP (P-22 94 %) applies only when the open is outside the previous range.
 /// There is no rule for an ORB break or for invalidation: those projections
 /// are not created (AMB-20).
 /// </summary>
@@ -348,53 +350,35 @@ public static class ProjectionEngine
 		{
 			Add(projections, "P-16", "IB CERRADO", "EXT. IB", "IBH", snapshot.InitialBalance.High,
 				"96 %", true, ProjectionState.Reached, ProjectionTier.Primary, activation, last);
-			AddIbOpposite(snapshot, projections, "ALCANCE IBH", "IBL", snapshot.InitialBalance.Low,
-				highBar, last);
+			AddIbOpposite(projections, "ALCANCE IBH", "IBL", snapshot.InitialBalance.Low,
+				highBar, lowTouched, last);
 
 			return;
 		}
 
 		Add(projections, "P-16", "IB CERRADO", "EXT. IB", "IBL", snapshot.InitialBalance.Low,
 			"96 %", true, ProjectionState.Reached, ProjectionTier.Primary, activation, last);
-		AddIbOpposite(snapshot, projections, "ALCANCE IBL", "IBH", snapshot.InitialBalance.High,
-			lowBar, last);
+		AddIbOpposite(projections, "ALCANCE IBL", "IBH", snapshot.InitialBalance.High,
+			lowBar, highTouched, last);
 	}
 
 	/// <summary>
-	/// P-17: 21 % only with Open Auction and a poor high/low on the contrary
-	/// side. R-12 (poor high/low) is not implemented, so the figure is never
-	/// shown: the scenario is discarded or marked not applicable with the reason.
+	/// P-17: after the first IB extreme is reached the opposite extreme shows
+	/// the documented 21 % as the contrary scenario. It is never left as a plain
+	/// line without its figure, and it never keeps the initial 96 %.
 	/// </summary>
 	private static void AddIbOpposite(
-		SessionSnapshot snapshot,
 		List<Projection> projections,
 		string eventName,
 		string target,
 		decimal price,
 		int activationBar,
+		bool reached,
 		decimal last)
 	{
-		ProjectionState state;
-		string note;
-
-		if (snapshot.OpeningType == OpeningType.Unknown)
-		{
-			state = ProjectionState.NotApplicable;
-			note = "SIN TIPO DE APERTURA (C-03)";
-		}
-		else if (snapshot.OpeningType != OpeningType.OpenAuction)
-		{
-			state = ProjectionState.Discarded;
-			note = "REQUIERE OPEN AUCTION";
-		}
-		else
-		{
-			state = ProjectionState.NotApplicable;
-			note = "REQUIERE POOR HIGH/LOW CONTRARIO (R-12)";
-		}
-
-		Add(projections, "P-17", eventName, "IB OPUESTO", target, price, NotApplicableProbability, false,
-			state, ProjectionTier.Secondary, activationBar, last, note, isOpposite: true);
+		Add(projections, "P-17", eventName, "EXTREMO CONTRARIO", target, price, "21 %", true,
+			reached ? ProjectionState.Reached : ProjectionState.Active,
+			ProjectionTier.Secondary, activationBar, last, isOpposite: true);
 	}
 
 	// ---------------------------------------------------------------- gap
@@ -407,6 +391,22 @@ public static class ProjectionEngine
 	{
 		if (!snapshot.Gap.IsValid)
 			return;
+
+		// P-22 (94 %) is a statistic «from outside the previous range». With the
+		// open inside that range it is not an applicable scenario; the Half GAP
+		// level stays as a price reference, without the 94 % figure.
+		if (snapshot.Opening is not (OpeningLocation.AboveRange or OpeningLocation.BelowRange))
+		{
+			var note = snapshot.Opening == OpeningLocation.Inside
+				? "SIN CONDICIÓN: REQUIERE APERTURA FUERA DEL RANGO PREVIO"
+				: "SIN UBICACIÓN DE APERTURA";
+
+			Add(projections, "P-22", "GAP VIGENTE", "HALF GAP", "HG", snapshot.Gap.HalfGap,
+				NotApplicableProbability, false, ProjectionState.NotApplicable, ProjectionTier.Primary,
+				start, last, note);
+
+			return;
+		}
 
 		Add(projections, "P-22", "GAP VIGENTE", "HALF GAP", "HG", snapshot.Gap.HalfGap, "94 %", true,
 			snapshot.Gap.HalfGapReached ? ProjectionState.Reached : ProjectionState.Active,

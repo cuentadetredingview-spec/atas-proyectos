@@ -737,3 +737,39 @@ en dos columnas, las líneas guía y el nuevo bloque hay que mirarlo ahí.
 **Sigue abierto:** C-08, C-10, R-12 (bloquea P-17), prompt §5.3, muestra para V3.0,
 AMB-04, P-09 formal, regla de invalidación M-02, ruptura/test de ORB, alcance de
 VAH/VAL, excepción de P-19 y objetivo para ruptura del OVN.
+
+---
+
+### 2026-12-16 · Corrección 1.6.1: IB contrario 21 % y filtro de apertura de Half GAP
+
+El usuario reportó dos inconsistencias: el extremo IB contrario quedaba como línea sin
+cifra y HALF GAP mostraba 94 % con apertura `DENTRO PREV`. Toqué `src/Core/` (sin
+cambiar el catálogo ni otras reglas), `tests/` y documentación. Aviso por regla 5.
+
+- **IBH/IBL (P-17):** al alcanzar el primer extremo del IB (IBH o IBL), el contrario
+  pasa a **21 %** con escenario `EXTREMO CONTRARIO`, estado `ACTIVO` (o `ALCANZADO` si
+  luego se toca), línea discontinua azul dibujada y fila en `PROBABILIDADES Y
+  PROYECCIONES ACTIVAS`. Nunca conserva 96 % ni queda como línea simple. La figura
+  P-17 21 % aparece en `PROBABILIDADES` cuando hay un extremo IB testeado. El toque
+  se sigue midiendo después de las 10:30.
+- **HALF GAP (P-22 94 %):** solo aplica con apertura **fuera** del rango previo
+  (`ENCIMA PREV` o `DEBAJO PREV`). Con `DENTRO PREV` (o ubicación desconocida) la
+  proyección P-22 queda `NO APLICABLE`, `NO APLICA`, sin barra, sin 94 % y sin
+  dibujarse, con nota `SIN CONDICIÓN: REQUIERE APERTURA FUERA DEL RANGO PREVIO`; la
+  fila P-22 tampoco se añade al catálogo `PROBABILIDADES`. El nivel `HG` sigue como
+  referencia de precio porque `TargetEngine` no cambia. Con apertura fuera y GAP
+  vigente, P-22 muestra 94 % como antes.
+
+| Comprobación | Resultado |
+|---|---|
+| `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests` | `passed: 429, failed: 0` (antes 418) |
+| `dist/SessionIntelligence.dll` | 1.6.1.0, 122 368 bytes, SHA-256 `1a1a95755bb99ae57e5f3f7e2a97397c84cabd7548b8f942366e571e53d5106f` |
+| Copia a `%APPDATA%\ATAS X\Indicators\SessionIntelligence.dll` | hecha, hash coincidente |
+
+**Sin comprobar:** el aspecto en pantalla de ATAS (no veo la pantalla). Si el gráfico
+sigue mostrando HALF GAP con 94 % o IBH sin 21 %, recarga el DLL o revisa que el
+snapshot tenga GAP vigente y la apertura correspondiente.
+
+**Sigue abierto:** C-08, C-10, R-12 (exceso/P-13), prompt §5.3, muestra para V3.0,
+AMB-04, P-09 formal, invalidación M-02, ruptura/test de ORB, alcance de VAH/VAL,
+excepción de P-19 y objetivo para ruptura del OVN.

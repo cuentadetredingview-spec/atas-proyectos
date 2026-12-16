@@ -274,7 +274,7 @@ sin inventar asociaciones. Repaso del material existente:
 | P-14 | RTH abierto con el OVN cerrado | ONH, ONL | 97 % | OVN formado y completo |
 | P-18 | RTH abierto con día anterior formado | PH, PL | 76 % | PreviousRth formado |
 | P-16 | IB cerrado (10:30) | IBH, IBL | 96 % | IB completo |
-| P-22 | GAP vigente | HG (Half GAP) | 94 % | Gap.IsValid |
+| P-22 | GAP vigente | HG (Half GAP) | 94 % | Gap.IsValid y apertura fuera del rango previo |
 | P-20 / P-21 | Apertura dentro / fuera del rango previo | PC, P-POC | 86 % / 55 % | PreviousRth formado |
 | T-01 | Ruptura de un extremo del IB tras cerrarlo | IB 50/100/150/200 % | sin probabilidad (T-06) | extensión calculada por `TargetEngine.BuildExtensions` |
 
@@ -317,7 +317,7 @@ escrito en el manual y en el catálogo.
 | Par | Inicial | Contraria | Condición de la contraria |
 |---|---:|---:|---|
 | ONH / ONL | 97 % (P-14) | 28 % (P-15) | OVN en balance y rango 80–120 pts (máximo 130) |
-| IBH / IBL | 96 % (P-16) | 21 % (P-17) | Open Auction y Poor High/Low contrario |
+| IBH / IBL | 96 % (P-16) | 21 % (P-17) | al alcanzar el primer extremo del IB |
 | PH / PL | 76 % (P-18) | 11 % (P-19) | sin condición adicional escrita |
 
 - **ONH / ONL.** Antes de tocar ningún extremo, ONH y ONL muestran 97 %. Al tocar
@@ -331,11 +331,12 @@ escrito en el manual y en el catálogo.
   muestran 96 %. El toque se mide **después de las 10:30**, no durante la primera
   hora: el IB es la primera hora y su rango siempre tocaría IBH/IBL. Antes de esta
   versión P-16 usaba el rango RTH completo y daba `CUMPLIDO` siempre; se corrigió.
-  Al tocar el primero, el contrario pasa a P-17. Como R-12 (Poor High/Low contrario)
-  no está implementado, P-17 **no muestra 21 %**: con Open Auction queda
-  `NO APLICABLE` (`REQUIERE POOR HIGH/LOW CONTRARIO (R-12)`), sin Open Auction
-  `DESCARTADO` (`REQUIERE OPEN AUCTION`) y sin tipo de apertura `NO APLICABLE`
-  (`SIN TIPO DE APERTURA (C-03)`). No se inventa la detección de Poor High/Low.
+  Al tocar el primero, el contrario pasa a P-17 con **21 %** y escenario
+  `EXTREMO CONTRARIO` (`ACTIVO`, o `ALCANZADO` si después se toca el contrario),
+  se dibuja en el gráfico y aparece en el bloque compartido. Ya no se exige Open
+  Auction ni Poor High/Low detectado para mostrar la cifra (corrección pedida por
+  el usuario en 1.6.1); el extremo contrario nunca queda como línea sin cifra ni
+  conserva el 96 %. El toque se sigue midiendo después de cerrar la primera hora.
 - **PH / PL.** Antes de tocar ninguno, ambos muestran 76 %. Al tocar el primero, el
   contrario pasa a P-19 con 11 % (sin condición adicional escrita). La excepción
   del manual sobre una sesión previa muy estrecha (~144 pts) no tiene regla
@@ -379,6 +380,17 @@ barra y llevan su motivo debajo. Las etiquetas del gráfico van en dos líneas
 separada de las etiquetas de niveles, con línea guía cuando la etiqueta se separa
 del precio real. El sombreado del OVN baja a opacidad 6 por defecto.
 
+**Half GAP (P-22 94 %).** La estadística corresponde a «alcanzar el 50 % del GAP
+cuando intenta cerrarlo desde fuera del rango». En 1.6.1 se aplica el filtro de
+ubicación de apertura: con `DENTRO PREV` la proyección P-22 queda `NO APLICABLE`
+con la nota `SIN CONDICIÓN: REQUIERE APERTURA FUERA DEL RANGO PREVIO`, sin barra,
+sin 94 % y sin dibujarse; la figura P-22 tampoco se añade al catálogo
+`PROBABILIDADES`. El nivel `HG` sigue como referencia de precio (TargetEngine no
+cambia). Con `ENCIMA PREV` o `DEBAJO PREV` (apertura fuera) y GAP vigente, P-22
+muestra 94 % como antes. Si no hay ubicación de apertura, queda `NO APLICABLE`
+con la nota `SIN UBICACIÓN DE APERTURA`.
+
 **Pendientes de documentación:** los de la tabla de `docs/01` sección H
-(ruptura/test de ORB, VAH/VAL, P-17/R-12, excepción de P-19, invalidación M-02,
-rechazo/aceptación, ruptura del OVN, P-03, P-23, P-09 formal).
+(ruptura/test de ORB, VAH/VAL, excepción de P-19, invalidación M-02,
+rechazo/aceptación, ruptura del OVN, P-03, P-23, P-09 formal). R-12 sigue
+pendiente para el exceso y P-13, pero ya no bloquea P-17.

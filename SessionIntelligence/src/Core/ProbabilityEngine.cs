@@ -240,6 +240,15 @@ public static class ProbabilityEngine
 
 			Add(stats, "P-16", "TEST EXT. IB", "96 %", tested ? "CUMPLIDO" : "PENDIENTE",
 				tested ? DashboardTone.Bull : DashboardTone.Muted);
+
+			// P-17 is the opposite IB extreme once one side was tested after the hour.
+			if (tested)
+			{
+				var both = snapshot.InitialBalanceHighTestBar >= 0 && snapshot.InitialBalanceLowTestBar >= 0;
+
+				Add(stats, "P-17", "IB OPUESTO", "21 %", both ? "CUMPLIDO" : "PENDIENTE",
+					both ? DashboardTone.Bull : DashboardTone.Muted);
+			}
 		}
 
 		if (!snapshot.PreviousRth.IsFormed)
@@ -265,6 +274,11 @@ public static class ProbabilityEngine
 	private static void AddGap(SessionSnapshot snapshot, List<CourseStat> stats)
 	{
 		if (!snapshot.Gap.IsValid)
+			return;
+
+		// P-22 speaks about closing the gap «from outside the previous range».
+		// With the open inside (or unknown) the 94 % is not an applicable figure.
+		if (snapshot.Opening is not (OpeningLocation.AboveRange or OpeningLocation.BelowRange))
 			return;
 
 		Add(

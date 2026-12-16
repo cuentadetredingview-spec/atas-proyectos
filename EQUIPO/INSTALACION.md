@@ -2,7 +2,7 @@
 
 ## 1. Descarga
 
-Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.6.0.0).
+Del repositorio: `SessionIntelligence/dist/SessionIntelligence.dll` (versión 1.6.1.0).
 
 ## 2. Desbloquea el archivo
 
@@ -35,10 +35,10 @@ Get-FileHash .\SessionIntelligence.dll -Algorithm SHA256
 Debe decir:
 
 ```
-AF1CB71F629B650016EFFAC87354A77EB51CE7CFF0950382BCFD14A59C4FB38A
+1A1A95755BB99AE57E5F3F7E2A97397C84CABD7548B8F942366E571E53D5106F
 ```
 
-El archivo mide 122 368 bytes y su versión es 1.6.0.0.
+El archivo mide 122 368 bytes y su versión es 1.6.1.0.
 
 ## 5. Cárgalo en el gráfico
 
@@ -57,7 +57,8 @@ El archivo mide 122 368 bytes y su versión es 1.6.0.0.
 - [ ] El bloque `PROBABILIDADES` abre con `REFERENCIA DEL CURSO` / `NO VERIFICADO` y cada fila tiene su barra.
 - [ ] Cada fila de probabilidad dice `CUMPLIDO`, `PENDIENTE` o su estado detallado.
 - [ ] Tras activarse un evento aparece `PROBABILIDADES Y PROYECCIONES ACTIVAS` con evento → escenario, objetivo, precio, probabilidad, estado y barra.
-- [ ] Al alcanzar ONH (OVN en balance 80–130) ONL pasa a `OVN OPUESTO` con 28 %; tras alcanzar PH, PL pasa a 11 %; tras alcanzar IBH, IBL no muestra 96 % ni 21 %.
+- [ ] Al alcanzar ONH (OVN en balance 80–130) ONL pasa a `OVN OPUESTO` con 28 %; tras alcanzar PH, PL pasa a 11 %; tras alcanzar IBH, IBL pasa a `EXTREMO CONTRARIO` con 21 % (y al revés), nunca 96 %.
+- [ ] Con apertura `DENTRO PREV` y GAP vigente, HALF GAP queda `NO APLICABLE` con nota `SIN CONDICIÓN: REQUIERE APERTURA FUERA DEL RANGO PREVIO` y sin 94 %; el nivel `HG` sigue dibujado. Con apertura fuera del rango previo, HALF GAP muestra 94 %.
 - [ ] Las etiquetas de niveles y las de proyecciones están en columnas separadas a la derecha, en dos líneas las de proyección, sin superponerse y con línea guía si se separan de su nivel.
 - [ ] El sombreado del OVN se ve suave y no tapa las velas ni las proyecciones.
 - [ ] El panel no tapa las velas ni se sale del gráfico.

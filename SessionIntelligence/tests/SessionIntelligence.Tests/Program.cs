@@ -1138,7 +1138,7 @@ internal static class Program
 
 		// --- the whole catalog is not usable yet: those rows wait for V4 / V5
 		var shown = ProbabilityEngine.Build(engine.Snapshot());
-		var waiting = new[] { "P-10", "P-11", "P-12", "P-13", "P-17", "P-23" };
+		var waiting = new[] { "P-10", "P-11", "P-12", "P-13", "P-23" };
 
 		Check("figures that need a day type stay hidden", waiting.All(id => !Has(shown, id)));
 		Check("every figure shows a percent value", shown.All(stat => stat.Value.Contains('%')));
@@ -1671,9 +1671,10 @@ internal static class Program
 
 		Check("ib high is reached with the catalog figure",
 			projections.Any(item => item.Target == "IBH" && item.SourceId == "P-16" && item.Probability == "96 %" && item.IsReached));
-		Check("ib low switches to the contrary scenario without the initial figure",
-			projections.Any(item => item.Target == "IBL" && item.SourceId == "P-17" && !item.HasProbability
-				&& item.State is ProjectionState.Discarded or ProjectionState.NotApplicable)
+		Check("ib low switches to the contrary 21 % scenario without the initial figure",
+			projections.Any(item => item.Target == "IBL" && item.SourceId == "P-17" && item.HasProbability
+				&& item.Probability == "21 %" && item.Scenario == "EXTREMO CONTRARIO"
+				&& item.State == ProjectionState.Active && item.IsDrawn)
 			&& projections.All(item => !(item.Target == "IBL" && item.Probability == "96 %")));
 		Check("ib projections start after the ib closes",
 			projections.First(item => item.Target == "IBH").ActivationBar == snapshot.InitialBalance.EndBar);
@@ -1685,8 +1686,13 @@ internal static class Program
 			projections.Any(item => item.Target == "PL" && item.Price == 19_900m && !item.IsReached));
 
 		var hg = projections.First(item => item.Target == "HG");
-		Check("half gap projection uses the gap price and P-22",
-			hg.Price == 20_015m && hg.Probability == "94 %" && hg.IsReached);
+		Check("half gap with the open inside prev is not applicable and keeps no 94 %",
+			hg.Price == 20_015m && hg.SourceId == "P-22" && hg.State == ProjectionState.NotApplicable
+			&& !hg.HasProbability && hg.Probability == ProjectionEngine.NotApplicableProbability
+			&& hg.Note.Contains("FUERA DEL RANGO PREVIO") && !hg.IsDrawn && !Has(stats, "P-22"));
+		Check("half gap level stays as a price reference",
+			TargetEngine.BuildLevels(snapshot, 0.25m).Any(level => level.Name == "HG"
+				&& Math.Abs(level.Price - snapshot.Gap.HalfGap) < 0.0001m));
 
 		var pc = projections.First(item => item.Target == "PC");
 		Check("previous close projection uses P-20 inside the range",
@@ -1754,8 +1760,8 @@ internal static class Program
 	/// <summary>
 	/// Conditional scenario engine (V4.4): after the first extreme is reached the
 	/// contrary one switches to the documented exhaustion figure (ONH/ONL 28 %,
-	/// IBH/IBL 21 % only with Open Auction + poor high/low, PH/PL 11 %). Filters,
-	/// states, event bars and the shared dashboard block are checked here.
+	/// IBH/IBL 21 % as the opposite extreme, PH/PL 11 %). Filters, states, event
+	/// bars and the shared dashboard block are checked here.
 	/// </summary>
 	private static void ConditionalScenarioEngine()
 	{
@@ -1894,7 +1900,7 @@ internal static class Program
 		Check("PH stays reached with 76 %",
 			bothPrevious.Any(item => item.Target == "PH" && item.SourceId == "P-18" && item.Probability == "76 %" && item.IsReached));
 
-		// --- IB: P-16 is tested after the first hour; the contrary P-17 never shows 96 %.
+		// --- IB: P-16 is tested after the first hour; the contrary P-17 switches to 21 %.
 		var drive = Engine();
 		var driveBar = 0;
 		FeedCandle(drive, driveBar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_120m, 19_995m, 20_115m);
@@ -1921,26 +1927,105 @@ internal static class Program
 			ibTouchedProjections.Any(item => item.Target == "IBH" && item.SourceId == "P-16" && item.Probability == "96 %" && item.IsReached));
 		Check("P-16 is done after the post-IB touch",
 			Stat(ProbabilityEngine.Build(ibTouched), "P-16").State == "CUMPLIDO");
-		Check("IBL switches to P-17 without the initial 96 %",
-			ibOpposite.SourceId == "P-17" && !ibOpposite.HasProbability && ibOpposite.Probability != "96 %"
-			&& ibOpposite.State == ProjectionState.Discarded && ibOpposite.Note == "REQUIERE OPEN AUCTION");
-		Check("P-17 never shows 21 % while R-12 is missing",
-			ibTouchedProjections.All(item => item.SourceId != "P-17" || item.Probability != "21 %"));
+		Check("IBL switches to P-17 21 % as the opposite extreme without the initial 96 %",
+			ibOpposite.SourceId == "P-17" && ibOpposite.HasProbability && ibOpposite.Probability == "21 %"
+			&& ibOpposite.Scenario == "EXTREMO CONTRARIO" && ibOpposite.IsOpposite && ibOpposite.IsDrawn
+			&& ibOpposite.State == ProjectionState.Active && ibOpposite.Price == ibTouched.InitialBalance.Low
+			&& ibOpposite.ActivationBar == ibTouched.InitialBalanceHighTestBar
+			&& ibTouchedProjections.All(item => !(item.Target == "IBL" && item.Probability == "96 %")));
+		Check("P-17 is shown in the shared block with the same 21 %",
+			DashboardBuilder.Build(new DashboardOptions(), "NQ", ibTouched, null,
+				ProbabilityEngine.Build(ibTouched), ibTouchedProjections)
+				.First(section => section.Title == "PROBABILIDADES Y PROYECCIONES ACTIVAS")
+				.Rows.Any(row => row.Target == "IBL" && row.Label == "ALCANCE IBH → EXTREMO CONTRARIO"
+					&& row.Extra == "21 %" && row.BadgeText == "ACTIVO" && row.HasBar
+					&& Math.Abs((row.BarTo ?? 0) - 0.21) < 1e-9));
 
-		var auction = Engine();
-		var auctionBar = 0;
-		FeedCandle(auction, auctionBar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_060m, 19_960m, 20_020m);
-		FeedCandle(auction, auctionBar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_020m, 20_040m, 19_980m, 20_000m);
-		FeedCandle(auction, auctionBar++, new DateTime(2026, 3, 11, 10, 30, 0), 20_000m, 20_020m, 19_980m, 20_010m);
-		FeedCandle(auction, auctionBar++, new DateTime(2026, 3, 11, 11, 0, 0), 20_010m, 20_070m, 20_000m, 20_060m);
+		// IBL reached first: IBH switches to the contrary 21 % and is drawn.
+		var lowSide = Engine();
+		var lowSideBar = 0;
+		FeedCandle(lowSide, lowSideBar++, new DateTime(2026, 3, 11, 9, 30, 0), 20_000m, 20_100m, 19_900m, 20_050m);
+		FeedCandle(lowSide, lowSideBar++, new DateTime(2026, 3, 11, 10, 0, 0), 20_050m, 20_060m, 19_950m, 19_980m);
+		FeedCandle(lowSide, lowSideBar++, new DateTime(2026, 3, 11, 10, 30, 0), 19_980m, 20_030m, 19_960m, 19_970m);
+		FeedCandle(lowSide, lowSideBar++, new DateTime(2026, 3, 11, 11, 0, 0), 19_970m, 19_980m, 19_880m, 19_910m);
 
-		var auctionSnapshot = auction.Snapshot();
-		var auctionOpposite = ProjectionEngine.Build(auctionSnapshot).First(item => item.Target == "IBL");
+		var lowSnapshot = lowSide.Snapshot();
+		var lowIbProjections = ProjectionEngine.Build(lowSnapshot);
+		var ibhOpposite = lowIbProjections.First(item => item.Target == "IBH");
 
-		Check("open auction is classified for the IB contrary scenario", auctionSnapshot.OpeningType == OpeningType.OpenAuction);
-		Check("open auction still needs poor high/low (R-12): NO APLICABLE",
-			auctionOpposite.SourceId == "P-17" && auctionOpposite.State == ProjectionState.NotApplicable
-			&& auctionOpposite.Note.Contains("R-12") && !auctionOpposite.HasProbability);
+		Check("IBL reached first keeps 96 % and is reached",
+			lowIbProjections.Any(item => item.Target == "IBL" && item.SourceId == "P-16" && item.Probability == "96 %" && item.IsReached)
+			&& lowSnapshot.InitialBalanceLowTestBar == 3 && lowSnapshot.InitialBalanceHighTestBar == -1);
+		Check("IBH switches to 21 % as the opposite extreme and is drawn",
+			ibhOpposite.SourceId == "P-17" && ibhOpposite.HasProbability && ibhOpposite.Probability == "21 %"
+			&& ibhOpposite.Scenario == "EXTREMO CONTRARIO" && ibhOpposite.State == ProjectionState.Active
+			&& ibhOpposite.Price == 20_100m && ibhOpposite.ActivationBar == lowSnapshot.InitialBalanceLowTestBar
+			&& ibhOpposite.IsDrawn && lowIbProjections.All(item => !(item.Target == "IBH" && item.Probability == "96 %")));
+
+		// --- Half GAP 94 % (P-22): applies only from outside the previous range.
+		// Open inside prev (19 900-20 100), previous close 20 000, open 20 030: gap exists.
+		var insideGap = Engine();
+		var insideBar = 0;
+		FeedCandle(insideGap, insideBar++, new DateTime(2026, 3, 10, 9, 31, 0), 20_000m, 20_100m, 19_900m, 20_000m);
+		FeedCandle(insideGap, insideBar++, new DateTime(2026, 3, 10, 15, 59, 0), 20_000m, 20_050m, 19_950m, 20_000m);
+		FeedCandle(insideGap, insideBar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_030m, 20_060m, 20_020m, 20_050m);
+
+		var insideSnapshot = insideGap.Snapshot();
+		var insideStats = ProbabilityEngine.Build(insideSnapshot);
+		var insideProjections = ProjectionEngine.Build(insideSnapshot);
+		var insideHg = insideProjections.First(item => item.Target == "HG");
+
+		Check("inside-prev open with gap is classified as inside",
+			insideSnapshot.Opening == OpeningLocation.Inside && insideSnapshot.Gap.IsValid);
+		Check("inside-prev open hides the 94 % catalog figure P-22", !Has(insideStats, "P-22"));
+		Check("inside-prev HALF GAP has no 94 % and is NO APLICABLE",
+			insideHg.SourceId == "P-22" && !insideHg.HasProbability && insideHg.Probability == ProjectionEngine.NotApplicableProbability
+			&& insideHg.State == ProjectionState.NotApplicable && insideHg.Scenario == "HALF GAP" && !insideHg.IsDrawn);
+		Check("inside-prev HALF GAP reason is SIN CONDICIÓN (open must be outside)",
+			insideHg.Note.StartsWith("SIN CONDICIÓN") && insideHg.Note.Contains("FUERA DEL RANGO PREVIO"));
+		Check("inside-prev HALF GAP keeps its price as a level",
+			TargetEngine.BuildLevels(insideSnapshot, 0.25m).Any(level => level.Name == "HG"
+				&& Math.Abs(level.Price - insideSnapshot.Gap.HalfGap) < 0.0001m));
+
+		var insideSections = DashboardBuilder.Build(new DashboardOptions(), "NQ", insideSnapshot, null, insideStats, insideProjections);
+		var insideRow = insideSections.First(section => section.Title == "PROBABILIDADES Y PROYECCIONES ACTIVAS")
+			.Rows.First(row => row.Target == "HG");
+
+		Check("inside-prev dashboard row shows NO APLICABLE, SIN CONDICIÓN note and no 94 %",
+			insideRow.BadgeText == "NO APLICABLE" && insideRow.Extra == "NO APLICA"
+			&& !insideRow.HasBar && insideRow.Note.Contains("SIN CONDICIÓN")
+			&& insideSections.First(section => section.Title == "PROBABILIDADES")
+				.Rows.All(row => !row.Label.StartsWith("P-22")));
+
+		// Open above the previous range (20 200 > 20 150): the 94 % applies.
+		var outsideGap = Engine();
+		var outsideBar = 0;
+		FeedCandle(outsideGap, outsideBar++, new DateTime(2026, 3, 10, 9, 31, 0), 20_000m, 20_150m, 19_900m, 20_000m);
+		FeedCandle(outsideGap, outsideBar++, new DateTime(2026, 3, 10, 15, 59, 0), 20_000m, 20_150m, 19_950m, 20_000m);
+		FeedCandle(outsideGap, outsideBar++, new DateTime(2026, 3, 11, 9, 31, 0), 20_200m, 20_230m, 20_190m, 20_210m);
+
+		var outsideSnapshot = outsideGap.Snapshot();
+		var outsideStats = ProbabilityEngine.Build(outsideSnapshot);
+		var outsideProjections = ProjectionEngine.Build(outsideSnapshot);
+		var outsideHg = outsideProjections.First(item => item.Target == "HG");
+
+		Check("outside-prev open with gap is classified as out of range",
+			outsideSnapshot.Opening == OpeningLocation.AboveRange && outsideSnapshot.Gap.IsValid);
+		Check("outside-prev HALF GAP uses P-22 94 % and is drawn",
+			outsideHg.SourceId == "P-22" && outsideHg.HasProbability && outsideHg.Probability == "94 %"
+			&& outsideHg.State == ProjectionState.Active && outsideHg.IsDrawn);
+		Check("outside-prev catalog shows P-22 with the same 94 %",
+			Has(outsideStats, "P-22") && Stat(outsideStats, "P-22").Value == "94 %");
+
+		var outsideSections = DashboardBuilder.Build(new DashboardOptions(), "NQ", outsideSnapshot, null, outsideStats, outsideProjections);
+		var outsideRow = outsideSections.First(section => section.Title == "PROBABILIDADES Y PROYECCIONES ACTIVAS")
+			.Rows.First(row => row.Target == "HG");
+
+		Check("outside-prev dashboard row shows 94 %, ACTIVO and its bar",
+			outsideRow.Extra == "94 %" && outsideRow.BadgeText == "ACTIVO" && outsideRow.HasBar
+			&& Math.Abs((outsideRow.BarTo ?? 0) - 0.94) < 1e-9
+			&& outsideSections.First(section => section.Title == "PROBABILIDADES")
+				.Rows.Any(row => row.Label.StartsWith("P-22") && row.Value == "94 %"));
 
 		// --- ORB break has no rule: no projection is created.
 		var orb = Engine();

@@ -129,7 +129,7 @@ probabilidad, estado y barra horizontal del porcentaje. Comparte la misma lista
 `_projections` que el gráfico (sin cálculos duplicados). Los estados son `ACTIVO`,
 `ALCANZADO`, `INVALIDADO`, `DESCARTADO` y `NO APLICABLE`; los dos últimos no llevan
 barra y muestran el motivo debajo (`OVN 612.50 PTS FUERA DE 80–130`,
-`REQUIERE OPEN AUCTION`, `REQUIERE POOR HIGH/LOW CONTRARIO (R-12)`, etc.). Ver
+`SIN CONDICIÓN: REQUIERE APERTURA FUERA DEL RANGO PREVIO`, etc.). Ver
 sección 5, AMB-20 y AMB-21.
 
 ## 3. Insignias y jerarquía
@@ -185,17 +185,19 @@ AMB-20, AMB-21 y docs/01 sección H):
 | P-14 | RTH abierto, OVN completo | prueba de un extremo OVN | ONH, ONL | 97 % | principal |
 | P-15 | primer extremo OVN alcanzado | extremo contrario OVN | ONL u ONH | 28 % si OVN en balance y 80–130 pts | secundario |
 | P-16 | IB cerrado | prueba de un extremo IB tras la 1.ª hora | IBH, IBL | 96 % | principal |
-| P-17 | primer extremo IB alcanzado | extremo contrario IB | IBL o IBH | 21 % solo con Open Auction + Poor High/Low (R-12 pendiente) | secundario |
+| P-17 | primer extremo IB alcanzado | `EXTREMO CONTRARIO` IB | IBL o IBH | 21 % | secundario |
 | P-18 | RTH abierto, PH/PL formados | prueba de un extremo PH/PL | PH, PL | 76 % | principal |
 | P-19 | primer extremo PH/PL alcanzado | extremo contrario PH/PL | PL o PH | 11 % | secundario |
-| P-22 | GAP vigente | Half GAP | HG | 94 % | principal |
+| P-22 | GAP vigente y apertura fuera del rango previo | Half GAP | HG | 94 % | principal |
 | P-20 / P-21 | Apertura dentro / fuera | cierre previo o POC | PC, P-POC | 86 % / 55 % | secundario |
 | T-01 | Ruptura del IB tras cerrarlo | extensión del IB | IB 50/100/150/200 % | sin probabilidad (T-06) | secundario |
 
 **Filtros y pendientes:** P-15 se descarta si el OVN no está en balance o si su rango
-sale de 80–130 pts (por ejemplo 612.50 pts); P-17 no muestra 21 % mientras falte
-R-12 (Poor High/Low contrario) y se marca `DESCARTADO` o `NO APLICABLE` según el
-caso. No hay proyección para la ruptura de ORB (sin regla ni estadística; AMB-07),
+sale de 80–130 pts (por ejemplo 612.50 pts). P-17 muestra 21 % con el escenario
+`EXTREMO CONTRARIO` en cuanto se toca el primer extremo del IB. P-22 (Half GAP
+94 %) solo aplica con la apertura fuera del rango previo: con `DENTRO PREV` queda
+`NO APLICABLE`, sin 94 %, sin barra y sin dibujarse; el nivel `HG` sigue como
+referencia. No hay proyección para la ruptura de ORB (sin regla ni estadística; AMB-07),
 ni para el alcance de VAH/VAL, ni estado `INVALIDADO` (no hay regla de invalidación
 escrita, M-02). La lista completa de relaciones pendientes está en docs/01 H.
 

@@ -23,7 +23,7 @@ del panel y de las etiquetas, todo en español.
 | **V4.2** | Extensión del IB (T-01): 50, 100, 150 y 200 % del rango del IB después de romperlo, con anclaje configurable (extremo roto por defecto), como targets automáticos | **hecho** |
 | **V4.3** | Proyecciones dinámicas: eventos ya definidos (extremos OVN/IB/PH/PL, Half GAP, cierre/POC previo y ruptura del IB) proyectan su objetivo y su probabilidad del catálogo; bloque de proyecciones (hoy `PROBABILIDADES Y PROYECCIONES ACTIVAS`) y líneas en el gráfico | **hecho** |
 | **UI 1.5** | Rediseño institucional del panel (tarjetas, jerarquía, insignias, barras de probabilidad, todo en español) y etiquetas del gráfico en una columna a la derecha sin superposiciones | **hecho** |
-| **V4.4** | Motor de escenarios condicionales: al alcanzar un extremo el contrario pasa a la cifra de agotamiento (ONH/ONL 97→28 %, IBH/IBL 96→21 % pendiente de R-12, PH/PL 76→11 %), filtro OVN 80–130, estados `ACTIVO`/`ALCANZADO`/`DESCARTADO`/`NO APLICABLE`, bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS` | **hecho** |
+| **V4.4** | Motor de escenarios condicionales: al alcanzar un extremo el contrario pasa a la cifra de agotamiento (ONH/ONL 97→28 %, IBH/IBL 96→21 % como `EXTREMO CONTRARIO`, PH/PL 76→11 %), filtro OVN 80–130, filtro de apertura para Half GAP (94 % solo fuera del rango previo), estados `ACTIVO`/`ALCANZADO`/`DESCARTADO`/`NO APLICABLE`, bloque `PROBABILIDADES Y PROYECCIONES ACTIVAS` | **hecho** |
 | **UI 1.6** | Etiquetas de proyección en dos líneas, columna separada de las de niveles con línea guía, proyecciones secundarias más discretas, sombreado OVN suave y columnas del panel más separadas | **hecho** |
 | V4 (resto) | Normal Variation Day, Neutral Day, extensión del IB por escenario | pendiente |
 | V5 | Excess, poor/weak high-low, regla del 50 %, footprint/delta si el dato lo permite | pendiente |
@@ -104,8 +104,8 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 **Requisitos:** ATAS 8.0.15.656 o más nuevo (el DLL está compilado contra
 `ATAS.Indicators 8.0.15.656`) y Windows con .NET 10 (lo trae ATAS X).
 
-**Versión del archivo:** 1.6.0.0, 122 368 bytes.
-**SHA-256:** `af1cb71f629b650016effac87354a77eb51ce7cff0950382bcfd14a59c4fb38a`
+**Versión del archivo:** 1.6.1.0, 122 368 bytes.
+**SHA-256:** `1a1a95755bb99ae57e5f3f7e2a97397c84cabd7548b8f942366e571e53d5106f`
 
 La compilación es reproducible: dos compilaciones limpias del mismo código dan el
 mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).

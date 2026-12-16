@@ -2,9 +2,9 @@ SESSION INTELLIGENCE — ATAS
 ===========================
 
 Archivo: SessionIntelligence.dll
-Version: 1.6.0.0   (V3 + V4 parcial + motor condicional + proyecciones + UI 1.6 en espanol)
+Version: 1.6.1.0   (V3 + V4 parcial + motor condicional + proyecciones + UI 1.6 en espanol)
 Tamano:  122 368 bytes
-SHA-256: af1cb71f629b650016effac87354a77eb51ce7cff0950382bcfd14a59c4fb38a
+SHA-256: 1a1a95755bb99ae57e5f3f7e2a97397c84cabd7548b8f942366e571e53d5106f
 Requisito: ATAS 8.0.15.656 o mas nuevo (compilado contra ATAS.Indicators 8.0.15.656)
 
 DONDE COPIARLO
@@ -33,15 +33,28 @@ izquierda) y elige este archivo.
 Luego, en el grafico de NQ o MNQ, abre la lista de indicadores y agrega
 "Session Intelligence". Esta en el grupo Clusters / Profiles / Levels.
 
-NOVEDADES DE LA 1.6
+NOVEDADES DE LA 1.6.1
+--------------------
+- IBH / IBL: al alcanzar un extremo tras la primera hora, el extremo contrario
+  pasa a 21 % con el escenario EXTREMO CONTRARIO (P-17), se dibuja su linea y
+  se actualiza a la vez en el grafico y en PROBABILIDADES Y PROYECCIONES ACTIVAS.
+  Ya no depende de Open Auction ni de Poor High/Low para mostrar la cifra.
+- HALF GAP 94 % (P-22): solo aplica cuando la apertura es FUERA del rango de la
+  sesion anterior. Con apertura DENTRO PREV queda NO APLICABLE con la nota
+  SIN CONDICION: REQUIERE APERTURA FUERA DEL RANGO PREVIO, sin barra, sin 94 %
+  y sin dibujarse; la fila P-22 tampoco sale en PROBABILIDADES. El nivel HG
+  sigue como referencia de precio. Con apertura ENCIMA o DEBAJO PREV y GAP
+  vigente, P-22 muestra 94 % como antes.
+
+NOVEDADES DE LA 1.6.0
 --------------------
 - MOTOR DE ESCENARIOS CONDICIONALES: al alcanzar el primer extremo de un par,
   el extremo contrario deja de mostrar la probabilidad inicial y pasa a la cifra
   de agotamiento documentada:
     ONH / ONL: 97 % -> 28 % (P-15), solo con OVN en balance y rango 80-130 pts.
-    IBH / IBL: 96 % -> 21 % (P-17), solo con Open Auction y Poor High/Low
-      contrario. R-12 no existe todavia: se marca DESCARTADO o NO APLICABLE y
-      nunca se muestra 21 %.
+    IBH / IBL: 96 % -> 21 % (P-17) como EXTREMO CONTRARIO en cuanto se alcanza
+      el primer extremo del IB; el contrario se dibuja con 21 % y nunca queda
+      como linea sin cifra ni conserva el 96 %.
     PH / PL:   76 % -> 11 % (P-19), sin condicion adicional escrita.
 - FILTRO DE RANGO: un OVN de 612.50 pts descarta P-15 (OVN 612.50 PTS FUERA DE
   80-130), sin barra y sin dibujar. El escenario queda marcado DESCARTADO y el
@@ -84,7 +97,8 @@ NOVEDADES DE LA 1.5
   para referencias secundarias. Verde si el objetivo queda arriba, rojo si abajo.
   La linea empieza en la barra donde se activa el escenario.
 - Proyecciones incluidas (solo asociaciones ya definidas): P-14 ONH/ONL (97 %),
-  P-18 PH/PL (76 %), P-16 IBH/IBL (96 %), P-22 Half GAP (94 %), P-20/P-21 cierre
+  P-18 PH/PL (76 %), P-16 IBH/IBL (96 %), P-22 Half GAP (94 % solo si abrio fuera
+  del rango previo), P-20/P-21 cierre
   previo o POC (86 % / 55 %), extensiones del IB T-01 tras la ruptura del IB
   (sin probabilidad propia: T-06). La ruptura del ORB no tiene regla definida: no
   se inventa una proyeccion.

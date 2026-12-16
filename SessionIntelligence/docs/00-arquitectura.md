@@ -21,7 +21,7 @@ El diseño del prompt (§2) se reparte así:
 | B. Level Engine | **V1 parcial** (OVN, IB, ORB, PH/PL/PC, POC*) | `src/Core/SessionEngine.cs` + `src/Chart/ChartProjection.cs` |
 | C. Market Context Engine | V1 mínimo (sesión, apertura dentro/fuera, inventario OVN) + V4 parcial (tipo de apertura, OTF, fase inside bar, Normal Day) | `src/Core/ProfileClassifier.cs`, `MarketContextEngine.cs`, `DashboardBuilder.cs` |
 | D. Probability Engine | V3: `ProbabilityEngine` lee el snapshot y devuelve las cifras del catálogo que aplican. Sin ATAS, sin estado | hecho |
-| E. Scenario Engine | **V4.4 parcial**: eventos → escenario → probabilidad → objetivo; transiciones ONH/ONL 97→28, IBH/IBL 96→21 (bloqueada por R-12), PH/PL 76→11; filtros y estados | `src/Core/ProjectionEngine.cs` |
+| E. Scenario Engine | **V4.4**: eventos → escenario → probabilidad → objetivo; transiciones ONH/ONL 97→28, IBH/IBL 96→21 (`EXTREMO CONTRARIO`), PH/PL 76→11; filtros OVN 80–130 y Half GAP solo con apertura fuera del rango previo; estados | `src/Core/ProjectionEngine.cs` |
 | F. Target Engine | V2 (manuales y por niveles) / V4.2 (extensiones del IB, T-01). Por escenario: pendiente | `src/Core/TargetEngine.cs` |
 | F.2 Projection Engine | **V4.4 hecho**: eventos definidos → escenario + objetivo + probabilidad del catálogo + estado; sin asociaciones inventadas | `src/Core/ProjectionEngine.cs` |
 | G. Chart Projection Engine | **1.6**: rectángulos, líneas finas, proyecciones y dos columnas de etiquetas (niveles y proyecciones) con línea guía | `src/Chart/ChartProjection.cs`, `ChartOptions.cs`, `src/Core/LabelLayout.cs` |

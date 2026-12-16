@@ -93,11 +93,11 @@ plataforma, la respuesta será "no se puede", no una aproximación falsa.
 - **V3.1** Guardar los casos históricos de cada estadística para calcular N propio.
 - **V3.2** Comparar la cifra del curso con la frecuencia medida y mostrar las dos
   columnas por separado, nunca mezcladas.
-- **V3.3** P-07…P-13 y P-17 se activan en cuanto exista el tipo de apertura y el exceso.
+- **V3.3** P-07…P-13 se activan en cuanto exista el tipo de apertura y el exceso.
 - **V4.1** Tipos de apertura con las condiciones del prompt (§5.3). Hecho con los números del manual (ver AMB-17).
 - **V4.2** Extensión del IB con anclaje configurable (extremo roto por defecto). **Hecho** en 1.4.6.0 (T-01, AMB-19).
 - **V4.3** Proyecciones dinámicas por evento y probabilidad. **Hecho** en 1.5.0.0 (AMB-20, docs/01 sección H).
-- **V4.4** Motor de escenarios condicionales: transiciones ONH/ONL 97→28, IBH/IBL 96→21 (bloqueada por R-12), PH/PL 76→11; filtro OVN 80–130; estados `DESCARTADO`/`NO APLICABLE`. **Hecho** en 1.6.0.0 (AMB-21).
+- **V4.4** Motor de escenarios condicionales: transiciones ONH/ONL 97→28, IBH/IBL 96→21 (`EXTREMO CONTRARIO`), PH/PL 76→11; filtro OVN 80–130; filtro de apertura para Half GAP 94 %; estados `DESCARTADO`/`NO APLICABLE`. **Hecho** en 1.6.1.0 (AMB-21).
 - **Pendiente de regla para proyecciones:** ruptura/test de ORB con objetivo y probabilidad; alcance de VAH/VAL; invalidación de targets (M-02); excepción de P-19; objetivo para ruptura del OVN.
 - **V5.1** Detección de exceso y poor high/low con volumen por nivel.
 - **V2.1** Targets automáticos por niveles: PH/PL, POC/VAH/VAL, Half GAP.

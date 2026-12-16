@@ -91,7 +91,7 @@ empírico (V3) tenga muestras, se mostrarán por separado y nunca se mezclarán.
 | P-14 | Al menos un extremo OVN testeado en RTH | — | 97 % | **V3** |
 | P-15 | Extremo OVN contrario testeado | OVN en balance, 80–120 pts (máx. 130) | 28 % | **V3** |
 | P-16 | Al menos un extremo IB testeado | tras la primera hora | 96 % | **V3** |
-| P-17 | Extremo IB contrario testeado | Open Auction + poor high/low contrario | 21 % | V4 + V5 (necesita C-03 y R-12) |
+| P-17 | Extremo IB contrario testeado | tras el primer extremo IB | 21 % | **V4.4** |
 | P-18 | Al menos un PH/PL testeado | — | 76 % | **V3** |
 | P-19 | PH/PL contrario testeado | — | 11 % | **V3** |
 | P-20 | Testear cierre RTH anterior o POC | dentro del rango | 86 % | **V3** |
@@ -149,10 +149,10 @@ decisiones y los pendientes están en AMB-20 y AMB-21.
 | PR-14 | RTH abierto, OVN completo | prueba de un extremo OVN | ONH, ONL | 97 % (P-14) | principal |
 | PR-15 | Primer extremo OVN alcanzado | extremo OVN contrario | ONL u ONH | 28 % (P-15) si OVN en balance y rango 80–130 | secundario |
 | PR-16 | IB cerrado | prueba de un extremo IB tras la 1.ª hora | IBH, IBL | 96 % (P-16) | principal |
-| PR-17 | Primer extremo IB alcanzado | extremo IB contrario | IBL o IBH | 21 % (P-17) solo con Open Auction y Poor High/Low contrario (R-12 pendiente) | secundario |
+| PR-17 | Primer extremo IB alcanzado | extremo IB contrario (`EXTREMO CONTRARIO`) | IBL o IBH | 21 % (P-17) | secundario |
 | PR-18 | RTH abierto, PH/PL formados | prueba de un extremo PH/PL | PH, PL | 76 % (P-18) | principal |
 | PR-19 | Primer extremo PH/PL alcanzado | extremo PH/PL contrario | PL o PH | 11 % (P-19) | secundario |
-| PR-22 | GAP vigente | alcanzar Half GAP | HG | 94 % (P-22) | principal |
+| PR-22 | GAP vigente y apertura fuera del rango previo | alcanzar Half GAP | HG | 94 % (P-22); con apertura dentro prev: `NO APLICABLE` | principal |
 | PR-20/21 | Apertura dentro / fuera | probar cierre previo o POC | PC, P-POC | 86 % / 55 % (P-20/P-21) | secundario |
 | PR-T01 | Ruptura del IB tras cerrarlo | extensión del IB | IB 50/100/150/200 % | sin probabilidad (T-06) | secundario |
 
@@ -161,7 +161,7 @@ decisiones y los pendientes están en AMB-20 y AMB-21.
 | Par | Probabilidad inicial | Probabilidad contraria | Condición de la contraria |
 |---|---:|---:|---|
 | ONH / ONL | 97 % (P-14) | 28 % (P-15) | OVN en balance y rango 80–120 pts (máximo 130) |
-| IBH / IBL | 96 % (P-16) | 21 % (P-17) | Open Auction y Poor High/Low contrario |
+| IBH / IBL | 96 % (P-16) | 21 % (P-17) | al alcanzar el primer extremo del IB |
 | PH / PL | 76 % (P-18) | 11 % (P-19) | sin condición adicional escrita |
 
 - Mientras ningún extremo se alcance, los dos muestran la probabilidad inicial.
@@ -173,8 +173,15 @@ decisiones y los pendientes están en AMB-20 y AMB-21.
 - IBH/IBL: la prueba se mide **después** de cerrar la primera hora (10:30), no
   durante ella. La primera hora es el propio IB y siempre tocaría sus extremos.
 - PH/PL: la prueba se mide en barras RTH que tocan PH o PL.
-- P-17 no se activa todavía: falta R-12 (Poor High/Low contrario). Con Open Auction
-  se marca `NO APLICABLE` y sin Open Auction `DESCARTADO`; nunca se muestra 21 %.
+- P-17 muestra 21 % con el escenario `EXTREMO CONTRARIO` en cuanto se alcanza el
+  primer extremo del IB, aunque no haya Open Auction ni Poor High/Low detectado
+  (corrección pedida por el usuario en 1.6.1): nunca se deja el extremo contrario
+  como una línea sin cifra ni conserva el 96 %.
+- P-22 (Half GAP 94 %) solo aplica si la apertura está **fuera** del rango previo.
+  Con apertura `DENTRO PREV` queda `NO APLICABLE` con la nota
+  `SIN CONDICIÓN: REQUIERE APERTURA FUERA DEL RANGO PREVIO`, sin barra, sin 94 % y
+  sin dibujarse; el nivel `HG` sigue como referencia de precio. La figura P-22
+  tampoco aparece en el catálogo `PROBABILIDADES` en ese caso.
 - P-15 con rango OVN 612.50 pts: `DESCARTADO`, sin barra y con el motivo en el panel.
 
 ### Estados
@@ -200,7 +207,6 @@ decisiones y los pendientes están en AMB-20 y AMB-21.
 | Ruptura de ORB High/Low | regla, objetivo y probabilidad (AMB-07: el ORB no tiene cifras propias) |
 | Test de ORB High/Low | regla y estadística |
 | Alcance de VAH/VAL | probabilidad y objetivo asociado (solo se usan en ORR, C-03) |
-| P-17 (extremo IB contrario) | R-12 Poor High/Low contrario |
 | Excepción de P-19 | sesión previa muy estrecha (~144 pts): no hay regla cuantitativa |
 | Invalidación de proyecciones | regla M-02 |
 | Invalidación de targets por estructura | regla M-02 |

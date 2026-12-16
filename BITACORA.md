@@ -8,6 +8,34 @@ ATAS X en `C:\Program Files\ATAS X`.
 
 ---
 
+## Ronda 19 — 2026-12-16 (corrección 1.6.1: IB contrario 21 % y Half GAP por apertura)
+
+Pedido del usuario: corregir dos inconsistencias estadísticas. (A) al alcanzar un extremo
+del IB, el extremo contrario debe mostrar 21 % como `EXTREMO CONTRARIO` y no quedar
+como línea sin cifra; (B) HALF GAP 94 % (P-22) solo aplica con apertura fuera del rango
+previo; con `DENTRO PREV` no debe mostrarse como probabilidad aplicable, aunque el nivel
+`HG` siga como referencia de precio. Avisé en `EQUIPO/CANAL.md` (regla 5).
+
+| Archivo | Qué cambió |
+|---|---|
+| `src/Core/ProjectionEngine.cs` | P-17 ahora muestra 21 % con escenario `EXTREMO CONTRARIO` (activo o alcanzado), sin bloquearlo por R-12; P-22 con apertura no exterior queda `NO APLICABLE` con nota `SIN CONDICIÓN: REQUIERE APERTURA FUERA DEL RANGO PREVIO` y sin 94 %, sin dibujarse (el nivel HG no cambia) |
+| `src/Core/ProbabilityEngine.cs` | P-17 21 % se añade al catálogo tras testear un extremo IB; P-22 94 % solo se añade con apertura fuera del rango previo |
+| `tests/.../Program.cs` | nuevas comprobaciones: IBH→IBL 21 %, IBL→IBH 21 %, fila compartida en el bloque, Half GAP dentro (NO APLICABLE, sin 94 %, nivel HG conservado) y fuera (94 % activo); total 429 |
+| `docs/01`, `02`, `04`, `05`, `README`, `LEEME.txt`, `INSTALACION.md` | reglas, motivos, filtros, checklist, versión y hash |
+| `dist/SessionIntelligence.dll` | 1.6.1.0, 122 368 bytes, SHA-256 `1a1a95755bb99ae57e5f3f7e2a97397c84cabd7548b8f942366e571e53d5106f` |
+
+**Comprobado:** `SessionIntelligence.csproj` y `DeepTradesOrderFlow.csproj` en Release,
+0 errores, 0 avisos; `passed: 429, failed: 0` (antes 418). DLL copiado a
+`%APPDATA%\ATAS X\Indicators` (hash verificado).
+
+**Sin comprobar:** el resultado en pantalla de ATAS (no veo la pantalla).
+
+**Pendiente de decisión:** C-08, C-10, R-12 (exceso/P-13), prompt §5.3, muestra para
+V3.0, AMB-04, P-09 formal, invalidación M-02, ruptura/test de ORB, alcance de VAH/VAL,
+excepción de P-19 y objetivo para la ruptura del OVN.
+
+---
+
 ## Ronda 18 — 2026-12-16 (segunda iteración visual y motor de escenarios condicionales)
 
 Pedido del usuario: pulir las etiquetas de proyecciones, separar niveles y proyecciones,
