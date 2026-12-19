@@ -18,6 +18,14 @@ Reglas fijas:
   van a una capa propia para no alterar la paridad.
 - AI SCENARIOS usa su propia configuración con Área de Valor al 68 %; la paridad se
   prueba con 70 % (ver `05-material-pendiente.md`).
+- La excepción P-19 usa el umbral provisional configurable de rango RTH previo
+  ≤ 150 puntos (144.75 puntos es el ejemplo del curso; ver `05` §2.7). Esa excepción
+  vive en la capa de AI SCENARIOS y no modifica el Core.
+- La regla del 50 % se detecta intravela (primera vela de 30 min y validación de
+  liquidaciones de cierre); el criterio por velas cerradas es solo fallback degradado
+  (ver `05` §2.5).
+- Exceso y Poor High/Low son mutuamente excluyentes: 0 ticks es Poor, nunca exceso
+  (ver `05` §2.3 y §2.5).
 
 ## 2. Estructura del proyecto
 
@@ -149,6 +157,22 @@ decimales sin redondeo. Un fallo imprime barra, campo, valor original y valor ac
 (VA 70 %, demás parámetros iguales al original). Además, las 475 pruebas originales
 siguen en verde en la máquina del responsable:
 `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests`.
+
+**Pruebas de diagnóstico (solo registran y comparan; no cambian el original):**
+
+1. **P-18 (`TEST PH/PL`, 76 %):** casos con PH tocado solo, PL tocado solo, ambos
+   tocados y ninguno; con sesión RTH previa amplia (250–300 pts) y estrecha
+   (≤ 150 pts, umbral provisional de P-19; referencia 144.75 pts del curso). Registra
+   el estado de P-18 (`CUMPLIDO` / `PENDIENTE`), la aparición de P-19 y si se activa
+   la excepción de sesión previa estrecha. Compara original y AI SCENARIOS: toda
+   diferencia en el perfil 70 % se documenta como hallazgo; no se corrige el Core.
+2. **OTF y Fase de Mercado en 30 minutos durante rangos dentro del IB:** secuencias de
+   velas de 30 min que se mueven dentro del rango del IB (consolidación, inside bars,
+   rupturas fallidas que vuelven dentro del IB). Registra `OpeningType`,
+   `OtfDirection`/`OtfCount`, `Phase`, `BalanceHigh`/`BalanceLow` y `NormalVariation`.
+   Comprueba que original y AI SCENARIOS coinciden y documenta si el Core actual marca
+   OTF o fase de tendencia dentro del IB; ese comportamiento se documenta sin alterar
+   el Core.
 
 ### 4.3 Paridad del puente de datos
 
