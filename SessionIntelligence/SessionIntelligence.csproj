@@ -14,6 +14,12 @@
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 
+  <!-- Release only: normalize source and PDB paths so the published DLL has the same
+       SHA-256 on any machine and folder. Debug keeps local paths for local debugging. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DeterministicSourcePaths>true</DeterministicSourcePaths>
+  </PropertyGroup>
+
   <!--
     ATAS is installed in different folders depending on the build and the machine.
     The first one that has the indicator assembly wins, so a clone builds without

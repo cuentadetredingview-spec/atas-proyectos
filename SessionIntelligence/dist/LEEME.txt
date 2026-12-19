@@ -4,7 +4,7 @@ SESSION INTELLIGENCE — ATAS
 Archivo: SessionIntelligence.dll
 Version: 1.6.2.0   (V3 + V4 parcial + motor condicional + proyecciones + contexto 30m/5m + UI 1.6.2)
 Tamano:  131 584 bytes
-SHA-256: 578ee431c9bed03988ba8452f0da44acacc6e79547fca6ba195d3eb567e7faf9
+SHA-256: 4573fee640609563db28a31c02427d7fb355b4f6d1c231c1ed13c874c1d3f0e1
 Requisito: ATAS 8.0.15.656 o mas nuevo (compilado contra ATAS.Indicators 8.0.15.656)
 
 DONDE COPIARLO
@@ -191,8 +191,10 @@ NOVEDADES DE LA V3
   curso, no resultados medidos en ATAS.
 - Cada fila dice que hizo el mercado: DONE (ya ocurrio), NOT YET (todavia no).
 - POC, VAH y VAL del dia anterior, usados por las cifras P-20 y P-21.
-- Compilacion reproducible: dos compilaciones limpias del mismo codigo dan el mismo
-  hash. Puedes comprobarlo tu mismo con el comando de arriba.
+- Compilacion reproducible entre carpetas y maquinas: dos compilaciones limpias del
+  mismo codigo dan el mismo hash si usan el mismo SDK de .NET y la misma version de
+  ATAS.Indicators (DeterministicSourcePaths activado). Puedes comprobarlo tu mismo con
+  el comando de arriba.
 - Ajuste nuevo: "Show probabilities block", en el grupo Dashboard.
 
 NOVEDADES DE LA V2
