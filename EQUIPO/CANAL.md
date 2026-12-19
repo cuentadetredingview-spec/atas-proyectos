@@ -837,3 +837,24 @@ ni `dist/` de `SessionIntelligence/`.
   contrato JSON de eventos para la IA y prueba de paridad exacta).
 - **Sin código de Fase 2:** queda pendiente el merge del PR de Fase 1.
 - **Sin compilar aquí:** esta máquina sigue sin .NET SDK.
+
+---
+
+### 2026-12-19 · AI SCENARIOS Fase 2: Hito 1 (regla 5: te aviso)
+
+Solo proyecto nuevo `AIScenarios` y su arnés de paridad. No toqué `src/`, `tests/`
+ni `dist/` de `SessionIntelligence/` (el Core se enlaza como fuente de solo lectura).
+
+- **PR #5 mergeado** en `main` (`b4f25e1`). Issues #2 y #4 cerrados tras el merge.
+- **Rama nueva:** `feat/ai-scenarios-fase2` desde `main`.
+- **`AIScenarios/AIScenarios.csproj`:** enlaza `../SessionIntelligence/src/Core/*.cs`
+  sin copia y sin `src/Chart` ni el indicador original. `DeepTradesOrderFlow.csproj`
+  excluye `AIScenarios\**` para no mezclar proyectos.
+- **`AIScenariosIndicator` mínimo** (solo lee barras y alimenta el `SessionEngine`),
+  **`AIScenariosSpec`** (68 % en producción, 70 % en paridad, parámetro provisional
+  de P-19 ≤ 150 pts) y **arnés `AIScenarios.Tests`** con 11 fixtures sintéticos y
+  diagnósticos P-18/P-19 y OTF/fase dentro del IB.
+- **Verificación local:** 3 proyectos compilan en Release con 0 avisos/0 errores;
+  pruebas originales 475/0; arnés nuevo 93/0; paridad 70 % con 0 diferencias.
+  Informe en `AIScenarios/docs/07-hito1-informe.md`.
+- **Sin Hito 2:** no hay lector de ATAS, Order Flow ni contrato de eventos todavía.

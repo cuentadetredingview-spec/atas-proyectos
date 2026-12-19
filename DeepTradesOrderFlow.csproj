@@ -17,6 +17,10 @@
          generated files out of this build, or its AssemblyInfo collides with ours. -->
     <Compile Remove="SessionIntelligence\**" />
     <None Remove="SessionIntelligence\**" />
+    <!-- AIScenarios is its own indicator project inside this folder: keep its sources,
+         its tests and its generated files out of the root build. -->
+    <Compile Remove="AIScenarios\**" />
+    <None Remove="AIScenarios\**" />
     <Compile Remove="out\**;bin\**;obj\**" />
   </ItemGroup>
   <ItemGroup>
