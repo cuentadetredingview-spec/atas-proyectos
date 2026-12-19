@@ -813,3 +813,27 @@ documentación. Aviso por regla 5.
 **Sin comprobar:** el aspecto en pantalla de ATAS (no veo la pantalla): el panel
 compacto, el desplazamiento con la rueda y la limpieza visual de las cajas IB hay
 que mirarlos en el gráfico.
+
+---
+
+### 2026-12-19 · AI SCENARIOS Fase 1: corrección de docs/01 y decisiones (regla 5: te aviso)
+
+Solo documentación de AI SCENARIOS y la tabla de estados. No toqué `src/`, `tests/`
+ni `dist/` de `SessionIntelligence/`.
+
+- **Corregido `SessionIntelligence/docs/01-reglas-programables.md` (Issue #2):**
+  C-05, C-10 y R-10 dejan de aparecer como V4; R-10 queda V1 parcial (ruptura y
+  reingreso del OVN por cierre). P-10, P-11 y P-12 quedan pendientes: no existen sus
+  filas en `ProbabilityEngine`. P-09 se conserva como «45 % (estimado / pendiente de
+  Sesión 3 Parte 2)», no oficial.
+- **Decisiones del usuario para AI SCENARIOS:** Área de Valor 68 % configurable
+  (el original sigue en 70 %); Normal Variation con 3 filtros y exceso configurable
+  en ticks/puntos; inventario OVN por criterio combinado (D + rango 80–120/máx 130;
+  cierre cerca del extremo + perfil no D); definiciones de Poor/Weak High/Low, regla
+  del 50 % y Neutral Day (sin porcentajes oficiales todavía); order flow Bid/Ask/Delta
+  como métrica informativa sin filtros duros.
+- **Documentos nuevos en `AIScenarios/docs/`:** `05-material-pendiente.md` (resuelve
+  el Issue #4 y fija los parámetros) y `06-plan-fase2.md` (estructura del proyecto,
+  contrato JSON de eventos para la IA y prueba de paridad exacta).
+- **Sin código de Fase 2:** queda pendiente el merge del PR de Fase 1.
+- **Sin compilar aquí:** esta máquina sigue sin .NET SDK.

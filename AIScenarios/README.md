@@ -18,7 +18,8 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 | Fase 8 | Testing y validación | pendiente |
 
 **No hay código de AI SCENARIOS todavía.** La Fase 1 no modifica ningún archivo de
-`SessionIntelligence/`.
+`SessionIntelligence/` (solo se corrigió el documento de reglas por el Issue #2). El
+plan técnico de la Fase 2 está listo y espera la confirmación del merge del PR.
 
 ## Documentos de la Fase 1
 
@@ -26,6 +27,8 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 - [`docs/02-mapa-metodologia-codigo.md`](docs/02-mapa-metodologia-codigo.md) — correspondencia regla documentada ↔ función real, con contradicciones y huecos.
 - [`docs/03-integracion-atas.md`](docs/03-integracion-atas.md) — opciones de conexión con ATAS evaluadas y la decisión tomada.
 - [`docs/04-arquitectura-propuesta.md`](docs/04-arquitectura-propuesta.md) — arquitectura propuesta de AI SCENARIOS (motores, estados, eventos, interfaz).
+- [`docs/05-material-pendiente.md`](docs/05-material-pendiente.md) — material pendiente y parámetros confirmados (68 % de valor, P-09, Normal Variation, inventario OVN, Poor/Weak, regla del 50 %, Neutral Day, order flow).
+- [`docs/06-plan-fase2.md`](docs/06-plan-fase2.md) — plan técnico de la Fase 2: proyecto, capa de datos, contrato JSON de eventos para la IA y prueba de paridad exacta contra Session Intelligence.
 
 ## Reglas que no se rompen
 

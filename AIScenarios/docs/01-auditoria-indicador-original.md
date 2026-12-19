@@ -1,6 +1,10 @@
 # 01 — Auditoría del indicador original (Session Intelligence)
 
 **Auditado:** rama `main`, commit `c25e063`, DLL 1.6.2.0 (131 584 bytes).
+Actualizado el 2026-12-19 con las decisiones del responsable técnico: ver
+[`05-material-pendiente.md`](05-material-pendiente.md). La tabla de estados de
+`SessionIntelligence/docs/01-reglas-programables.md` se corrigió para mostrar solo lo
+que existe en el código (Issue #2).
 **Entorno de esta auditoría:** ATAS X instalado en `C:\Program Files\ATAS X`;
 `ATAS.Indicators.dll` 8.0.15.656 (según `SessionIntelligence/docs/03-datos-atas.md`);
 **en esta máquina no hay .NET SDK**, así que aquí no se pudo compilar ni ejecutar
@@ -87,13 +91,13 @@ original sin modificarlo. Ver opciones y decisión en `03-integracion-atas.md`.
 
 | Necesidad (metodología / prompt) | Estado en el original | Qué haría falta |
 |---|---|---|
-| Order Flow: bid/ask por nivel, delta, CVD, absorción, agotamiento, divergencias | `IndicatorCandle` trae `Bid`, `Ask`, `Delta`, y `GetAllPriceLevels()` trae `Ask`/`Bid` por precio, pero `ToSessionCandle`/`MapLevels` **solo pasan `Volume`** | Leer `Ask`/`Bid`/`Delta` en AI SCENARIOS con una capa de datos propia; footprint solo si la conexión lo permite |
+| Order Flow: bid/ask por nivel, delta, CVD, absorción, agotamiento, divergencias | `IndicatorCandle` trae `Bid`, `Ask`, `Delta`, y `GetAllPriceLevels()` trae `Ask`/`Bid` por precio, pero `ToSessionCandle`/`MapLevels` **solo pasan `Volume`** | Leer `Ask`/`Bid`/`Delta` en AI SCENARIOS con una capa de datos propia. El curso no da umbrales numéricos: se exponen métricas informativas o parámetros configurables, sin filtros duros (docs/05). Footprint 10m solo como apoyo visual |
 | Footprint por barra de 10 min | No existe | Capa propia de datos |
-| Exceso (mecha/brecha entre extremos de velas), Poor/Weak High/Low | Pendiente en el original (V5, R-12) | Detección propia en AI SCENARIOS (regla + umbral configurable) |
-| Aceptación / rechazo de nivel (tiempo y volumen fuera del nivel) | No existe; solo ruptura por cierre y reingreso del OVN | Regla propia documentada como interpretación |
+| Exceso (mecha/brecha entre extremos de velas), Poor/Weak High/Low | Pendiente en el original (V5, R-12) | Detección propia en AI SCENARIOS con definiciones confirmadas: exceso con umbral configurable en ticks/puntos; Poor con tolerancia 0–2 ticks; Weak a 0–2 ticks o estancamiento 1–2 pts / 1–3 h / 2–4 intentos (docs/05) |
+| Aceptación / rechazo de nivel (tiempo y volumen fuera del nivel) | No existe; solo ruptura por cierre y reingreso del OVN | El curso no fija umbrales numéricos: métricas informativas o parámetros configurables; no confirma escenarios hasta definir el umbral (docs/05) |
 | Migración del área de valor (valor previo vs. valor actual) | No existe (solo POC/VAH/VAL de hoy y de ayer) | Comparación propia de áreas de valor entre sesiones |
-| Neutral Day (C-10) | No existe | Regla pendiente de documentación |
-| HVN / LVN | No existe | Capa propia sobre volumen por precio |
+| Neutral Day (C-10) | No existe | Mecánica definida (testea/expande un extremo del IB, falla y cruza todo el IB hasta el extremo opuesto); porcentajes oficiales pendientes de Sesión 4 Parte 2 (docs/05) |
+| HVN / LVN | No existe | Capa propia sobre volumen por precio; el curso no da umbral, se expone como informativo/configurable (docs/05) |
 | Lista de velas de 30 min y 5 min | Son privadas del `SessionEngine`; el snapshot solo guarda el resultado | Reconstruir desde la misma fuente o ampliar la capa de datos de AI SCENARIOS |
 | Ruptura / test de ORB y de VAH/VAL | No hay evento ni estadística | Regla pendiente; no inventar |
 | Invalidación estructural (M-02) | Solo existe el estado `Invalidated` sin regla | Definir reglas de invalidación en el motor de escenarios |

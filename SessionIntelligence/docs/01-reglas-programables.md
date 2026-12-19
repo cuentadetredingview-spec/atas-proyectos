@@ -35,9 +35,9 @@ ver `02-ambiguedades.md`. El material base del curso está en
 | R-08 | POC y value area (70 %) del Overnight, con volumen por precio | V1 |
 | R-09 | POC / VAH / VAL del RTH (se rehace en cada barra nueva) | **V2** |
 | R-09b | POC / VAH / VAL del día anterior (perfil del día RTH cerrado) | **V3** |
-| R-10 | Rupturas, reingresos y aceptación fuera de rango | V4 |
+| R-10 | Rupturas, reingresos y aceptación fuera de rango | **V1 parcial** — solo ruptura/reingreso del OVN por cierre (`BrokeAbove/BelowOvernight`, `ReenteredOvernight`); aceptación fuera de rango y ruptura/test de IB/ORB no existen |
 | R-11 | Extensiones IB / OVN / ORB / measured move | V4 parcial (solo extensión del IB, T-01; OVN, ORB y measured move pendientes) |
-| R-12 | Poor high/low, weak high/low, excess | V5 |
+| R-12 | Poor high/low, weak high/low, excess | **pendiente** (no existe en este indicador; definiciones de AI SCENARIOS en `AIScenarios/docs/05-material-pendiente.md`) |
 | R-13 | Ruptura del OVN: una barra RTH cierra fuera de ONH/ONL. Queda marcada hasta el final del día | V1 |
 | R-14 | Reingreso al OVN: después de una ruptura, una barra cierra de vuelta dentro del rango | V1 |
 
@@ -57,15 +57,15 @@ ver `02-ambiguedades.md`. El material base del curso está en
 | ID | Regla | Estado |
 |---|---|---|
 | C-01 | Apertura dentro / encima / debajo del rango RTH anterior | V1 |
-| C-02 | Inventario OVN: balance (D) / desequilibrio alcista (P) / bajista (b), por distribución de volumen | V1 + AMB-04 |
+| C-02 | Inventario OVN: balance (D) / desequilibrio alcista (P) / bajista (b), por distribución de volumen | V1 + AMB-04 (umbrales provisionales propios, no del curso; el criterio confirmado para AI SCENARIOS está en `AIScenarios/docs/05-material-pendiente.md`) |
 | C-03 | Tipo de apertura: Open Drive / ORR / Open Auction (velas de 30 min) | V4 (umbrales en AMB-17) |
 | C-04 | Fase del mercado: balance / trend / undetermined (inside bar de 30 min = inicio de balance) | V4 (AMB-17) |
-| C-05 | Migración del área de valor | V4 |
+| C-05 | Migración del área de valor | **pendiente** (no existe código ni prueba; solo se guardan VA de ayer y de hoy) |
 | C-06 | Regla del 50 % (vela que devuelve ≥ 50 % de su recorrido) | V4 parcial (dentro de C-03; uso general en V5) |
 | C-07 | One Time Framing (secuencia de extremos de 30 min que no vulneran la vela anterior) | V4 (AMB-17) |
 | C-08 | Normal Variation Day (3 filtros) | V4 parcial: apertura direccional, IB dentro del máximo normal y exceso de apertura (umbral R-12 pendiente). Ver AMB-22 |
 | C-09 | Normal Day (rango del IB > 230 pts) | V4 (umbral configurable) |
-| C-10 | Neutral Day (expansión, fallo, reingreso, extremo opuesto) | V4 |
+| C-10 | Neutral Day (expansión, fallo, reingreso, extremo opuesto) | **pendiente** (no existe código ni prueba; mecánica definida para AI SCENARIOS en `AIScenarios/docs/05-material-pendiente.md`; porcentajes oficiales pendientes de Sesión 4 Parte 2) |
 
 ## E. Estadísticas del curso
 
@@ -83,10 +83,10 @@ empírico (V3) tenga muestras, se mostrarán por separado y nunca se mezclarán.
 | P-06 | Corrección del inventario | tras OVN desequilibrado | 75 % | **V3** |
 | P-07 | Open Drive | sesión RTH | 33 % | **V4** (con C-03) |
 | P-08 | Open Rejection Reverse | sesión RTH | 22 % | **V4** (con C-03) |
-| P-09 | Open Auction | sesión RTH | 45 % (estimado) | **V4** + AMB-05 (falta Sesión 3 Parte 2) |
-| P-10 | Trend Day | sesión completa | 4 % | V4 (necesita la fase, C-04) |
-| P-11 | Estructuras rotacionales | sesión completa | 96 % | V4 (necesita C-04) |
-| P-12 | Normal Variation Day | 3 filtros | 42 % promedio | V4 (necesita C-08) |
+| P-09 | Open Auction | sesión RTH | 45 % (estimado / pendiente de Sesión 3 Parte 2) | **V4** + AMB-05 — **no oficial**, valor estimado por complemento |
+| P-10 | Trend Day | sesión completa | 4 % | **pendiente** (no existe fila en `ProbabilityEngine`; falta clasificar el tipo de día al cierre) |
+| P-11 | Estructuras rotacionales | sesión completa | 96 % | **pendiente** (no existe fila en `ProbabilityEngine`; falta clasificar el tipo de día al cierre) |
+| P-12 | Normal Variation Day | 3 filtros | 42 % promedio | **pendiente** (solo existe `DayType.NormalVariation` con C-08 parcial; no hay fila P-12 en `ProbabilityEngine` ni se muestra como cifra) |
 | P-13 | Confianza del exceso de apertura para techo/suelo | — | 79 % | V5 (necesita el exceso, R-12) |
 | P-14 | Al menos un extremo OVN testeado en RTH | — | 97 % | **V3** |
 | P-15 | Extremo OVN contrario testeado | OVN en balance, 80–120 pts (máx. 130) | 28 % | **V3** |

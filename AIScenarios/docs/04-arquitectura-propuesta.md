@@ -1,6 +1,8 @@
 # 04 — Arquitectura propuesta de AI SCENARIOS
 
 Diseño para las fases 2 a 8. Es una propuesta técnica; no hay código todavía.
+Los parámetros confirmados están en [`05-material-pendiente.md`](05-material-pendiente.md)
+y el plan detallado de la Fase 2 en [`06-plan-fase2.md`](06-plan-fase2.md).
 
 ## 1. Principio
 
