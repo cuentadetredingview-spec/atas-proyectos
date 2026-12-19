@@ -110,10 +110,13 @@ Alternativa sin tocar carpetas: en la ventana de indicadores, botón **Add custo
 `ATAS.Indicators 8.0.15.656`) y Windows con .NET 10 (lo trae ATAS X).
 
 **Versión del archivo:** 1.6.2.0, 131 584 bytes.
-**SHA-256:** `578ee431c9bed03988ba8452f0da44acacc6e79547fca6ba195d3eb567e7faf9`
+**SHA-256:** `4573fee640609563db28a31c02427d7fb355b4f6d1c231c1ed13c874c1d3f0e1`
 
-La compilación es reproducible: dos compilaciones limpias del mismo código dan el
-mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false`).
+El SHA-256 publicado sirve para comprobar que la descarga de `dist/` llegó entera.
+La compilación es reproducible entre carpetas y máquinas: dos compilaciones limpias del
+mismo código, con el mismo SDK de .NET y la misma versión de `ATAS.Indicators`, dan el
+mismo SHA-256 (`IncludeSourceRevisionInInformationalVersion=false` y
+`DeterministicSourcePaths=true`).
 
 Si el archivo se descargó del navegador, Windows puede marcarlo: botón derecho →
 Propiedades → **Desbloquear**. Un DLL marcado no carga en ATAS.
