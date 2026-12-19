@@ -44,7 +44,9 @@ dotnet run -c Release --project /tmp/sitest
 4. Si la regla es una interpretación, documéntala en `docs/02-ambiguedades.md`.
 5. Si cambias el DLL de `dist/`: recompila, copia, y actualiza versión, tamaño y SHA-256
    en `SessionIntelligence/README.md` y `dist/LEEME.txt`. La compilación es
-   reproducible: si compilas dos veces el mismo código, el hash no cambia.
+   reproducible entre carpetas con el mismo SDK de .NET y la misma versión de
+   `ATAS.Indicators` (`DeterministicSourcePaths=true`): si compilas dos veces el mismo
+   código con ese entorno, el hash no cambia.
 6. Escribe tu entrada en `EQUIPO/CANAL.md` y sube el commit.
 
 No cambies varios temas en un commit. Un commit, un tema, un mensaje claro.
