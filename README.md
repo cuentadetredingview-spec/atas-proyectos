@@ -14,7 +14,7 @@ El informe de la última revisión local está en [`VERIFICACION.md`](VERIFICACI
 |---|---|---|
 | raíz | **Deep Trades** (order flow) | listo |
 | [`SessionIntelligence/`](SessionIntelligence/README.md) | **Session Intelligence** (sesiones, rangos y contexto para NQ / MNQ) | V3 |
-| [`AIScenarios/`](AIScenarios/README.md) | **AI SCENARIOS** (contexto, escenarios operativos y proyección de oportunidades; usa Session Intelligence sin modificarlo) | Fase 2: Hito 1 (base del proyecto y arnés de paridad) |
+| [`AIScenarios/`](AIScenarios/README.md) | **AI SCENARIOS** (contexto, escenarios operativos y proyección de oportunidades; usa Session Intelligence sin modificarlo) | Fase 2: Hitos 1–2 (base, arnés de paridad y capa de datos) |
 
 ## Canal del equipo
 

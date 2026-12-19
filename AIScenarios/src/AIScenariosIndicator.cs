@@ -1,28 +1,37 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
-using ATAS.Indicators;
 using AIScenarios.Diagnostics;
+using AIScenarios.Market;
+using ATAS.Indicators;
 using SessionIntelligence.Core;
 using Utils.Common.Logging;
 
 namespace AIScenarios;
 
 /// <summary>
-/// AI SCENARIOS indicator (Hito 1 skeleton). It reads chart bars, feeds the
-/// SessionEngine linked from SessionIntelligence/src/Core and keeps the last
-/// snapshot. No dashboard, drawing, scenarios or AI calls yet.
+/// AI SCENARIOS indicator (Hito 2: data layer + diagnostic dump). It reads chart
+/// bars through AtasCandleReader, feeds the linked SessionEngine with
+/// SessionCandleFactory and keeps the separate OrderFlowBar and DataQuality
+/// report. With DebugMode on, it writes one diagnostic line per bar. No
+/// dashboard, drawing, scenarios or AI calls yet.
 /// </summary>
 [DisplayName("AI SCENARIOS")]
 [Category(IndicatorCategories.ClustersProfilesLevels)]
 [Description("Contexto, escenarios operativos y proyección de oportunidades para NQ / MNQ. Usa el Core de Session Intelligence como código de solo lectura.")]
 public class AIScenariosIndicator : Indicator
 {
+	private readonly AtasCandleReader _reader;
+
 	private SessionEngine? _engine;
 	private SessionSnapshot _snapshot = new();
+	private OrderFlowBar? _orderFlow;
+	private DataQualityReport _quality = DataQualityReport.Empty;
 	private int _debugBar = -1;
 
 	public AIScenariosIndicator()
 	{
+		_reader = new AtasCandleReader(new AtasCandleSource(index => GetCandle(index), () => CurrentBar));
+
 		((ValueDataSeries)DataSeries[0]).VisualType = VisualMode.Hide;
 		DataSeries[0].IsHidden = true;
 
@@ -51,10 +60,18 @@ public class AIScenariosIndicator : Indicator
 	/// <summary>Last snapshot of the linked Core. Read-only, for diagnostics.</summary>
 	public SessionSnapshot Snapshot => _snapshot;
 
+	/// <summary>Order flow of the last bar, kept apart from the Core.</summary>
+	public OrderFlowBar? OrderFlow => _orderFlow;
+
+	/// <summary>Data quality of the last bar.</summary>
+	public DataQualityReport Quality => _quality;
+
 	protected override void OnInitialize()
 	{
 		_engine = null;
 		_snapshot = new SessionSnapshot();
+		_orderFlow = null;
+		_quality = DataQualityReport.Empty;
 		_debugBar = -1;
 	}
 
@@ -75,7 +92,7 @@ public class AIScenariosIndicator : Indicator
 		if (engine is null)
 			return;
 
-		if (!TryReadCandle(bar, out var candle) || candle is null)
+		if (!_reader.TryRead(bar, out var rawBar) || rawBar is null)
 		{
 			_engine = null;
 
@@ -84,8 +101,10 @@ public class AIScenariosIndicator : Indicator
 
 		try
 		{
-			engine.Apply(ToSessionCandle(candle), bar);
+			engine.Apply(SessionCandleFactory.From(rawBar), bar);
 			_snapshot = engine.Snapshot();
+			_orderFlow = OrderFlowBar.From(rawBar);
+			_quality = DataQuality.Evaluate(_snapshot, _orderFlow);
 			WriteDiagnostic(bar);
 		}
 		catch (ArgumentOutOfRangeException)
@@ -103,18 +122,20 @@ public class AIScenariosIndicator : Indicator
 	{
 		_engine = null;
 		_snapshot = new SessionSnapshot();
+		_orderFlow = null;
+		_quality = DataQualityReport.Empty;
 		_debugBar = -1;
 
 		var engine = new SessionEngine(BuildSpec());
 
 		for (var index = 0; index < bar; index++)
 		{
-			if (!TryReadCandle(index, out var previous) || previous is null)
+			if (!_reader.TryRead(index, out var previous) || previous is null)
 				continue;
 
 			try
 			{
-				engine.Apply(ToSessionCandle(previous), index);
+				engine.Apply(SessionCandleFactory.From(previous), index);
 			}
 			catch (ArgumentOutOfRangeException)
 			{
@@ -151,52 +172,6 @@ public class AIScenariosIndicator : Indicator
 			// A read-only disk or a bad path must never stop the indicator.
 			this.LogInfo("[AI SCENARIOS] diagnostic dump file error: {0}", error.Message);
 		}
-	}
-
-	/// <summary>A bar that is missing, empty or outside the chart is skipped.</summary>
-	private bool TryReadCandle(int index, out IndicatorCandle? candle)
-	{
-		candle = null;
-
-		if (index < 0 || index >= CurrentBar)
-			return false;
-
-		try
-		{
-			candle = GetCandle(index);
-		}
-		catch (Exception)
-		{
-			return false;
-		}
-
-		return candle is not null && candle.Time != default;
-	}
-
-	/// <summary>Same mapping as the original indicator (ToSessionCandle + MapLevels).</summary>
-	private static SessionCandle ToSessionCandle(IndicatorCandle candle) =>
-		new(
-			candle.Time,
-			candle.Open,
-			candle.High,
-			candle.Low,
-			candle.Close,
-			candle.Volume,
-			() => MapLevels(candle));
-
-	private static IReadOnlyList<PriceLevelVolume> MapLevels(IndicatorCandle candle)
-	{
-		var levels = new List<PriceLevelVolume>();
-
-		foreach (var level in candle.GetAllPriceLevels())
-		{
-			if (level.Price <= 0m || level.Volume <= 0m)
-				continue;
-
-			levels.Add(new PriceLevelVolume(level.Price, level.Volume));
-		}
-
-		return levels;
 	}
 
 	private SessionSpec BuildSpec() =>

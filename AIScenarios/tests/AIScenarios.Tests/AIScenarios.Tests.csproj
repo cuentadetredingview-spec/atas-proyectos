@@ -14,5 +14,8 @@
     <Compile Include="..\..\..\SessionIntelligence\src\Core\**\*.cs" LinkBase="Core" />
     <Compile Include="..\..\src\AIScenariosSpec.cs" Link="AIScenariosSpec.cs" />
     <Compile Include="..\..\src\Diagnostics\*.cs" LinkBase="Diagnostics" />
+    <!-- ATAS-free data layer. The ATAS adapter lives in src/Market/Atas and is
+         compiled only by the indicator project. -->
+    <Compile Include="..\..\src\Market\*.cs" LinkBase="Market" />
   </ItemGroup>
 </Project>

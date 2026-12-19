@@ -41,6 +41,10 @@ internal static class Program
 		DiagnosticModeChecks();
 
 		Console.WriteLine();
+		Console.WriteLine("== Market data layer: reader, candle factory, order flow and quality ==");
+		MarketDataChecks.Run();
+
+		Console.WriteLine();
 		Console.WriteLine($"passed: {_passed}, failed: {_failed}");
 
 		return _failed == 0 ? 0 : 1;
@@ -225,7 +229,7 @@ internal static class Program
 		return targets;
 	}
 
-	private static List<string> SnapshotDiffs(SessionSnapshot original, SessionSnapshot current)
+	internal static List<string> SnapshotDiffs(SessionSnapshot original, SessionSnapshot current)
 	{
 		var diffs = new List<string>();
 
@@ -790,7 +794,7 @@ internal static class Program
 			Console.WriteLine($"     ... {diffs.Count - 10} more differences");
 	}
 
-	private static void Check(string name, bool condition)
+	internal static void Check(string name, bool condition)
 	{
 		if (condition)
 		{

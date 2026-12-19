@@ -877,3 +877,32 @@ Solo `AIScenarios/`. No toqué `src/`, `tests/` ni `dist/` de `SessionIntelligen
   0 avisos; pruebas originales 475/0; arnés nuevo 107/0 (14 comprobaciones nuevas).
 - **Pendiente:** probar el volcado en ATAS con un gráfico real; lector de ATAS con
   Order Flow y contrato de eventos JSON. Documento: `AIScenarios/docs/08-hito2-diagnostico-atas.md`.
+
+---
+
+### 2026-12-19 · AI SCENARIOS Fase 2: Hito 2, capa de datos (regla 5: te aviso)
+
+Solo `AIScenarios` y su arnés de pruebas. No toqué `SessionIntelligence/src`,
+`tests` ni `dist`.
+
+- **Capa de datos nueva en `AIScenarios/src/Market/`:** `RawBar`/`RawPriceLevel`,
+  `ICandleSource`, `AtasCandleReader`, `SessionCandleFactory`, `OrderFlowBar` y
+  `DataQuality`. El adaptador de ATAS vive en `Market/Atas/AtasCandleSource.cs`.
+- **`SessionCandleFactory`** mantiene el mapeo idéntico al original y no pasa
+  `Bid`/`Ask`/`Delta` al Core. **`OrderFlowBar`** guarda `Bid`/`Ask`/`Delta` y
+  `Ask`/`Bid` por precio en una capa aparte; si todo llega en cero queda no
+  disponible. **`DataQuality`** expone banderas `NO_DATA`, `SESSIONS_INVALID`,
+  `TIMEFRAME_TOO_LARGE`, `STALE_BAR`, `NO_VOLUME_PROFILE` y `NO_ORDER_FLOW`.
+- **Integración:** la rama ya tenía el commit `b5d7737` (modo diagnóstico). Se
+  conservaron `DiagnosticDump`, `DiagnosticDumpWriter`, `DebugMode` y sus 14
+  comprobaciones, y se unieron con la capa de datos en el indicador.
+- **Indicador:** usa la capa de datos y expone `Snapshot`, `OrderFlow` y `Quality`
+  en solo lectura. Sin dibujo ni motores todavía.
+- **Pruebas nuevas:** `MarketDataChecks.cs` con fixtures sintéticos (lector, fábrica,
+  Order Flow con `Bid=120`/`Ask=150`/`Delta=30`, calidad y aislamiento del Core).
+  Arnés completo: 146/0 (93 del Hito 1 + 14 del modo diagnóstico + 39 nuevos).
+  Pruebas originales: 475/0. `AIScenarios`, el proyecto raíz y
+  `SessionIntelligence` compilan en Release con 0 avisos y 0 errores.
+- **Informe:** `AIScenarios/docs/09-hito2-capa-datos.md` (capa de datos) y
+  `AIScenarios/docs/08-hito2-diagnostico-atas.md` (modo diagnóstico).
+- **Sin Hito 3:** no hay `ParitySnapshotWriter`, contrato de eventos ni motores.
