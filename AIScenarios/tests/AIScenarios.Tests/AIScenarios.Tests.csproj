@@ -13,5 +13,6 @@
          on any machine with the .NET SDK. -->
     <Compile Include="..\..\..\SessionIntelligence\src\Core\**\*.cs" LinkBase="Core" />
     <Compile Include="..\..\src\AIScenariosSpec.cs" Link="AIScenariosSpec.cs" />
+    <Compile Include="..\..\src\Diagnostics\*.cs" LinkBase="Diagnostics" />
   </ItemGroup>
 </Project>

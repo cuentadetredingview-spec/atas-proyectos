@@ -858,3 +858,22 @@ ni `dist/` de `SessionIntelligence/` (el Core se enlaza como fuente de solo lect
   pruebas originales 475/0; arnés nuevo 93/0; paridad 70 % con 0 diferencias.
   Informe en `AIScenarios/docs/07-hito1-informe.md`.
 - **Sin Hito 2:** no hay lector de ATAS, Order Flow ni contrato de eventos todavía.
+
+---
+
+### 2026-12-19 · AI SCENARIOS Fase 2: PR #6 y Hito 2 (modo diagnóstico) (regla 5: te aviso)
+
+Solo `AIScenarios/`. No toqué `src/`, `tests/` ni `dist/` de `SessionIntelligence/`.
+
+- **PR #6 abierto:** `feat/ai-scenarios-fase2` → `main` (Hito 1; ver
+  `AIScenarios/docs/07-hito1-informe.md`).
+- **Hito 2 iniciado:** `DiagnosticDump` y `DiagnosticDumpWriter` en
+  `AIScenarios/src/Diagnostics/`. `AIScenariosIndicator` tiene `DebugMode` (apagado
+  por defecto) y `DiagnosticDumpPath` (vacío = `%TEMP%\ai-scenarios-diagnostic.log`).
+  Con `DebugMode` activado escribe una línea por barra con hora NY, niveles clave y
+  contexto al registro de ATAS (`[AI SCENARIOS]`) y al archivo, para comparar con el
+  panel de Session Intelligence en la misma hora NY.
+- **Verificación local:** 4 proyectos compilan en Release y Debug con 0 errores y
+  0 avisos; pruebas originales 475/0; arnés nuevo 107/0 (14 comprobaciones nuevas).
+- **Pendiente:** probar el volcado en ATAS con un gráfico real; lector de ATAS con
+  Order Flow y contrato de eventos JSON. Documento: `AIScenarios/docs/08-hito2-diagnostico-atas.md`.

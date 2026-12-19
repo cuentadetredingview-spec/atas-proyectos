@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using ATAS.Indicators;
+using AIScenarios.Diagnostics;
 using SessionIntelligence.Core;
+using Utils.Common.Logging;
 
 namespace AIScenarios;
 
@@ -17,6 +19,7 @@ public class AIScenariosIndicator : Indicator
 {
 	private SessionEngine? _engine;
 	private SessionSnapshot _snapshot = new();
+	private int _debugBar = -1;
 
 	public AIScenariosIndicator()
 	{
@@ -37,6 +40,14 @@ public class AIScenariosIndicator : Indicator
 	[Display(Name = "Porcentaje de área de valor", GroupName = "Perfil", Order = 10)]
 	public int ProfileValueAreaPercent { get; set; } = AIScenariosSpec.DefaultValueAreaPercent;
 
+	// -------------------------------------------------------------- diagnóstico
+
+	[Display(Name = "Modo diagnóstico (una línea por barra)", GroupName = "Diagnóstico", Order = 10)]
+	public bool DebugMode { get; set; }
+
+	[Display(Name = "Ruta del volcado diagnóstico (vacío = archivo temporal)", GroupName = "Diagnóstico", Order = 20)]
+	public string DiagnosticDumpPath { get; set; } = string.Empty;
+
 	/// <summary>Last snapshot of the linked Core. Read-only, for diagnostics.</summary>
 	public SessionSnapshot Snapshot => _snapshot;
 
@@ -44,6 +55,7 @@ public class AIScenariosIndicator : Indicator
 	{
 		_engine = null;
 		_snapshot = new SessionSnapshot();
+		_debugBar = -1;
 	}
 
 	protected override void OnCalculate(int bar, decimal value)
@@ -74,6 +86,7 @@ public class AIScenariosIndicator : Indicator
 		{
 			engine.Apply(ToSessionCandle(candle), bar);
 			_snapshot = engine.Snapshot();
+			WriteDiagnostic(bar);
 		}
 		catch (ArgumentOutOfRangeException)
 		{
@@ -90,6 +103,7 @@ public class AIScenariosIndicator : Indicator
 	{
 		_engine = null;
 		_snapshot = new SessionSnapshot();
+		_debugBar = -1;
 
 		var engine = new SessionEngine(BuildSpec());
 
@@ -111,6 +125,32 @@ public class AIScenariosIndicator : Indicator
 		_engine = engine;
 
 		return true;
+	}
+
+	/// <summary>
+	/// Hito 2 debug mode: one line per new bar with the New York time and the key
+	/// levels. It goes to the ATAS log and to a plain text file so the user can
+	/// compare it with the Session Intelligence panel at the same NY time.
+	/// </summary>
+	private void WriteDiagnostic(int bar)
+	{
+		if (!DebugMode || bar == _debugBar)
+			return;
+
+		_debugBar = bar;
+
+		var line = DiagnosticDump.Describe(_snapshot, bar);
+		this.LogInfo("[AI SCENARIOS] {0}", line);
+
+		try
+		{
+			DiagnosticDumpWriter.Append(DiagnosticDumpWriter.ResolvePath(DiagnosticDumpPath), line);
+		}
+		catch (Exception error)
+		{
+			// A read-only disk or a bad path must never stop the indicator.
+			this.LogInfo("[AI SCENARIOS] diagnostic dump file error: {0}", error.Message);
+		}
 	}
 
 	/// <summary>A bar that is missing, empty or outside the chart is skipped.</summary>

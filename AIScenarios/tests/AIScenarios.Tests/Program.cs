@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Globalization;
 using System.Reflection;
+using AIScenarios.Diagnostics;
 using SessionIntelligence.Core;
 
 namespace AIScenarios.Tests;
@@ -34,6 +35,10 @@ internal static class Program
 		Console.WriteLine();
 		Console.WriteLine("== Diagnostic OTF and Market Phase inside the IB ==");
 		OtfAndPhaseInsideIbDiagnostics();
+
+		Console.WriteLine();
+		Console.WriteLine("== Diagnostic mode (one line per bar for the ATAS dump) ==");
+		DiagnosticModeChecks();
 
 		Console.WriteLine();
 		Console.WriteLine($"passed: {_passed}, failed: {_failed}");
@@ -499,6 +504,114 @@ internal static class Program
 			+ $" RTH.High={N(failedOriginal.Rth.High)} IB.High={N(failedOriginal.InitialBalance.High)}"
 			+ $" NormalVariation={failedOriginal.NormalVariation} DayType={failedOriginal.DayType}");
 	}
+
+	// -------------------------------------------------------- diagnostic dump
+
+	private static void DiagnosticModeChecks()
+	{
+		var fixture = P18Fixture(false, TouchMode.Both);
+		var snapshot = LastSnapshot(SessionSpec.Default, fixture);
+		var bar = fixture.Bars.Count - 1;
+		var line = DiagnosticDump.Describe(snapshot, bar);
+
+		Console.WriteLine($"     [diagnostic dump] {line}");
+
+		Check("diagnostic dump: one single line", line.Length > 0 && !line.Contains('\n') && !line.Contains('\r'));
+		Check("diagnostic dump: starts with bar and NY time",
+			line.StartsWith(
+				$"bar {bar} | NY {snapshot.NewYorkTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)} | ",
+				StringComparison.Ordinal));
+		Check("diagnostic dump: repeats the same snapshot with the same text",
+			DiagnosticDump.Describe(snapshot, bar) == line);
+		Check("diagnostic dump: includes bar size, session and close",
+			HasField(line, $"bar size {snapshot.BarMinutes} min")
+			&& HasField(line, $"session {snapshot.PhaseLabel}")
+			&& HasField(line, $"close {Px(snapshot.LastClose)}"));
+		Check("diagnostic dump: includes previous range levels",
+			HasField(line, $"PH {Px(snapshot.PreviousRth.IsFormed ? snapshot.PreviousRth.High : (decimal?)null)}")
+			&& HasField(line, $"PL {Px(snapshot.PreviousRth.IsFormed ? snapshot.PreviousRth.Low : (decimal?)null)}")
+			&& HasField(line, $"PC {Px(snapshot.PreviousClose)}"));
+		Check("diagnostic dump: includes overnight and IB levels",
+			HasField(line, $"ONH {Px(snapshot.Overnight.IsFormed ? snapshot.Overnight.High : (decimal?)null)}")
+			&& HasField(line, $"ONL {Px(snapshot.Overnight.IsFormed ? snapshot.Overnight.Low : (decimal?)null)}")
+			&& HasField(line, $"IBH {Px(snapshot.InitialBalance.IsFormed ? snapshot.InitialBalance.High : (decimal?)null)}")
+			&& HasField(line, $"IBL {Px(snapshot.InitialBalance.IsFormed ? snapshot.InitialBalance.Low : (decimal?)null)}")
+			&& HasField(line, $"ORBH {Px(snapshot.OpeningRange.IsFormed ? snapshot.OpeningRange.High : (decimal?)null)}")
+			&& HasField(line, $"ORBL {Px(snapshot.OpeningRange.IsFormed ? snapshot.OpeningRange.Low : (decimal?)null)}"));
+		Check("diagnostic dump: includes profile, RTH profile and gap levels",
+			HasField(line, $"POC {Px(snapshot.Poc)}")
+			&& HasField(line, $"VAH {Px(snapshot.ValueAreaHigh)}")
+			&& HasField(line, $"VAL {Px(snapshot.ValueAreaLow)}")
+			&& HasField(line, $"RTHPOC {Px(snapshot.RthPoc)}")
+			&& HasField(line, $"RTHVAH {Px(snapshot.RthValueAreaHigh)}")
+			&& HasField(line, $"RTHVAL {Px(snapshot.RthValueAreaLow)}")
+			&& HasField(line, $"half gap {Px(snapshot.Gap.IsValid ? snapshot.Gap.HalfGap : (decimal?)null)}"));
+		Check("diagnostic dump: includes context, OTF, phase and day type",
+			HasField(line, $"opening location {snapshot.Opening}")
+			&& HasField(line, $"opening type {snapshot.OpeningType}")
+			&& HasField(line, $"OTF {snapshot.OtfDirection} x{snapshot.OtfCount}")
+			&& HasField(line, $"market phase {snapshot.MarketPhase}")
+			&& HasField(line, $"day type {snapshot.DayType}")
+			&& HasField(line, $"normal variation {(snapshot.NormalVariation ? "yes" : "no")}")
+			&& HasField(line, $"context reliable {(snapshot.OpeningContextReliable ? "yes" : "no")}")
+			&& HasField(line, $"sessions valid {(snapshot.SessionsValid ? "yes" : "no")}"));
+
+		var otfFixture = InsideIbOtfFixture();
+		var otfStep = SnapshotAt(SessionSpec.Default, otfFixture, 5);
+		var otfLine = DiagnosticDump.Describe(otfStep, 4);
+		Check("diagnostic dump: OTF inside IB shows TrendUp and OTF Up x2",
+			HasField(otfLine, "opening type OpenDriveUp")
+			&& HasField(otfLine, "market phase TrendUp")
+			&& HasField(otfLine, "OTF Up x2"));
+
+		var emptyLine = DiagnosticDump.Describe(new SessionSnapshot(), 0);
+		Check("diagnostic dump: missing data prints '-' and never invents levels",
+			HasField(emptyLine, "ONH -") && HasField(emptyLine, "ONL -")
+			&& HasField(emptyLine, "IBH -") && HasField(emptyLine, "IBL -")
+			&& HasField(emptyLine, "PH -") && HasField(emptyLine, "PL -") && HasField(emptyLine, "PC -")
+			&& HasField(emptyLine, "POC -") && HasField(emptyLine, "VAH -") && HasField(emptyLine, "VAL -")
+			&& HasField(emptyLine, "gap -") && HasField(emptyLine, "half gap -")
+			&& HasField(emptyLine, "balance -"));
+
+		var tempDir = Path.Combine(Path.GetTempPath(), "ai-scenarios-tests-" + Guid.NewGuid().ToString("N"));
+		var dumpPath = Path.Combine(tempDir, "nested", "dump.log");
+
+		try
+		{
+			DiagnosticDumpWriter.Append(dumpPath, "first line");
+			DiagnosticDumpWriter.Append(dumpPath, line);
+
+			var bytes = File.ReadAllBytes(dumpPath);
+			var written = File.ReadAllLines(dumpPath);
+
+			Check("diagnostic writer: appends one line per bar and creates the folder",
+				Directory.Exists(Path.GetDirectoryName(dumpPath))
+				&& written.Length == 2
+				&& written[0] == "first line"
+				&& written[1] == line);
+			Check("diagnostic writer: file is UTF-8 without BOM",
+				!(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF));
+			Check("diagnostic writer: empty path resolves to the temp folder",
+				DiagnosticDumpWriter.ResolvePath("") == Path.Combine(Path.GetTempPath(), DiagnosticDumpWriter.DefaultFileName)
+				&& DiagnosticDumpWriter.ResolvePath("   ") == Path.Combine(Path.GetTempPath(), DiagnosticDumpWriter.DefaultFileName));
+			Check("diagnostic writer: configured path is trimmed and kept",
+				DiagnosticDumpWriter.ResolvePath("  C:\\temp\\ai-scenarios.log  ") == "C:\\temp\\ai-scenarios.log");
+		}
+		finally
+		{
+			if (Directory.Exists(tempDir))
+				Directory.Delete(tempDir, recursive: true);
+		}
+	}
+
+	private static bool HasField(string line, string field) =>
+		line.Split(new[] { " | " }, StringSplitOptions.None).Contains(field, StringComparer.Ordinal);
+
+	private static string Px(decimal? value) =>
+		value.HasValue ? value.Value.ToString("0.00", CultureInfo.InvariantCulture) : "-";
+
+	private static string Px(decimal value) =>
+		value.ToString("0.00", CultureInfo.InvariantCulture);
 
 	// ---------------------------------------------------------------- fixtures
 

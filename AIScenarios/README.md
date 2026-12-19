@@ -9,7 +9,7 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 | Fase | Contenido | Estado |
 |---|---|---|
 | Fase 1 | Research & code audit: indicador original, metodología, API de ATAS, arquitectura | **hecho (solo documentación)** |
-| Fase 2 | Data integration: puente de datos verificado contra el indicador original | **Hito 1 hecho** (proyecto, Core enlazado, spec y arnés de paridad; ver `docs/07-hito1-informe.md`) |
+| Fase 2 | Data integration: puente de datos verificado contra el indicador original | **Hito 1 hecho** (ver `docs/07-hito1-informe.md`); **Hito 2 iniciado**: modo diagnóstico (ver `docs/08-hito2-diagnostico-atas.md`) |
 | Fase 3 | Context engine determinista | pendiente |
 | Fase 4 | Scenario engine: familias, estados, invalidaciones | pendiente |
 | Fase 5 | Entry projection: zonas (nivel A) y setups completos (nivel B) | pendiente |
@@ -18,10 +18,30 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 | Fase 8 | Testing y validación | pendiente |
 
 **Hito 1 de Fase 2 hecho:** existen `AIScenarios.csproj`, `AIScenariosIndicator`
-mínimo, `AIScenariosSpec` (68 % en producción, 70 % en paridad) y el arnés inicial
-de paridad con diagnósticos de P-18/P-19 y OTF/fase dentro del IB. No hay todavía
-capa de datos de ATAS, Order Flow ni contrato de eventos (Hito 2, no iniciado).
-`SessionIntelligence/src`, `tests` y `dist` siguen sin cambios.
+mínimo, `AIScenariosSpec` (68 % en producción, 70 % en paridad) y el arnés de
+paridad con diagnósticos de P-18/P-19 y OTF/fase dentro del IB.
+
+**Hito 2 iniciado (modo diagnóstico):** el indicador tiene un ajuste
+`DebugMode` (por defecto apagado) y una ruta de volcado. Con el modo activado
+escribe una línea por barra con la hora NY y los niveles clave (`DiagnosticDump`)
+en el registro de ATAS y en un archivo de texto (`DiagnosticDumpWriter`), para
+comparar con el panel de Session Intelligence. Ver
+[`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md).
+Faltan el lector de ATAS con Order Flow, el contrato de eventos JSON y la prueba
+con un gráfico real. `SessionIntelligence/src`, `tests` y `dist` siguen sin cambios.
+
+## Compilar y probar
+
+```bash
+dotnet build AIScenarios/AIScenarios.csproj -c Release
+dotnet run --project AIScenarios/tests/AIScenarios.Tests
+```
+
+`AIScenarios.Tests` es un ejecutable de consola, no un proyecto de VSTest:
+**`dotnet test` no ejecuta las comprobaciones**. El comando real es
+`dotnet run --project AIScenarios/tests/AIScenarios.Tests`; código de salida 1 =
+alguna comprobación falló. Si el `.exe` queda bloqueado por Control de
+Aplicaciones, ejecutar el DLL: `dotnet AIScenarios/tests/AIScenarios.Tests/bin/Release/net10.0/AIScenarios.Tests.dll`.
 
 ## Documentos de la Fase 1
 
@@ -32,6 +52,7 @@ capa de datos de ATAS, Order Flow ni contrato de eventos (Hito 2, no iniciado).
 - [`docs/05-material-pendiente.md`](docs/05-material-pendiente.md) — material pendiente y parámetros confirmados (68 % de valor, P-09, Normal Variation, inventario OVN, Poor/Weak, regla del 50 %, Neutral Day, order flow).
 - [`docs/06-plan-fase2.md`](docs/06-plan-fase2.md) — plan técnico de la Fase 2: proyecto, capa de datos, contrato JSON de eventos para la IA y prueba de paridad exacta contra Session Intelligence.
 - [`docs/07-hito1-informe.md`](docs/07-hito1-informe.md) — informe del Hito 1: estructura, enlace de solo lectura al Core, spec 68/70, arnés de paridad y diagnósticos P-18/P-19 y OTF/fase dentro del IB.
+- [`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md) — Hito 2: modo diagnóstico para el volcado real en ATAS (ajustes, formato de línea, comparación con el panel y comprobaciones).
 
 ## Reglas que no se rompen
 
