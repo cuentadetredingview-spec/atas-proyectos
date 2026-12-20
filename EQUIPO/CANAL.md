@@ -837,3 +837,152 @@ ni `dist/` de `SessionIntelligence/`.
   contrato JSON de eventos para la IA y prueba de paridad exacta).
 - **Sin código de Fase 2:** queda pendiente el merge del PR de Fase 1.
 - **Sin compilar aquí:** esta máquina sigue sin .NET SDK.
+
+---
+
+### 2026-12-19 · AI SCENARIOS Fase 2: Hito 1 (regla 5: te aviso)
+
+Solo proyecto nuevo `AIScenarios` y su arnés de paridad. No toqué `src/`, `tests/`
+ni `dist/` de `SessionIntelligence/` (el Core se enlaza como fuente de solo lectura).
+
+- **PR #5 mergeado** en `main` (`b4f25e1`). Issues #2 y #4 cerrados tras el merge.
+- **Rama nueva:** `feat/ai-scenarios-fase2` desde `main`.
+- **`AIScenarios/AIScenarios.csproj`:** enlaza `../SessionIntelligence/src/Core/*.cs`
+  sin copia y sin `src/Chart` ni el indicador original. `DeepTradesOrderFlow.csproj`
+  excluye `AIScenarios\**` para no mezclar proyectos.
+- **`AIScenariosIndicator` mínimo** (solo lee barras y alimenta el `SessionEngine`),
+  **`AIScenariosSpec`** (68 % en producción, 70 % en paridad, parámetro provisional
+  de P-19 ≤ 150 pts) y **arnés `AIScenarios.Tests`** con 11 fixtures sintéticos y
+  diagnósticos P-18/P-19 y OTF/fase dentro del IB.
+- **Verificación local:** 3 proyectos compilan en Release con 0 avisos/0 errores;
+  pruebas originales 475/0; arnés nuevo 93/0; paridad 70 % con 0 diferencias.
+  Informe en `AIScenarios/docs/07-hito1-informe.md`.
+- **Sin Hito 2:** no hay lector de ATAS, Order Flow ni contrato de eventos todavía.
+
+---
+
+### 2026-12-19 · AI SCENARIOS Fase 2: PR #6 y Hito 2 (modo diagnóstico) (regla 5: te aviso)
+
+Solo `AIScenarios/`. No toqué `src/`, `tests/` ni `dist/` de `SessionIntelligence/`.
+
+- **PR #6 abierto:** `feat/ai-scenarios-fase2` → `main` (Hito 1; ver
+  `AIScenarios/docs/07-hito1-informe.md`).
+- **Hito 2 iniciado:** `DiagnosticDump` y `DiagnosticDumpWriter` en
+  `AIScenarios/src/Diagnostics/`. `AIScenariosIndicator` tiene `DebugMode` (apagado
+  por defecto) y `DiagnosticDumpPath` (vacío = `%TEMP%\ai-scenarios-diagnostic.log`).
+  Con `DebugMode` activado escribe una línea por barra con hora NY, niveles clave y
+  contexto al registro de ATAS (`[AI SCENARIOS]`) y al archivo, para comparar con el
+  panel de Session Intelligence en la misma hora NY.
+- **Verificación local:** 4 proyectos compilan en Release y Debug con 0 errores y
+  0 avisos; pruebas originales 475/0; arnés nuevo 107/0 (14 comprobaciones nuevas).
+- **Pendiente:** probar el volcado en ATAS con un gráfico real; lector de ATAS con
+  Order Flow y contrato de eventos JSON. Documento: `AIScenarios/docs/08-hito2-diagnostico-atas.md`.
+
+---
+
+### 2026-12-19 · AI SCENARIOS Fase 2: Hito 2, capa de datos (regla 5: te aviso)
+
+Solo `AIScenarios` y su arnés de pruebas. No toqué `SessionIntelligence/src`,
+`tests` ni `dist`.
+
+- **Capa de datos nueva en `AIScenarios/src/Market/`:** `RawBar`/`RawPriceLevel`,
+  `ICandleSource`, `AtasCandleReader`, `SessionCandleFactory`, `OrderFlowBar` y
+  `DataQuality`. El adaptador de ATAS vive en `Market/Atas/AtasCandleSource.cs`.
+- **`SessionCandleFactory`** mantiene el mapeo idéntico al original y no pasa
+  `Bid`/`Ask`/`Delta` al Core. **`OrderFlowBar`** guarda `Bid`/`Ask`/`Delta` y
+  `Ask`/`Bid` por precio en una capa aparte; si todo llega en cero queda no
+  disponible. **`DataQuality`** expone banderas `NO_DATA`, `SESSIONS_INVALID`,
+  `TIMEFRAME_TOO_LARGE`, `STALE_BAR`, `NO_VOLUME_PROFILE` y `NO_ORDER_FLOW`.
+- **Integración:** la rama ya tenía el commit `b5d7737` (modo diagnóstico). Se
+  conservaron `DiagnosticDump`, `DiagnosticDumpWriter`, `DebugMode` y sus 14
+  comprobaciones, y se unieron con la capa de datos en el indicador.
+- **Indicador:** usa la capa de datos y expone `Snapshot`, `OrderFlow` y `Quality`
+  en solo lectura. Sin dibujo ni motores todavía.
+- **Pruebas nuevas:** `MarketDataChecks.cs` con fixtures sintéticos (lector, fábrica,
+  Order Flow con `Bid=120`/`Ask=150`/`Delta=30`, calidad y aislamiento del Core).
+  Arnés completo: 146/0 (93 del Hito 1 + 14 del modo diagnóstico + 39 nuevos).
+  Pruebas originales: 475/0. `AIScenarios`, el proyecto raíz y
+  `SessionIntelligence` compilan en Release con 0 avisos y 0 errores.
+- **Informe:** `AIScenarios/docs/09-hito2-capa-datos.md` (capa de datos) y
+  `AIScenarios/docs/08-hito2-diagnostico-atas.md` (modo diagnóstico).
+- **Sin Hito 3:** no hay `ParitySnapshotWriter`, contrato de eventos ni motores.
+
+---
+
+### 2026-12-20 · AI SCENARIOS Fase 2: Hito 3, paridad completa y volcado canónico (regla 5: te aviso)
+
+Solo `AIScenarios` y su arnés de pruebas. No toqué `SessionIntelligence/src`,
+`tests` ni `dist`. No avancé al Hito 4.
+
+- **`ParitySnapshotWriter`** en `AIScenarios/src/Diagnostics/`: JSON canónico con
+  orden fijo, cultura invariante, decimales como texto exacto y salto `\n`. Incluye
+  snapshot, targets, probabilidades, proyecciones y dashboard. Tiene `Write`,
+  `Compose` (salidas de cualquier ensamblado) y `Serialize`.
+- **Paridad contra el DLL original (plan A):** el arnés referencia
+  `SessionIntelligence/dist/SessionIntelligence.dll` (1.6.2.0) con alias `Original`
+  y compara el volcado completo barra por barra contra el Core enlazado. Resultado:
+  29 fixtures, 210 barras, 0 diferencias. No hizo falta el plan B.
+- **Fixtures nuevos (18):** rollover OVN/RTH, apertura dentro/arriba/abajo/cerrada,
+  gap arriba/abajo con Half GAP, OpenDrive arriba/abajo, ORR arriba/abajo,
+  OpenAuction, NormalVariation, Balance, OTF bajista, festivo con cierre temprano,
+  gráfico de 60 min, retick de la barra en curso y perfil de volumen rico.
+- **Informe 68 % vs 70 %:** `AIScenarios/docs/11-informe-diferencias-68-70.md`.
+  Solo 2 de 29 fixtures muestran diferencias (21 barras): cambian VAH o VAL en
+  OVN/RTH/día previo, y con ellos targets y dashboard. POC, cierre previo, tipo de
+  apertura y probabilidades no cambian en estos datos sintéticos.
+- **Verificación local:** `AIScenarios`, proyecto raíz y `SessionIntelligence`
+  compilan en Release con 0 avisos y 0 errores; pruebas originales 475/0; arnés
+  nuevo 220/0 (146 anteriores + 74 nuevos).
+- **Informe:** `AIScenarios/docs/10-hito3-informe.md`.
+- **Pendiente:** históricos de 10 días (Issue #1); el volcado real del modo diagnóstico
+  se hizo el 2026-12-19 (ver abajo); faltan volcado JSON canónico y Bid/Ask/Delta
+  reales en ATAS (Issue #3), contrato de eventos y motores. Sin Hito 4.
+
+---
+
+### 2026-12-20 · AI SCENARIOS Fase 2: Hito 4, contrato JSON de eventos (regla 5: te aviso)
+
+Solo `AIScenarios/`. No toqué `SessionIntelligence/src`, `tests` ni `dist`. No
+inicié la Fase 3.
+
+- **`EventContract` en `AIScenarios/src/Events/`:** DTO del evento de entrada
+  (`ai-scenarios.event.v1`) y de la respuesta esperada
+  (`ai-scenarios.reasoning.v1`), más serialización JSON canónica e invariante.
+  Sin cliente HTTP y sin llamadas a IA.
+- **`EventContractBuilder`:** arma el evento desde el snapshot del Core, el spec de
+  AI SCENARIOS, `DataQualityReport` y `OrderFlowBar`. `eventId` determinista por
+  hora NY y secuencia; horas NY con desplazamiento y UTC; decimales como texto;
+  `fieldSources` y `ruleIds` trazables.
+- **Reglas de honestidad:** P-09 queda `official: false` con su fuente documentada;
+  el resto de probabilidades deja `official` y `condition` en `null` porque el Core
+  no los expone. Order Flow siempre `informativeOnly: true`; sin datos queda `null`,
+  no cero. Inventario OVN `null` (clasificador de Fase 3). Scenarios y entradas
+  vacíos con `WAIT / NO TRADE`.
+- **Verificación local:** `AIScenarios`, proyecto raíz y `SessionIntelligence`
+  compilan en Release con 0 avisos y 0 errores; pruebas originales 475/0; arnés
+  nuevo 253/0 (220 anteriores + 33 nuevos).
+- **Informe:** `AIScenarios/docs/12-hito4-contrato-eventos.md`.
+- **Pendiente:** históricos (Issue #1), Bid/Ask/Delta reales y volcado JSON canónico
+  en ATAS (Issue #3; el modo diagnóstico ya se probó el 2026-12-19), motores de
+  contexto/escenarios/entradas y cliente de IA con validación (Fase 3 en adelante).
+
+---
+
+### 2026-12-19 · AI SCENARIOS Fase 2: volcado real del Hito 2 en ATAS (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`,
+`tests` ni `dist`.
+
+- **Volcado real en ATAS con el MCP (ATAS X 8.0.16.704):** gráfico `ecenariosmnq`
+  (MNQ 1m, datos demo, última barra NY 2026-12-18 16:59, cierre 28126.00) con
+  Session Intelligence y AI SCENARIOS. `AIScenarios.dll` en Release (0 errores,
+  0 avisos), `DebugMode = true`; 1379 barras de 1m en el volcado (2070 líneas
+  contando los cálculos intermedios de 2m). `settings_patch` no recalcula: hubo
+  que cambiar el período 1m→2m→1m.
+- **Comparación con el panel:** coinciden hora NY, sesión, cierre, ONH/ONL,
+  IBH/IBL, ORBH/ORBL, POC OVN, POC RTH, VAH RTH, apertura sin dato (`--` vs
+  `Unknown`), fase y día normal. Única diferencia: VAL RTH 27725.50 (panel, 70 %)
+  vs 27743.25 (volcado, 68 %), esperada. `PH/PL/PC` y gap salen `-` por tener un
+  solo día cargado.
+- **Documentación:** `AIScenarios/docs/08-hito2-diagnostico-atas.md` (sección
+  "Resultado real en ATAS") y `AIScenarios/README.md` actualizados.

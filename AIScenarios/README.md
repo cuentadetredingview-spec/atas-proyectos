@@ -9,7 +9,7 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 | Fase | Contenido | Estado |
 |---|---|---|
 | Fase 1 | Research & code audit: indicador original, metodología, API de ATAS, arquitectura | **hecho (solo documentación)** |
-| Fase 2 | Data integration: puente de datos verificado contra el indicador original | pendiente |
+| Fase 2 | Data integration: puente de datos verificado contra el indicador original | **Hitos 1 a 4 hechos** (proyecto, Core enlazado, spec, arnés de paridad, capa de datos, modo diagnóstico, volcado canónico, paridad contra el DLL original y contrato de eventos; ver `docs/07` a `docs/12`) |
 | Fase 3 | Context engine determinista | pendiente |
 | Fase 4 | Scenario engine: familias, estados, invalidaciones | pendiente |
 | Fase 5 | Entry projection: zonas (nivel A) y setups completos (nivel B) | pendiente |
@@ -17,9 +17,41 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 | Fase 7 | Visualización: dashboard y capas del gráfico | pendiente |
 | Fase 8 | Testing y validación | pendiente |
 
-**No hay código de AI SCENARIOS todavía.** La Fase 1 no modifica ningún archivo de
-`SessionIntelligence/` (solo se corrigió el documento de reglas por el Issue #2). El
-plan técnico de la Fase 2 está listo y espera la confirmación del merge del PR.
+**Hitos 1 a 4 de Fase 2 hechos:** existen `AIScenarios.csproj`,
+`AIScenariosIndicator`, `AIScenariosSpec` (68 % en producción, 70 % en paridad),
+el arnés de paridad con diagnósticos de P-18/P-19 y OTF/fase dentro del IB, la
+capa de datos (`AtasCandleReader`, `SessionCandleFactory`, `OrderFlowBar`,
+`DataQuality`) con fixtures sintéticos de Bid/Ask/Delta, el volcado canónico
+`ParitySnapshotWriter`, la paridad contra el DLL original, el informe 68 % vs
+70 % y el contrato JSON de eventos `EventContract` (solo tipos y serialización,
+sin cliente HTTP ni llamadas a IA).
+
+**Hito 2 (modo diagnóstico):** el indicador tiene un ajuste `DebugMode` (por
+defecto apagado) y una ruta de volcado. Con el modo activado escribe una línea
+por barra con la hora NY y los niveles clave (`DiagnosticDump`) en el registro
+de ATAS y en un archivo de texto (`DiagnosticDumpWriter`), para comparar con el
+panel de Session Intelligence. Ver
+[`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md).
+El 2026-12-19 se probó en ATAS con el gráfico real `ecenariosmnq` (MNQ 1m,
+1379 barras): todos los campos comparables del panel coinciden salvo VAL RTH
+(diferencia esperada 68 % vs 70 %). Resultado en
+[`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md).
+No hay todavía motores de contexto, escenarios o entradas (Fase 3 en adelante,
+no iniciados).
+`SessionIntelligence/src`, `tests` y `dist` siguen sin cambios.
+
+## Compilar y probar
+
+```bash
+dotnet build AIScenarios/AIScenarios.csproj -c Release
+dotnet run --project AIScenarios/tests/AIScenarios.Tests
+```
+
+`AIScenarios.Tests` es un ejecutable de consola, no un proyecto de VSTest:
+**`dotnet test` no ejecuta las comprobaciones**. El comando real es
+`dotnet run --project AIScenarios/tests/AIScenarios.Tests`; código de salida 1 =
+alguna comprobación falló. Si el `.exe` queda bloqueado por Control de
+Aplicaciones, ejecutar el DLL: `dotnet AIScenarios/tests/AIScenarios.Tests/bin/Release/net10.0/AIScenarios.Tests.dll`.
 
 ## Documentos de la Fase 1
 
@@ -29,6 +61,12 @@ plan técnico de la Fase 2 está listo y espera la confirmación del merge del P
 - [`docs/04-arquitectura-propuesta.md`](docs/04-arquitectura-propuesta.md) — arquitectura propuesta de AI SCENARIOS (motores, estados, eventos, interfaz).
 - [`docs/05-material-pendiente.md`](docs/05-material-pendiente.md) — material pendiente y parámetros confirmados (68 % de valor, P-09, Normal Variation, inventario OVN, Poor/Weak, regla del 50 %, Neutral Day, order flow).
 - [`docs/06-plan-fase2.md`](docs/06-plan-fase2.md) — plan técnico de la Fase 2: proyecto, capa de datos, contrato JSON de eventos para la IA y prueba de paridad exacta contra Session Intelligence.
+- [`docs/07-hito1-informe.md`](docs/07-hito1-informe.md) — informe del Hito 1: estructura, enlace de solo lectura al Core, spec 68/70, arnés de paridad y diagnósticos P-18/P-19 y OTF/fase dentro del IB.
+- [`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md) — Hito 2: modo diagnóstico para el volcado real en ATAS (ajustes, formato de línea, comparación con el panel y comprobaciones).
+- [`docs/09-hito2-capa-datos.md`](docs/09-hito2-capa-datos.md) — Hito 2: capa de datos, interfaz sin ATAS, Order Flow separado, calidad de datos y fixtures sintéticos.
+- [`docs/10-hito3-informe.md`](docs/10-hito3-informe.md) — Hito 3: volcado JSON canónico, paridad completa contra el DLL original y juegos sintéticos ampliados.
+- [`docs/11-informe-diferencias-68-70.md`](docs/11-informe-diferencias-68-70.md) — diferencias esperadas entre el perfil de producción (68 %) y el original (70 %).
+- [`docs/12-hito4-contrato-eventos.md`](docs/12-hito4-contrato-eventos.md) — Hito 4: contrato JSON de eventos para la IA (entrada y respuesta), builder sin invenciones y pruebas.
 
 ## Reglas que no se rompen
 
