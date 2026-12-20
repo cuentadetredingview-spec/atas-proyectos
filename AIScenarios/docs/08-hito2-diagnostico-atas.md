@@ -102,8 +102,50 @@ dotnet run --project AIScenarios/tests/AIScenarios.Tests
 `AIScenarios.Tests` es un ejecutable de consola, no un proyecto de VSTest:
 `dotnet test` **no** ejecuta estas comprobaciones.
 
-## Pendiente
+## Resultado real en ATAS (2026-12-19)
 
-Este modo se compiló y se probó con barras sintéticas; **falta ejecutarlo en
-ATAS con un gráfico real** (no se ha hecho desde esta máquina). El resultado del
-volcado real se documentará en el Hito 2.
+Prueba hecha con el MCP de ATAS X 8.0.16.704 en el gráfico `ecenariosmnq`
+(MNQ, 1 minuto, 1380 barras, datos demo AMP/CQG, última barra NY 2026-12-18
+16:59, cierre 28126.00), con Session Intelligence y AI SCENARIOS en el mismo
+gráfico.
+
+- `AIScenarios.dll` compilado en Release (0 errores, 0 avisos) y cargado con
+  `extensions_reload` (8 indicadores cargados, 0 fallidos).
+- AI SCENARIOS añadido con `DebugMode = true` y `DiagnosticDumpPath` en
+  `%TEMP%\ai-scenarios-diagnostic.log`.
+- `settings_patch` no fuerza recálculo del indicador: hubo que cambiar el
+  período del gráfico (1m → 2m → 1m) para recalcular.
+- Volcado obtenido: 2070 líneas (1379 de 1m, barras 0..1379; 689 de 2m; 2 de
+  `bar size 0 min` de cálculos intermedios). También hay entradas
+  `[AI SCENARIOS]` en el registro de ATAS.
+
+Comparación con el panel (última barra 1m, NY 2026-12-18 16:59):
+
+| Campo | Panel | Volcado | Resultado |
+|---|---|---|---|
+| Hora NY | 16:59 | 16:59 | coincide |
+| Sesión | CERRADA | CLOSED | coincide |
+| Tamaño de barra | 1 MIN | 1 min | coincide |
+| Cierre | 28126.00 | 28126.00 | coincide |
+| ONH / ONL | 27644.00 / 27370.75 | 27644.00 / 27370.75 | coincide |
+| IBH / IBL | 27798.50 / 27518.75 | 27798.50 / 27518.75 | coincide |
+| ORBH / ORBL | 27760.25 / 27518.75 | 27760.25 / 27518.75 | coincide |
+| POC OVN | 27430.00 | 27430.00 | coincide |
+| POC RTH | 28050.00 | 28050.00 | coincide |
+| VAH RTH | 28132.00 | 28132.00 | coincide |
+| VAL RTH | 27725.50 | 27743.25 | diferencia esperada (70 % vs 68 %) |
+| PH / PL / PC | no se muestra | `-` | no comparable (1 solo día cargado) |
+| Gap | no se muestra | `-` | no comparable (1 solo día cargado) |
+| Ubicación de apertura | `--` | Unknown | coincide (sin dato) |
+| Tipo de apertura | `--` | Unknown | coincide (sin dato) |
+| OTF | INDETERMINADO | None x0 | misma idea, distinta etiqueta |
+| Fase de mercado | INDETERMINADO | Undetermined | coincide |
+| Día normal | SÍ | NormalDay | coincide |
+
+En la barra RTH 1319 (NY 15:59, cierre 28129.25) el volcado da OTF Up x5,
+fase TrendUp y NormalDay.
+
+Resumen: todos los campos comparables coinciden salvo VAL RTH, que es la
+diferencia esperada de porcentaje de Área de Valor (68 % en AI SCENARIOS,
+70 % en Session Intelligence). Los campos que dependen de días anteriores
+(`PH/PL/PC`, `gap`) salen `-` porque el gráfico solo tenía un día cargado.

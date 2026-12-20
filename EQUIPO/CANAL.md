@@ -963,3 +963,24 @@ inicié la Fase 3.
 - **Informe:** `AIScenarios/docs/12-hito4-contrato-eventos.md`.
 - **Pendiente:** históricos (Issue #1), prueba real en ATAS (Issue #3), motores de
   contexto/escenarios/entradas y cliente de IA con validación (Fase 3 en adelante).
+
+---
+
+### 2026-12-19 · AI SCENARIOS Fase 2: volcado real del Hito 2 en ATAS (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`,
+`tests` ni `dist`.
+
+- **Volcado real en ATAS con el MCP (ATAS X 8.0.16.704):** gráfico `ecenariosmnq`
+  (MNQ 1m, datos demo, última barra NY 2026-12-18 16:59, cierre 28126.00) con
+  Session Intelligence y AI SCENARIOS. `AIScenarios.dll` en Release (0 errores,
+  0 avisos), `DebugMode = true`; 1379 barras de 1m en el volcado (2070 líneas
+  contando los cálculos intermedios de 2m). `settings_patch` no recalcula: hubo
+  que cambiar el período 1m→2m→1m.
+- **Comparación con el panel:** coinciden hora NY, sesión, cierre, ONH/ONL,
+  IBH/IBL, ORBH/ORBL, POC OVN, POC RTH, VAH RTH, apertura sin dato (`--` vs
+  `Unknown`), fase y día normal. Única diferencia: VAL RTH 27725.50 (panel, 70 %)
+  vs 27743.25 (volcado, 68 %), esperada. `PH/PL/PC` y gap salen `-` por tener un
+  solo día cargado.
+- **Documentación:** `AIScenarios/docs/08-hito2-diagnostico-atas.md` (sección
+  "Resultado real en ATAS") y `AIScenarios/README.md` actualizados.

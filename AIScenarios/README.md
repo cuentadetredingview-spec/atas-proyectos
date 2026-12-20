@@ -32,8 +32,12 @@ por barra con la hora NY y los niveles clave (`DiagnosticDump`) en el registro
 de ATAS y en un archivo de texto (`DiagnosticDumpWriter`), para comparar con el
 panel de Session Intelligence. Ver
 [`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md).
-Falta la prueba con un gráfico real. No hay todavía motores de contexto,
-escenarios o entradas (Fase 3 en adelante, no iniciados).
+El 2026-12-19 se probó en ATAS con el gráfico real `ecenariosmnq` (MNQ 1m,
+1379 barras): todos los campos comparables del panel coinciden salvo VAL RTH
+(diferencia esperada 68 % vs 70 %). Resultado en
+[`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md).
+No hay todavía motores de contexto, escenarios o entradas (Fase 3 en adelante,
+no iniciados).
 `SessionIntelligence/src`, `tests` y `dist` siguen sin cambios.
 
 ## Compilar y probar
