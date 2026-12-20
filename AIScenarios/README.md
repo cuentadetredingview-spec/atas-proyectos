@@ -14,7 +14,7 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 | Fase 4 | Scenario engine: familias, estados, invalidaciones | pendiente |
 | Fase 5 | Entry projection: zonas (nivel A) y setups completos (nivel B) | pendiente |
 | Fase 6 | AI reasoning engine con trazabilidad | pendiente |
-| Fase 7 | Visualización: dashboard y capas del gráfico | pendiente |
+| Fase 7 | Visualización: dashboard y capas del gráfico | **en curso** (panel de contexto dibujado en el gráfico; faltan capas y dashboard propio) |
 | Fase 8 | Testing y validación | pendiente |
 
 **Hitos 1 a 4 de Fase 2 hechos:** existen `AIScenarios.csproj`,
@@ -34,8 +34,20 @@ panel de Session Intelligence. Ver
 [`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md).
 El 2026-12-19 se probó en ATAS con el gráfico real `ecenariosmnq` (MNQ 1m,
 1379 barras): todos los campos comparables del panel coinciden salvo VAL RTH
-(diferencia esperada 68 % vs 70 %). Resultado en
+(diferencia esperada 68 % vs 70 %). El indicador también escribe el volcado
+JSON canónico de `ParitySnapshotWriter` (`ParityDumpEnabled` / `ParityDumpPath`),
+y se probó en el mismo gráfico. Resultado en
 [`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md).
+**Fase 7 (primer paso):** el indicador dibuja un panel propio `AI SCENARIOS`
+con el estado del mercado, rangos, contexto, probabilidades, objetivos y
+proyecciones (`src/Presentation/PanelModel.cs` y `DashboardRenderer.cs`). El
+primer bloque, `PROYECCIÓN ACTUAL`, lista las proyecciones activas o explica por
+qué aún no hay (RTH sin abrir, con vista previa de P-14/P-18) y muestra
+`ENTRADAS: WAIT / NO TRADE`. Las proyecciones activas también se dibujan como
+flechas en el gráfico (`ProjectionOverlay`, ajuste `ShowProjectionLayer`). Se
+puede apagar el panel (`ShowDashboard`), mover de esquina y filtrar por bloques.
+Ver [`docs/13-fase7-panel.md`](docs/13-fase7-panel.md).
+
 No hay todavía motores de contexto, escenarios o entradas (Fase 3 en adelante,
 no iniciados).
 `SessionIntelligence/src`, `tests` y `dist` siguen sin cambios.

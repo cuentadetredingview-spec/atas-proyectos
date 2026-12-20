@@ -39,6 +39,10 @@ ATAS. No se tocó `SessionIntelligence/src`, `tests` ni `dist`.
   - `Utf8JsonWriter` con sangría y salto `\n` fijo.
 - Comprobado: misma entrada → mismo texto; texto idéntico con cultura `es-ES`;
   snapshot vacío escribe sin error y conserva `null` (no inventa niveles).
+- Integración en ATAS (2026-12-19): `AIScenariosIndicator` escribe el JSON de la
+  última barra con `ParityDumpEnabled` / `ParityDumpPath` y `ParityDumpWriter`
+  (4 comprobaciones nuevas en el arnés). Probado en `ecenariosmnq` (MNQ 1m) con
+  el MCP; resultado en `08-hito2-diagnostico-atas.md`.
 
 ## 3. Paridad contra el DLL original (plan A)
 
@@ -121,6 +125,8 @@ proyectos de prueba son ejecutables de consola: se ejecutan con `dotnet run`, no
 ## 7. Pendiente (no implementado en este hito)
 
 - Históricos de 10 días de NQ (Issue #1) para repetir la paridad con datos reales.
-- Prueba del volcado real en ATAS (Issue #3 y `08-hito2-diagnostico-atas.md`).
+- Prueba del volcado real en ATAS: el modo diagnóstico y el volcado JSON
+  canónico ya se probaron el 2026-12-19 (`08-hito2-diagnostico-atas.md`); sigue
+  pendiente validar `Bid`/`Ask`/`Delta` reales (Order Flow, Issue #3).
 - Contrato de eventos `EventContract` y motores (Hito 4 en adelante).
 - Revisión del informe de diferencias `11-informe-diferencias-68-70.md`.

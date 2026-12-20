@@ -22,6 +22,7 @@ internal static class ParityChecks
 	public static void Run()
 	{
 		WriterChecks();
+		DumpFileChecks();
 		FullOriginalParityChecks();
 		RetickChecks();
 		CoverageChecks();
@@ -72,6 +73,47 @@ internal static class ParityChecks
 			empty.Contains("\"snapshot\":", StringComparison.Ordinal)
 			&& empty.Contains("\"Poc\": null", StringComparison.Ordinal)
 			&& empty.Contains("\"schemaVersion\": \"ai-scenarios.parity.v1\"", StringComparison.Ordinal));
+	}
+
+	// ------------------------------------------------------ dump file
+
+	private static void DumpFileChecks()
+	{
+		var fixture = RichProfileFixture();
+		var snapshot = LastSnapshot(SessionSpec.Default, fixture);
+		var spec = new AIScenariosSpec().Parity();
+		var bar = fixture.Bars.Count - 1;
+		var json = ParitySnapshotWriter.Write(snapshot, spec, bar, TickSize, Instrument);
+		var tempDir = Path.Combine(Path.GetTempPath(), "ai-scenarios-tests-" + Guid.NewGuid().ToString("N"));
+		var dumpPath = Path.Combine(tempDir, "nested", "parity.json");
+
+		try
+		{
+			ParityDumpWriter.Write(dumpPath, json);
+
+			var bytes = File.ReadAllBytes(dumpPath);
+			var written = File.ReadAllText(dumpPath);
+
+			Program.Check("parity dump file: creates the folder and writes the JSON with one trailing newline",
+				Directory.Exists(Path.GetDirectoryName(dumpPath))
+				&& written == json + "\n");
+			Program.Check("parity dump file: file is UTF-8 without BOM",
+				!(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF));
+
+			var second = ParitySnapshotWriter.Write(snapshot, spec, bar, TickSize, Instrument);
+			ParityDumpWriter.Write(dumpPath, second);
+			Program.Check("parity dump file: overwrites with the same text for the same state",
+				File.ReadAllText(dumpPath) == written);
+			Program.Check("parity dump file: empty path resolves to the temp folder",
+				ParityDumpWriter.ResolvePath("") == Path.Combine(Path.GetTempPath(), ParityDumpWriter.DefaultFileName)
+				&& ParityDumpWriter.ResolvePath("   ") == Path.Combine(Path.GetTempPath(), ParityDumpWriter.DefaultFileName)
+				&& ParityDumpWriter.ResolvePath("  C:\\temp\\ai-scenarios-parity.json  ") == "C:\\temp\\ai-scenarios-parity.json");
+		}
+		finally
+		{
+			if (Directory.Exists(tempDir))
+				Directory.Delete(tempDir, recursive: true);
+		}
 	}
 
 	// -------------------------------------------- original dist DLL parity

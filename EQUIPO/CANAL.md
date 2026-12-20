@@ -986,3 +986,66 @@ Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`,
   solo día cargado.
 - **Documentación:** `AIScenarios/docs/08-hito2-diagnostico-atas.md` (sección
   "Resultado real en ATAS") y `AIScenarios/README.md` actualizados.
+
+---
+
+### 2026-12-19 · AI SCENARIOS Fase 2: volcado JSON canónico desde ATAS (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`,
+`tests` ni `dist`.
+
+- **Integración:** `AIScenariosIndicator` escribe el JSON canónico de
+  `ParitySnapshotWriter` de la última barra con los ajustes nuevos
+  `ParityDumpEnabled` y `ParityDumpPath` (vacío = `%TEMP%\ai-scenarios-parity.json`).
+  Nuevo `ParityDumpWriter` en `AIScenarios/src/Diagnostics/` (UTF-8 sin BOM,
+  sobrescribe el archivo en cada barra; el historial no escribe).
+- **Prueba real con el MCP en `ecenariosmnq` (MNQ 1m):** JSON válido de 31 468
+  bytes, barra 1379, NY 2026-12-18 16:59, `schemaVersion`
+  `ai-scenarios.parity.v1`, `instrument` `MNQ`, con `snapshot`, 8 `targets`,
+  5 `probabilities`, 4 `projections` y 6 secciones de `dashboard`. Coincide con el
+  panel (niveles, sesión, cierre, día `NormalDay`, apertura `Unknown`).
+  `settings_patch` no recalcula: hubo que cambiar el período 1m→2m→1m.
+- **Verificación local:** `AIScenarios` compila en Release con 0 avisos y
+  0 errores; arnés nuevo 257/0 (4 comprobaciones nuevas del archivo de volcado).
+- **Documentación:** `AIScenarios/docs/08-hito2-diagnostico-atas.md` (sección
+  nueva), `docs/10`, `docs/12` y `AIScenarios/README.md` actualizados. Sigue
+  pendiente validar `Bid`/`Ask`/`Delta` reales (Order Flow, Issue #3) e
+  históricos (Issue #1).
+
+---
+
+### 2026-12-20 · AI SCENARIOS Fase 7: proyección actual visible y flechas en el gráfico (regla 5: te aviso)
+
+- El panel abre con `PROYECCIÓN ACTUAL`: proyecciones activas del Core o
+  `SIN PROYECCIÓN AÚN / ESPERANDO RTH` con vista previa P-14/P-18 y
+  `ENTRADAS: WAIT / NO TRADE / SIN REGLA`.
+- Nuevo `ProjectionOverlay`: flechas discontinuas hacia cada proyección activa
+  (`ShowProjectionLayer`, por defecto activado).
+- Probabilidades sin condiciones: el bloque explica el motivo en vez de
+  desaparecer. Probado en ATAS (18:42 NY, OVN del domingo). Build 0 avisos;
+  el arnés no se pudo ejecutar por el Control de Aplicaciones de Windows.
+- Sin commit ni push.
+
+## 2026-12-20 · AI SCENARIOS Fase 7 (paso 1): panel de contexto en el gráfico (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`,
+`tests` ni `dist`.
+
+- **Panel propio:** nuevo `src/Presentation/PanelModel.cs` (texto de las 6
+  secciones, sin tipos de ATAS, con los mismos constructores que el volcado de
+  paridad) y `src/Presentation/DashboardRenderer.cs` (dibujo OFT con cabecera
+  `AI SCENARIOS`, tarjetas, insignias, barras y scroll con rueda).
+  `AIScenariosIndicator` gana `OnRender`, `ProcessMouseWheel` y ajustes del
+  grupo `Panel` (`ShowDashboard`, `DashboardCorner`, `DashboardFontSize` y un
+  interruptor por bloque).
+- **Prueba real con el MCP en `ecenariosmnq` (MNQ 1m):** el panel se ve en la
+  esquina superior derecha con MNQ, CERRADA, 16:59, ONH/ONL 27644.00/27370.75,
+  IB 27798.50/27518.75, ORB 27760.25/27518.75, POC RTH 28050, VAH RTH 28132,
+  VAL RTH 27743.25 (68 %), DÍA NORMAL SÍ. Tras recargar extensiones los IDs
+  pasaron a `ind_11` (Session Intelligence) e `ind_12` (AI SCENARIOS); hubo que
+  forzar recálculo con 1m→2m→1m.
+- **Verificación local:** `AIScenarios` Release 0 avisos / 0 errores; arnés
+  nuevo 265/0 (8 comprobaciones de `PanelChecks`).
+- **Documentación:** `AIScenarios/docs/13-fase7-panel.md` (nuevo) y
+  `AIScenarios/README.md` actualizados. Siguen pendientes las capas del gráfico
+  y los motores de las Fases 3 a 5.

@@ -66,6 +66,32 @@ Ejemplo sintético (datos de prueba del arnés, no de un gráfico real):
 bar 5 | NY 2026-03-11 10:30 | bar size 30 min | session RTH | close 20020.00 | ONH 20039.50 | ONL 20035.50 | IBH 20176.25 | IBL 20040.00 | ORBH 20060.00 | ORBL 20040.00 | PH 20175.00 | PL 19900.00 | PC 20037.50 | POC - | VAH - | VAL - | RTHPOC - | RTHVAH - | RTHVAL - | gap Up | gap size 12.50 | gap filled 100% | half gap 20043.75 | opening location Inside | opening type Unknown | OTF Up x2 | market phase TrendUp | balance - | day type Normal | normal variation no | context reliable yes | sessions valid yes
 ```
 
+## Volcado JSON de paridad (Hito 3) desde ATAS
+
+El indicador también escribe el volcado JSON canónico de `ParitySnapshotWriter`
+(ver `10-hito3-informe.md`). Ajustes del grupo **Diagnóstico**:
+
+- **Volcado JSON de paridad (última barra):** activado (`ParityDumpEnabled = true`).
+- **Ruta del volcado JSON de paridad (vacío = archivo temporal):** si está vacío
+  usa `%TEMP%\ai-scenarios-parity.json`.
+
+En cada barra nueva (la última barra cargada) el indicador compone el JSON con
+`ParitySnapshotWriter.Write` usando `InstrumentInfo.TickSize` e
+`InstrumentInfo.Instrument`, y lo escribe con `ParityDumpWriter` (UTF-8 sin BOM,
+un salto `\n` final). El archivo se sobrescribe en cada barra; el historial no
+escribe archivos. Un error de disco se anota en el registro de ATAS y no detiene
+el indicador. Igual que el modo diagnóstico, `settings_patch` no recalcula: hay
+que cambiar el período del gráfico para forzar el cálculo.
+
+Resultado real (2026-12-19): gráfico `ecenariosmnq` (MNQ 1m), barra 1379, NY
+2026-12-18 16:59. Archivo de 31 468 bytes, JSON válido con `schemaVersion`
+`ai-scenarios.parity.v1`, `instrument` `MNQ`, `snapshot`, 8 `targets`,
+5 `probabilities`, 4 `projections` y 6 secciones de `dashboard`. Coincide con el
+panel: sesión cerrada, cierre 28126.00, ONH/ONL 27644.00/27370.75, IBH/IBL
+27798.50/27518.75, ORBH/ORBL 27760.25/27518.75, POC OVN 27430.00, POC RTH
+28050.00, VAH RTH 28132.00, VAL RTH 27743.25 (68 %), día `NormalDay` y apertura
+`Unknown`.
+
 ## Comparación con el panel de Session Intelligence
 
 En el mismo gráfico, misma hora NY:

@@ -31,5 +31,8 @@
     <!-- ATAS-free data layer. The ATAS adapter lives in src/Market/Atas and is
          compiled only by the indicator project. -->
     <Compile Include="..\..\src\Market\*.cs" LinkBase="Market" />
+    <!-- ATAS-free panel text (Fase 7). The renderer uses OFT types and is not
+         compiled by the harness. -->
+    <Compile Include="..\..\src\Presentation\PanelModel.cs" Link="Presentation\PanelModel.cs" />
   </ItemGroup>
 </Project>

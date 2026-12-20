@@ -108,10 +108,10 @@ proyectos de prueba son ejecutables de consola: se ejecutan con `dotnet run`, no
 
 ## 6. Pendiente (no implementado)
 
-- Históricos de 10 días de NQ (Issue #1). El volcado del modo diagnóstico en un
-  gráfico real de ATAS ya se hizo el 2026-12-19 (ver `08-hito2-diagnostico-atas.md`).
-  Siguen pendientes en ATAS la validación de `Bid`/`Ask`/`Delta` reales (Order Flow,
-  Issue #3) y el volcado JSON canónico de `ParitySnapshotWriter`; el volcado
+- Históricos de 10 días de NQ (Issue #1). El modo diagnóstico y el volcado JSON
+  canónico de `ParitySnapshotWriter` ya se probaron en un gráfico real de ATAS el
+  2026-12-19 (ver `08-hito2-diagnostico-atas.md`). Sigue pendiente en ATAS la
+  validación de `Bid`/`Ask`/`Delta` reales (Order Flow, Issue #3); el volcado
   diagnóstico no incluye esos datos.
 - Cliente HTTP y motor de IA, validación de respuestas y trazabilidad de citas
   (Fase 6).

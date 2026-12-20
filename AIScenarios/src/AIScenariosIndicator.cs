@@ -2,7 +2,9 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using AIScenarios.Diagnostics;
 using AIScenarios.Market;
+using AIScenarios.Presentation;
 using ATAS.Indicators;
+using OFT.Rendering.Context;
 using SessionIntelligence.Core;
 using Utils.Common.Logging;
 
@@ -12,8 +14,10 @@ namespace AIScenarios;
 /// AI SCENARIOS indicator (Hito 2: data layer + diagnostic dump). It reads chart
 /// bars through AtasCandleReader, feeds the linked SessionEngine with
 /// SessionCandleFactory and keeps the separate OrderFlowBar and DataQuality
-/// report. With DebugMode on, it writes one diagnostic line per bar. No
-/// dashboard, drawing, scenarios or AI calls yet.
+/// report. With DebugMode on, it writes one diagnostic line per bar. With
+/// ParityDumpEnabled on, it writes the canonical parity JSON of the last bar.
+/// Fase 7: draws its own panel and, when the Core has active projections, one
+/// arrow per projection on the chart. No scenarios or AI calls yet.
 /// </summary>
 [DisplayName("AI SCENARIOS")]
 [Category(IndicatorCategories.ClustersProfilesLevels)]
@@ -21,12 +25,22 @@ namespace AIScenarios;
 public class AIScenariosIndicator : Indicator
 {
 	private readonly AtasCandleReader _reader;
+	private readonly DashboardRenderer _panel = new();
+	private readonly ProjectionOverlay _projectionLayer = new();
 
 	private SessionEngine? _engine;
+	private SessionSpec? _spec;
 	private SessionSnapshot _snapshot = new();
 	private OrderFlowBar? _orderFlow;
 	private DataQualityReport _quality = DataQualityReport.Empty;
 	private int _debugBar = -1;
+	private int _parityBar = -1;
+
+	// Panel text is built once per calculation, not on every render tick.
+	private SessionSnapshot? _renderedSnapshot;
+	private SessionSpec? _renderedSpec;
+	private List<DashboardSection> _panelSections = new();
+	private List<Projection> _panelProjections = new();
 
 	public AIScenariosIndicator()
 	{
@@ -37,6 +51,8 @@ public class AIScenariosIndicator : Indicator
 
 		// A price-panel overlay: never let it move to its own panel.
 		DenyToChangePanel = true;
+		EnableCustomDrawing = true;
+		SubscribeToDrawingEvents(DrawingLayouts.Historical | DrawingLayouts.LatestBar | DrawingLayouts.Final);
 	}
 
 	// ---------------------------------------------------------------- general
@@ -49,6 +65,38 @@ public class AIScenariosIndicator : Indicator
 	[Display(Name = "Porcentaje de área de valor", GroupName = "Perfil", Order = 10)]
 	public int ProfileValueAreaPercent { get; set; } = AIScenariosSpec.DefaultValueAreaPercent;
 
+	// ------------------------------------------------------------------ panel
+
+	[Display(Name = "Mostrar panel", GroupName = "Panel", Order = 10)]
+	public bool ShowDashboard { get; set; } = true;
+
+	[Display(Name = "Esquina del panel", GroupName = "Panel", Order = 20)]
+	public DashboardCorner DashboardCorner { get; set; } = DashboardCorner.TopRight;
+
+	[Display(Name = "Tamaño de letra del panel", GroupName = "Panel", Order = 30)]
+	public float DashboardFontSize { get; set; } = 9f;
+
+	[Display(Name = "Mostrar bloque estado", GroupName = "Panel", Order = 40)]
+	public bool ShowStatusBlock { get; set; } = true;
+
+	[Display(Name = "Mostrar bloque rangos", GroupName = "Panel", Order = 50)]
+	public bool ShowRangesBlock { get; set; } = true;
+
+	[Display(Name = "Mostrar bloque contexto", GroupName = "Panel", Order = 60)]
+	public bool ShowContextBlock { get; set; } = true;
+
+	[Display(Name = "Mostrar bloque objetivos", GroupName = "Panel", Order = 70)]
+	public bool ShowTargetsBlock { get; set; } = true;
+
+	[Display(Name = "Mostrar bloque probabilidades", GroupName = "Panel", Order = 80)]
+	public bool ShowProbabilitiesBlock { get; set; } = true;
+
+	[Display(Name = "Mostrar bloque proyecciones", GroupName = "Panel", Order = 90)]
+	public bool ShowProjectionsBlock { get; set; } = true;
+
+	[Display(Name = "Dibujar flechas de proyección en el gráfico", GroupName = "Panel", Order = 100)]
+	public bool ShowProjectionLayer { get; set; } = true;
+
 	// -------------------------------------------------------------- diagnóstico
 
 	[Display(Name = "Modo diagnóstico (una línea por barra)", GroupName = "Diagnóstico", Order = 10)]
@@ -56,6 +104,12 @@ public class AIScenariosIndicator : Indicator
 
 	[Display(Name = "Ruta del volcado diagnóstico (vacío = archivo temporal)", GroupName = "Diagnóstico", Order = 20)]
 	public string DiagnosticDumpPath { get; set; } = string.Empty;
+
+	[Display(Name = "Volcado JSON de paridad (última barra)", GroupName = "Diagnóstico", Order = 30)]
+	public bool ParityDumpEnabled { get; set; }
+
+	[Display(Name = "Ruta del volcado JSON de paridad (vacío = archivo temporal)", GroupName = "Diagnóstico", Order = 40)]
+	public string ParityDumpPath { get; set; } = string.Empty;
 
 	/// <summary>Last snapshot of the linked Core. Read-only, for diagnostics.</summary>
 	public SessionSnapshot Snapshot => _snapshot;
@@ -69,10 +123,95 @@ public class AIScenariosIndicator : Indicator
 	protected override void OnInitialize()
 	{
 		_engine = null;
+		_spec = null;
 		_snapshot = new SessionSnapshot();
 		_orderFlow = null;
 		_quality = DataQualityReport.Empty;
 		_debugBar = -1;
+		_parityBar = -1;
+		_renderedSnapshot = null;
+		_renderedSpec = null;
+		_panelSections = new List<DashboardSection>();
+		_panelProjections = new List<Projection>();
+		_panel.ResetScroll();
+	}
+
+	/// <summary>
+	/// Mouse wheel over the panel scrolls its content when the panel is taller
+	/// than the chart area. Outside the panel the chart keeps its normal wheel action.
+	/// </summary>
+	public override bool ProcessMouseWheel(int delta)
+	{
+		if (ShowDashboard && _panelSections.Count > 0)
+		{
+			var position = MouseLocationInfo?.LastPosition ?? System.Drawing.Point.Empty;
+
+			if (_panel.LastPanelBounds.Contains(position) && _panel.HandleWheel(delta))
+			{
+				RedrawChart(new RedrawArg(_panel.LastPanelBounds) { ForceRedraw = true });
+
+				return true;
+			}
+		}
+
+		return base.ProcessMouseWheel(delta);
+	}
+
+	protected override void OnRender(RenderContext context, DrawingLayouts layout)
+	{
+		if (ChartInfo is null)
+			return;
+
+		var instrument = InstrumentInfo?.Instrument ?? string.Empty;
+
+		if (_snapshot.HasData && _spec is not null)
+		{
+			if (!ReferenceEquals(_renderedSnapshot, _snapshot) || !ReferenceEquals(_renderedSpec, _spec))
+			{
+				var options = new PanelModel.PanelOptions
+				{
+					ShowStatus = ShowStatusBlock,
+					ShowRanges = ShowRangesBlock,
+					ShowContext = ShowContextBlock,
+					ShowProbabilities = ShowProbabilitiesBlock,
+					ShowTargets = ShowTargetsBlock,
+					ShowProjections = ShowProjectionsBlock
+				};
+
+				var content = PanelModel.BuildContent(
+					_snapshot,
+					_spec,
+					InstrumentInfo?.TickSize ?? 0m,
+					instrument,
+					options);
+
+				_panelSections = content.Sections;
+				_panelProjections = content.Projections;
+				_renderedSnapshot = _snapshot;
+				_renderedSpec = _spec;
+			}
+		}
+		else if (_panelSections.Count == 0)
+		{
+			_panelSections = PanelModel.WaitingSections(instrument);
+		}
+
+		// Arrows first: the panel is drawn after them and stays on top.
+		if (ShowProjectionLayer && _panelProjections.Count > 0 && _snapshot.LastClose > 0m)
+		{
+			_projectionLayer.Render(
+				context,
+				ChartInfo,
+				_panelProjections,
+				_snapshot.LastBarIndex,
+				_snapshot.LastClose,
+				_panel.LastPanelBounds);
+		}
+
+		if (!ShowDashboard || _panelSections.Count == 0)
+			return;
+
+		_panel.Render(context, _panelSections, PanelModel.DefaultTitle, DashboardCorner, DashboardFontSize);
 	}
 
 	protected override void OnCalculate(int bar, decimal value)
@@ -106,6 +245,7 @@ public class AIScenariosIndicator : Indicator
 			_orderFlow = OrderFlowBar.From(rawBar);
 			_quality = DataQuality.Evaluate(_snapshot, _orderFlow);
 			WriteDiagnostic(bar);
+			WriteParityDump(bar);
 		}
 		catch (ArgumentOutOfRangeException)
 		{
@@ -121,12 +261,15 @@ public class AIScenariosIndicator : Indicator
 	private bool Rebuild(int bar)
 	{
 		_engine = null;
+		_spec = null;
 		_snapshot = new SessionSnapshot();
 		_orderFlow = null;
 		_quality = DataQualityReport.Empty;
 		_debugBar = -1;
+		_parityBar = -1;
 
-		var engine = new SessionEngine(BuildSpec());
+		var spec = BuildSpec();
+		var engine = new SessionEngine(spec);
 
 		for (var index = 0; index < bar; index++)
 		{
@@ -144,6 +287,7 @@ public class AIScenariosIndicator : Indicator
 		}
 
 		_engine = engine;
+		_spec = spec;
 
 		return true;
 	}
@@ -171,6 +315,39 @@ public class AIScenariosIndicator : Indicator
 		{
 			// A read-only disk or a bad path must never stop the indicator.
 			this.LogInfo("[AI SCENARIOS] diagnostic dump file error: {0}", error.Message);
+		}
+	}
+
+	/// <summary>
+	/// Hito 3 wiring: writes the canonical parity JSON of the current bar (the last
+	/// loaded bar) to one file, overwritten on each new bar. The historical replay
+	/// does not write files. It never stops the indicator.
+	/// </summary>
+	private void WriteParityDump(int bar)
+	{
+		if (!ParityDumpEnabled || bar != CurrentBar - 1 || bar == _parityBar)
+			return;
+
+		var spec = _spec;
+
+		if (spec is null)
+			return;
+
+		_parityBar = bar;
+
+		try
+		{
+			var tickSize = InstrumentInfo?.TickSize ?? 0m;
+			var instrument = InstrumentInfo?.Instrument ?? string.Empty;
+			var json = ParitySnapshotWriter.Write(_snapshot, spec, bar, tickSize, instrument);
+
+			ParityDumpWriter.Write(ParityDumpWriter.ResolvePath(ParityDumpPath), json);
+			this.LogInfo("[AI SCENARIOS] parity JSON dump written for bar {0}", bar);
+		}
+		catch (Exception error)
+		{
+			// A read-only disk or a bad path must never stop the indicator.
+			this.LogInfo("[AI SCENARIOS] parity JSON dump file error: {0}", error.Message);
 		}
 	}
 

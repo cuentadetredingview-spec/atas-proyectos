@@ -53,6 +53,10 @@ internal static class Program
 		EventContractChecks.Run();
 
 		Console.WriteLine();
+		Console.WriteLine("== Fase 7: panel text (first step) ==");
+		PanelChecks.Run();
+
+		Console.WriteLine();
 		Console.WriteLine($"passed: {_passed}, failed: {_failed}");
 
 		return _failed == 0 ? 0 : 1;
