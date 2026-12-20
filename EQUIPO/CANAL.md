@@ -936,3 +936,30 @@ Solo `AIScenarios` y su arnés de pruebas. No toqué `SessionIntelligence/src`,
 - **Informe:** `AIScenarios/docs/10-hito3-informe.md`.
 - **Pendiente:** históricos de 10 días (Issue #1), volcado real en ATAS (Issue #3),
   contrato de eventos y motores. Sin Hito 4.
+
+---
+
+### 2026-12-20 · AI SCENARIOS Fase 2: Hito 4, contrato JSON de eventos (regla 5: te aviso)
+
+Solo `AIScenarios/`. No toqué `SessionIntelligence/src`, `tests` ni `dist`. No
+inicié la Fase 3.
+
+- **`EventContract` en `AIScenarios/src/Events/`:** DTO del evento de entrada
+  (`ai-scenarios.event.v1`) y de la respuesta esperada
+  (`ai-scenarios.reasoning.v1`), más serialización JSON canónica e invariante.
+  Sin cliente HTTP y sin llamadas a IA.
+- **`EventContractBuilder`:** arma el evento desde el snapshot del Core, el spec de
+  AI SCENARIOS, `DataQualityReport` y `OrderFlowBar`. `eventId` determinista por
+  hora NY y secuencia; horas NY con desplazamiento y UTC; decimales como texto;
+  `fieldSources` y `ruleIds` trazables.
+- **Reglas de honestidad:** P-09 queda `official: false` con su fuente documentada;
+  el resto de probabilidades deja `official` y `condition` en `null` porque el Core
+  no los expone. Order Flow siempre `informativeOnly: true`; sin datos queda `null`,
+  no cero. Inventario OVN `null` (clasificador de Fase 3). Scenarios y entradas
+  vacíos con `WAIT / NO TRADE`.
+- **Verificación local:** `AIScenarios`, proyecto raíz y `SessionIntelligence`
+  compilan en Release con 0 avisos y 0 errores; pruebas originales 475/0; arnés
+  nuevo 253/0 (220 anteriores + 33 nuevos).
+- **Informe:** `AIScenarios/docs/12-hito4-contrato-eventos.md`.
+- **Pendiente:** históricos (Issue #1), prueba real en ATAS (Issue #3), motores de
+  contexto/escenarios/entradas y cliente de IA con validación (Fase 3 en adelante).

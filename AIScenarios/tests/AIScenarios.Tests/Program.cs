@@ -49,6 +49,10 @@ internal static class Program
 		ParityChecks.Run();
 
 		Console.WriteLine();
+		Console.WriteLine("== Hito 4: event contract for the AI (no HTTP, no AI calls) ==");
+		EventContractChecks.Run();
+
+		Console.WriteLine();
 		Console.WriteLine($"passed: {_passed}, failed: {_failed}");
 
 		return _failed == 0 ? 0 : 1;
