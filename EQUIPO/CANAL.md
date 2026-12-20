@@ -1107,3 +1107,24 @@ Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `t
 - **Verificación local:** ambos proyectos Release 0 avisos / 0 errores; arnés `passed: 386, failed: 0` (55 comprobaciones en `MethodChecks`); diff de `SessionIntelligence` vacío.
 - **ATAS (2026-12-21, 19:58–20:15 NY):** `AIScenarios.dll` final sha256 `2068a7b7e9ec3600f6b1d27cc96640b2e3106422aa1ceac1885e3c3277cc665a`, recarga 8/0 fallidos. OVN en vivo (`ecenariosmnq`, MNQ 1m 5 días): cuatro filas `INFO` `INDETERMINADO` con `OVN EN CURSO: ESPERANDO APERTURA RTH`. Replay MNQ 1m sobre RTH del 2026-12-16: a las 14:15 NY (RTH abierta, vela 30m en formación con ≥50 %) `REGLA 50 %` `NO · INTRAVELA` con `1 DE 3 VELAS (INTRAVELA)`; a las 16:00 NY `SESIÓN CERRADA` y cuatro filas `INFO` `INDETERMINADO` con `RTH CERRADA: ESPERANDO APERTURA`. Pasadas finales sin errores/avisos de `AIScenarios` en logs; `replay_exit` restaura live con ambos indicadores cargados.
 - **Documentación:** actualizado `docs/15-fase3-reglas-informativas.md` (§2, §3.4, §5, §6.2, §7). Siguen pendientes M-02, umbral R-10, familias sin regla, calibración (Issue #1), Fases 5 y 6.
+
+---
+
+### 2026-12-20 · AI SCENARIOS Hito 4: revisión y simplificación del contrato (regla 5: te aviso)
+
+Solo `AIScenarios/`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Revisión contra el plan §5:** todos los campos, nombres y orden del evento,
+  sus objetos internos, las probabilidades y la respuesta coinciden con §5.2 y
+  §5.3; no hay campos de más ni datos inventados.
+- **Simplificación:** textos fijos `noTradeReason` y nota de Order Flow unificados
+  en `EventContractText`; la serialización de hechos solo admite texto, booleano
+  o decimal y rechaza otros tipos en lugar de convertirlos.
+- **Pruebas nuevas (3):** nombres y orden exactos del evento, de las probabilidades
+  y de la respuesta de IA. El contrato suma 40 comprobaciones; arnés completo: 389/0
+  sobre la rama con Fase 3/7.
+- **Sin cambios en los datos:** P-09 sigue `official: false`; el resto de
+  probabilidades deja `official`/`condition` en `null`; Order Flow en `null` si falta
+  y `informativeOnly: true`. El inventario OVN y los escenarios los llenan el
+  clasificador y el motor determinista de Fase 3; sin datos quedan `null`/
+  `UNDETERMINED` o vacíos, nunca inventados.

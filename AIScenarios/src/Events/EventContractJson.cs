@@ -182,6 +182,7 @@ public static class EventContractJson
 		writer.WriteEndObject();
 	}
 
+	/// <summary>Fact values allowed by the contract: text, boolean or decimal.</summary>
 	private static void WriteScalar(Utf8JsonWriter writer, object? value)
 	{
 		switch (value)
@@ -202,18 +203,10 @@ public static class EventContractJson
 				writer.WriteStringValue(number.ToString(CultureInfo.InvariantCulture));
 
 				return;
-			case int number:
-				writer.WriteNumberValue(number);
-
-				return;
-			case double number:
-				writer.WriteStringValue(number.ToString("G17", CultureInfo.InvariantCulture));
-
-				return;
 			default:
-				writer.WriteStringValue(Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty);
-
-				return;
+				throw new ArgumentException(
+					$"Unsupported fact value type '{value.GetType().Name}'. Use text, boolean or decimal.",
+					nameof(value));
 		}
 	}
 

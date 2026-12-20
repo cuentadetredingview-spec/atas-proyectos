@@ -60,6 +60,42 @@ internal static class EventContractChecks
 		using var document = JsonDocument.Parse(json);
 		var root = document.RootElement;
 
+		Program.Check("event contract: top-level and nested field names and order follow plan 5.2",
+			Keys(root).SequenceEqual(new[]
+			{
+				"schemaVersion", "eventId", "sequence", "occurredAtUtc", "newYorkTime", "instrument", "timeframes",
+				"barIndex", "trigger", "dataQuality", "context", "probabilities", "scenarios", "entries",
+				"orderFlowMetrics", "traceability"
+			})
+			&& Keys(root.GetProperty("timeframes")).SequenceEqual(new[] { "structure", "movement", "execution" })
+			&& Keys(root.GetProperty("trigger")).SequenceEqual(new[] { "type", "ruleIds", "summary" })
+			&& Keys(root.GetProperty("dataQuality")).SequenceEqual(new[]
+			{
+				"status", "flags", "sessionsValid", "structureReliable", "hasVolumeProfile", "orderFlowAvailable"
+			})
+			&& Keys(root.GetProperty("context")).SequenceEqual(new[]
+			{
+				"phase", "opening", "overnight", "ranges", "gap", "valueArea", "facts"
+			})
+			&& Keys(root.GetProperty("context").GetProperty("opening")).SequenceEqual(new[] { "type", "location" })
+			&& Keys(root.GetProperty("context").GetProperty("overnight")).SequenceEqual(new[]
+			{
+				"high", "low", "poc", "vah", "val", "sizePoints", "inventory", "inventorySource"
+			})
+			&& Keys(root.GetProperty("context").GetProperty("ranges")).SequenceEqual(new[] { "ib", "orb", "previousRth", "rth" })
+			&& Keys(root.GetProperty("context").GetProperty("ranges").GetProperty("ib")).SequenceEqual(new[] { "high", "low", "sizePoints" })
+			&& Keys(root.GetProperty("context").GetProperty("ranges").GetProperty("orb")).SequenceEqual(new[] { "high", "low", "sizePoints" })
+			&& Keys(root.GetProperty("context").GetProperty("ranges").GetProperty("previousRth")).SequenceEqual(new[] { "high", "low", "close" })
+			&& Keys(root.GetProperty("context").GetProperty("ranges").GetProperty("rth")).SequenceEqual(new[] { "high", "low" })
+			&& Keys(root.GetProperty("context").GetProperty("gap")).SequenceEqual(new[] { "direction", "sizePoints", "halfGap", "filledFraction" })
+			&& Keys(root.GetProperty("context").GetProperty("valueArea")).SequenceEqual(new[] { "percent", "source" })
+			&& Keys(root.GetProperty("entries")).SequenceEqual(new[] { "levelA", "levelB", "noTradeReason" })
+			&& Keys(root.GetProperty("orderFlowMetrics")).SequenceEqual(new[]
+			{
+				"informativeOnly", "barDelta", "cumulativeDelta", "bidVolume", "askVolume", "note"
+			})
+			&& Keys(root.GetProperty("traceability")).SequenceEqual(new[] { "snapshotBar", "ruleIds", "fieldSources" }));
+
 		Program.Check("event contract: header fields match the plan",
 			root.GetProperty("sequence").GetInt32() == 7
 			&& root.GetProperty("instrument").GetString() == "NQ"
@@ -209,6 +245,10 @@ internal static class EventContractChecks
 		using var document = JsonDocument.Parse(json);
 		var probabilities = document.RootElement.GetProperty("probabilities").EnumerateArray().ToList();
 		var p09 = probabilities.FirstOrDefault(item => item.GetProperty("id").GetString() == "P-09");
+
+		Program.Check("event contract: probability field names and order follow plan 5.2",
+			p09.ValueKind == JsonValueKind.Object
+			&& Keys(p09).SequenceEqual(new[] { "id", "event", "text", "official", "condition", "state", "source", "ruleIds" }));
 
 		Program.Check("event contract: P-09 keeps its original text and is marked not official",
 			p09.ValueKind == JsonValueKind.Object
@@ -408,6 +448,14 @@ internal static class EventContractChecks
 		using var document = JsonDocument.Parse(json);
 		var root = document.RootElement;
 
+		Program.Check("reasoning contract: field names and order follow plan 5.3",
+			Keys(root).SequenceEqual(new[]
+			{
+				"schemaVersion", "eventId", "summary", "primaryScenarioId", "alternativeScenarioId",
+				"missingConfirmations", "invalidation", "whatChanged", "citations", "rejectedReason"
+			})
+			&& Keys(root.GetProperty("citations")).SequenceEqual(new[] { "ruleIds", "scenarioIds", "fields" }));
+
 		Program.Check("reasoning contract: schema and event id match the response",
 			root.GetProperty("schemaVersion").GetString() == "ai-scenarios.reasoning.v1"
 			&& root.GetProperty("eventId").GetString() == "evt-20261219-103000-0007"
@@ -470,4 +518,7 @@ internal static class EventContractChecks
 
 	private static decimal ParseDecimal(JsonElement element) =>
 		decimal.Parse(element.GetString()!, CultureInfo.InvariantCulture);
+
+	private static string[] Keys(JsonElement element) =>
+		element.EnumerateObject().Select(property => property.Name).ToArray();
 }

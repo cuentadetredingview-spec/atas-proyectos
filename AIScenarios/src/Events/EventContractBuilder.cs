@@ -17,8 +17,6 @@ public static class EventContractBuilder
 {
 	private static readonly string[] NewYorkIds = ["Eastern Standard Time", "America/New_York"];
 
-	public const string NoTradeReason = "WAIT / NO TRADE: sin setup confirmado";
-	public const string OrderFlowNote = "Sin umbrales del curso; no confirma escenarios";
 	public const string ProbabilityEngineSource = "SessionIntelligence.Core.ProbabilityEngine";
 	public const string P09Source = "estimado / pendiente de Sesión 3 Parte 2";
 
@@ -111,7 +109,7 @@ public static class EventContractBuilder
 			{
 				LevelA = Array.Empty<System.Text.Json.JsonElement>(),
 				LevelB = null,
-				NoTradeReason = NoTradeReason
+				NoTradeReason = EventContractText.NoTradeReason
 			},
 			OrderFlowMetrics = BuildOrderFlow(orderFlow, cumulativeDelta),
 			Traceability = new EventTraceability
@@ -261,7 +259,7 @@ public static class EventContractBuilder
 				CumulativeDelta = null,
 				BidVolume = null,
 				AskVolume = null,
-				Note = OrderFlowNote
+				Note = EventContractText.OrderFlowNote
 			};
 		}
 
@@ -272,7 +270,7 @@ public static class EventContractBuilder
 			CumulativeDelta = Price(cumulativeDelta),
 			BidVolume = orderFlow.HasBarOrderFlow ? Price(orderFlow.Bid) : null,
 			AskVolume = orderFlow.HasBarOrderFlow ? Price(orderFlow.Ask) : null,
-			Note = OrderFlowNote
+			Note = EventContractText.OrderFlowNote
 		};
 	}
 

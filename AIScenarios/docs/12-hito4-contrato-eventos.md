@@ -8,14 +8,20 @@ HTTP, sin llamadas a IA y sin validación de la respuesta (Fase 6). No inicia la
 (motores de contexto/escenarios). No se tocó `SessionIntelligence/src`, `tests` ni
 `dist`.
 
+**Estado en la rama:** la Fase 3, la Fase 7 y las reglas informativas ya están
+integradas (ver `docs/14` y `docs/15`). El contrato mantiene los campos y el orden
+de §5.2/§5.3; `context.overnight.inventory` y `scenarios` se llenan con el
+clasificador y el motor determinista de Fase 3, sin inventar datos.
+
 ## 1. Archivos añadidos o cambiados
 
 | Archivo | Responsabilidad |
 |---|---|
 | `AIScenarios/src/Events/EventContract.cs` | DTO del evento de entrada (`ai-scenarios.event.v1`) y de la respuesta esperada (`ai-scenarios.reasoning.v1`), tipos de disparador y versiones de esquema. |
 | `AIScenarios/src/Events/EventContractJson.cs` | Serialización JSON canónica: orden fijo de claves, cultura invariante, decimales como texto exacto, UTF-8 sin BOM y salto `\n`. |
-| `AIScenarios/src/Events/EventContractBuilder.cs` | Construye el evento desde `SessionSnapshot`, `SessionSpec`, `DataQualityReport` y `OrderFlowBar`. No inventa niveles ni reglas. |
-| `AIScenarios/tests/AIScenarios.Tests/EventContractChecks.cs` | 33 comprobaciones del contrato con datos sintéticos. |
+| `AIScenarios/src/Events/EventContractBuilder.cs` | Construye el evento desde `SessionSnapshot`, `SessionSpec`, `DataQualityReport` y `OrderFlowBar`; integra el clasificador OVN y el motor de escenarios de Fase 3. No inventa niveles ni reglas. |
+| `AIScenarios/src/Events/ScenarioContractJson.cs` | Serialización JSON canónica de cada escenario dentro del contrato (Fase 3). |
+| `AIScenarios/tests/AIScenarios.Tests/EventContractChecks.cs` | 40 comprobaciones del contrato con datos sintéticos, incluidos nombres y orden exactos de campos del plan §5. |
 | `AIScenarios/tests/AIScenarios.Tests/AIScenarios.Tests.csproj` | Enlaza `src/Events/*.cs`. |
 | `AIScenarios/tests/AIScenarios.Tests/Program.cs` | Llama a `EventContractChecks.Run()`. |
 
@@ -45,11 +51,15 @@ HTTP, sin llamadas a IA y sin validación de la respuesta (Fase 6). No inicia la
   `null` y `orderFlowAvailable` es verdadero.
 - **Datos ausentes:** niveles no formados, hueco inexistente o perfiles ausentes se
   escriben `null`; los campos de rango vacío quedan `null` y el hueco como `NONE`.
-  El inventario OVN queda `null` porque su clasificador es de Fase 3; la trazabilidad
-  lo dice explícitamente (`NO DISPONIBLE`).
-- **Scenarios y entries:** `scenarios: []`, `entries.levelA: []`,
-  `entries.levelB: null` y `entries.noTradeReason: "WAIT / NO TRADE: sin setup
-  confirmado"`. No se inventan escenarios hasta la Fase 4/5.
+  Si hay OVN formado, `inventory` e `inventorySource` salen de
+  `OvnInventoryClassifier` (Fase 3); sin datos suficientes el código es
+  `UNDETERMINED` con un motivo. Sin OVN formado quedan `null`.
+- **Scenarios y entries:** `scenarios` sale de `ScenarioEngine` (Fase 3) y se
+  serializa con `ScenarioContractJson`. Las entradas siguen vacías:
+  `entries.levelA: []`, `entries.levelB: null` y
+  `entries.noTradeReason: "WAIT / NO TRADE: sin setup confirmado"` hasta las
+  Fases 4/5.
+- **Textos fijos:** `noTradeReason` y la nota de Order Flow viven en `EventContractText`, una sola vez para DTO y builder.
 - **Trazabilidad:** `snapshotBar`, `ruleIds` (disparador + hechos, sin duplicados) y
   `fieldSources` que apunta cada campo a su origen real (`SessionSnapshot.*`,
   `SessionSpec.*`, `DataQualityReport`, `OrderFlowBar`, `ProbabilityEngine.Build`).
@@ -61,14 +71,17 @@ HTTP, sin llamadas a IA y sin validación de la respuesta (Fase 6). No inicia la
   `whatChanged`, citas y `rejectedReason`. La validación de contenido (números,
   reglas, campos citados) queda para la Fase 6.
 
-## 3. Comprobaciones nuevas (33)
+## 3. Comprobaciones del contrato (40)
 
+- Nombres y orden exactos de todos los campos del evento, sus objetos internos, cada probabilidad y la respuesta de IA, contra el plan §5.2 y §5.3 (sin campos de más).
+- Los hechos solo admiten texto, booleano o decimal; otro tipo se rechaza.
 - Determinismo del JSON y del `eventId`; sin BOM; saltos `\n`; UTF-8.
 - Cabecera, `timeframes`, hora NY con horario de verano y UTC; disparador con reglas.
 - Calidad de datos sana (`OK`, sin banderas) y con order flow ausente (`WARNING` +
   `NO_ORDER_FLOW`).
 - Área de valor 68 % con fuente; niveles, rangos, hueco y OVN coinciden con el
-  snapshot y se serializan como texto; inventario OVN `null`.
+  snapshot y se serializan como texto; inventario OVN `null` sin OVN formado y con
+  resultado del clasificador cuando hay datos.
 - Probabilidades: P-09 conserva texto, marca de no oficial y fuente; resto con
   `official`/`condition` `null` y texto del motor; sin lenguaje de probabilidad de
   ganar.
@@ -77,6 +90,8 @@ HTTP, sin llamadas a IA y sin validación de la respuesta (Fase 6). No inicia la
 - Snapshot vacío: `eventId` placeholder, niveles `null`, sin probabilidades, estado
   `UNAVAILABLE` con `NO_DATA`, sin inventar nada.
 - Hechos con texto, booleano y decimal; trazabilidad con reglas únicas y fuentes.
+- Escenarios deterministas de Fase 3 en el contrato, con sus condiciones,
+  objetivos, invalidación y trazabilidad; las entradas siguen en `null`.
 - Respuesta de IA: esquema, resumen, citas y determinismo.
 - Seis disparadores conocidos y rechazo de uno desconocido.
 
@@ -88,7 +103,7 @@ HTTP, sin llamadas a IA y sin validación de la respuesta (Fase 6). No inicia la
 | `dotnet build DeepTradesOrderFlow.csproj -c Release` | Correcta, 0 avisos, 0 errores |
 | `dotnet build SessionIntelligence/SessionIntelligence.csproj -c Release` | Correcta, 0 avisos, 0 errores |
 | `dotnet run --project SessionIntelligence/tests/SessionIntelligence.Tests -c Release` | `passed: 475, failed: 0` |
-| `dotnet run --project AIScenarios/tests/AIScenarios.Tests -c Release` | `passed: 253, failed: 0` (220 anteriores + 33 nuevos) |
+| `dotnet run --project AIScenarios/tests/AIScenarios.Tests -c Release` | `passed: 389, failed: 0` (220 anteriores + 40 del contrato + 129 de Fase 3/7) |
 | `git diff -- SessionIntelligence/src SessionIntelligence/tests SessionIntelligence/dist` | vacío |
 
 ## 5. Comandos para validar en local
@@ -115,5 +130,6 @@ proyectos de prueba son ejecutables de consola: se ejecutan con `dotnet run`, no
   diagnóstico no incluye esos datos.
 - Cliente HTTP y motor de IA, validación de respuestas y trazabilidad de citas
   (Fase 6).
-- Motores de contexto, escenarios y entradas (Fases 3 a 5).
-- Clasificador de inventario OVN (Fase 3) para completar `context.overnight.inventory`.
+- Entradas (Fase 5), familias sin regla, umbrales R-10/M-02 y calibración de
+  parámetros provisionales (ver `docs/15`). Contexto, escenarios y clasificador OVN
+  ya están en la rama (Fase 3).

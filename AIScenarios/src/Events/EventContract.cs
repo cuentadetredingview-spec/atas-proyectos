@@ -150,11 +150,18 @@ public sealed class EventProbability
 	public IReadOnlyList<string> RuleIds { get; init; } = Array.Empty<string>();
 }
 
+/// <summary>Fixed contract texts from plan 06 §5.2; one source, no copies.</summary>
+public static class EventContractText
+{
+	public const string NoTradeReason = "WAIT / NO TRADE: sin setup confirmado";
+	public const string OrderFlowNote = "Sin umbrales del curso; no confirma escenarios";
+}
+
 public sealed class EventEntries
 {
 	public IReadOnlyList<JsonElement> LevelA { get; init; } = Array.Empty<JsonElement>();
 	public JsonElement? LevelB { get; init; }
-	public string NoTradeReason { get; init; } = "WAIT / NO TRADE: sin setup confirmado";
+	public string NoTradeReason { get; init; } = EventContractText.NoTradeReason;
 }
 
 public sealed class EventOrderFlowMetrics
@@ -164,7 +171,7 @@ public sealed class EventOrderFlowMetrics
 	public string? CumulativeDelta { get; init; }
 	public string? BidVolume { get; init; }
 	public string? AskVolume { get; init; }
-	public string Note { get; init; } = "Sin umbrales del curso; no confirma escenarios";
+	public string Note { get; init; } = EventContractText.OrderFlowNote;
 }
 
 public sealed class EventTraceability
