@@ -906,3 +906,33 @@ Solo `AIScenarios` y su arnés de pruebas. No toqué `SessionIntelligence/src`,
 - **Informe:** `AIScenarios/docs/09-hito2-capa-datos.md` (capa de datos) y
   `AIScenarios/docs/08-hito2-diagnostico-atas.md` (modo diagnóstico).
 - **Sin Hito 3:** no hay `ParitySnapshotWriter`, contrato de eventos ni motores.
+
+---
+
+### 2026-12-20 · AI SCENARIOS Fase 2: Hito 3, paridad completa y volcado canónico (regla 5: te aviso)
+
+Solo `AIScenarios` y su arnés de pruebas. No toqué `SessionIntelligence/src`,
+`tests` ni `dist`. No avancé al Hito 4.
+
+- **`ParitySnapshotWriter`** en `AIScenarios/src/Diagnostics/`: JSON canónico con
+  orden fijo, cultura invariante, decimales como texto exacto y salto `\n`. Incluye
+  snapshot, targets, probabilidades, proyecciones y dashboard. Tiene `Write`,
+  `Compose` (salidas de cualquier ensamblado) y `Serialize`.
+- **Paridad contra el DLL original (plan A):** el arnés referencia
+  `SessionIntelligence/dist/SessionIntelligence.dll` (1.6.2.0) con alias `Original`
+  y compara el volcado completo barra por barra contra el Core enlazado. Resultado:
+  29 fixtures, 210 barras, 0 diferencias. No hizo falta el plan B.
+- **Fixtures nuevos (18):** rollover OVN/RTH, apertura dentro/arriba/abajo/cerrada,
+  gap arriba/abajo con Half GAP, OpenDrive arriba/abajo, ORR arriba/abajo,
+  OpenAuction, NormalVariation, Balance, OTF bajista, festivo con cierre temprano,
+  gráfico de 60 min, retick de la barra en curso y perfil de volumen rico.
+- **Informe 68 % vs 70 %:** `AIScenarios/docs/11-informe-diferencias-68-70.md`.
+  Solo 2 de 29 fixtures muestran diferencias (21 barras): cambian VAH o VAL en
+  OVN/RTH/día previo, y con ellos targets y dashboard. POC, cierre previo, tipo de
+  apertura y probabilidades no cambian en estos datos sintéticos.
+- **Verificación local:** `AIScenarios`, proyecto raíz y `SessionIntelligence`
+  compilan en Release con 0 avisos y 0 errores; pruebas originales 475/0; arnés
+  nuevo 220/0 (146 anteriores + 74 nuevos).
+- **Informe:** `AIScenarios/docs/10-hito3-informe.md`.
+- **Pendiente:** históricos de 10 días (Issue #1), volcado real en ATAS (Issue #3),
+  contrato de eventos y motores. Sin Hito 4.

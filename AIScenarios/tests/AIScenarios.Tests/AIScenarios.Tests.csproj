@@ -7,7 +7,20 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>AIScenarios.Tests</RootNamespace>
     <AssemblyName>AIScenarios.Tests</AssemblyName>
+    <!-- The original dist DLL carries the Windows platform attribute because it
+         is compiled with ATAS/WinForms. The parity check only uses its Core types
+         and still runs with the plain .NET SDK. -->
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
+  <ItemGroup>
+    <!-- Original dist DLL (1.6.2.0) with the Original alias: parity against the
+         shipped binary, not only against the linked source. -->
+    <Reference Include="SessionIntelligenceOriginal">
+      <HintPath>..\..\..\SessionIntelligence\dist\SessionIntelligence.dll</HintPath>
+      <Aliases>Original</Aliases>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
   <ItemGroup>
     <!-- Core and AIScenariosSpec have no ATAS dependency, so the harness runs
          on any machine with the .NET SDK. -->

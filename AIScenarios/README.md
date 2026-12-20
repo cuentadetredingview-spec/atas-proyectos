@@ -9,7 +9,7 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 | Fase | Contenido | Estado |
 |---|---|---|
 | Fase 1 | Research & code audit: indicador original, metodología, API de ATAS, arquitectura | **hecho (solo documentación)** |
-| Fase 2 | Data integration: puente de datos verificado contra el indicador original | **Hitos 1 y 2 hechos** (proyecto, Core enlazado, spec, arnés de paridad, capa de datos y modo diagnóstico; ver `docs/07-hito1-informe.md`, `docs/08-hito2-diagnostico-atas.md` y `docs/09-hito2-capa-datos.md`) |
+| Fase 2 | Data integration: puente de datos verificado contra el indicador original | **Hitos 1, 2 y 3 hechos** (proyecto, Core enlazado, spec, arnés de paridad, capa de datos, modo diagnóstico, volcado canónico y paridad contra el DLL original; ver `docs/07` a `docs/11`) |
 | Fase 3 | Context engine determinista | pendiente |
 | Fase 4 | Scenario engine: familias, estados, invalidaciones | pendiente |
 | Fase 5 | Entry projection: zonas (nivel A) y setups completos (nivel B) | pendiente |
@@ -17,12 +17,13 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 | Fase 7 | Visualización: dashboard y capas del gráfico | pendiente |
 | Fase 8 | Testing y validación | pendiente |
 
-**Hitos 1 y 2 de Fase 2 hechos:** existen `AIScenarios.csproj`,
+**Hitos 1, 2 y 3 de Fase 2 hechos:** existen `AIScenarios.csproj`,
 `AIScenariosIndicator`, `AIScenariosSpec` (68 % en producción, 70 % en paridad),
-el arnés de paridad con diagnósticos de P-18/P-19 y OTF/fase dentro del IB, y la
+el arnés de paridad con diagnósticos de P-18/P-19 y OTF/fase dentro del IB, la
 capa de datos (`AtasCandleReader`, `SessionCandleFactory`, `OrderFlowBar`,
-`DataQuality`) con fixtures sintéticos de Bid/Ask/Delta. Ver
-[`docs/09-hito2-capa-datos.md`](docs/09-hito2-capa-datos.md).
+`DataQuality`) con fixtures sintéticos de Bid/Ask/Delta, el volcado canónico
+`ParitySnapshotWriter`, la paridad contra el DLL original y el informe
+68 % vs 70 %.
 
 **Hito 2 (modo diagnóstico):** el indicador tiene un ajuste `DebugMode` (por
 defecto apagado) y una ruta de volcado. Con el modo activado escribe una línea
@@ -30,8 +31,8 @@ por barra con la hora NY y los niveles clave (`DiagnosticDump`) en el registro
 de ATAS y en un archivo de texto (`DiagnosticDumpWriter`), para comparar con el
 panel de Session Intelligence. Ver
 [`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md).
-Falta la prueba con un gráfico real. No hay todavía `ParitySnapshotWriter`,
-contrato de eventos ni motores de contexto/escenarios (Hito 3, no iniciado).
+Falta la prueba con un gráfico real. No hay todavía contrato de eventos ni
+motores de contexto/escenarios (Hito 4 en adelante, no iniciados).
 `SessionIntelligence/src`, `tests` y `dist` siguen sin cambios.
 
 ## Compilar y probar
@@ -58,6 +59,8 @@ Aplicaciones, ejecutar el DLL: `dotnet AIScenarios/tests/AIScenarios.Tests/bin/R
 - [`docs/07-hito1-informe.md`](docs/07-hito1-informe.md) — informe del Hito 1: estructura, enlace de solo lectura al Core, spec 68/70, arnés de paridad y diagnósticos P-18/P-19 y OTF/fase dentro del IB.
 - [`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md) — Hito 2: modo diagnóstico para el volcado real en ATAS (ajustes, formato de línea, comparación con el panel y comprobaciones).
 - [`docs/09-hito2-capa-datos.md`](docs/09-hito2-capa-datos.md) — Hito 2: capa de datos, interfaz sin ATAS, Order Flow separado, calidad de datos y fixtures sintéticos.
+- [`docs/10-hito3-informe.md`](docs/10-hito3-informe.md) — Hito 3: volcado JSON canónico, paridad completa contra el DLL original y juegos sintéticos ampliados.
+- [`docs/11-informe-diferencias-68-70.md`](docs/11-informe-diferencias-68-70.md) — diferencias esperadas entre el perfil de producción (68 %) y el original (70 %).
 
 ## Reglas que no se rompen
 

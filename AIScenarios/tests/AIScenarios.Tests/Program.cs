@@ -45,6 +45,10 @@ internal static class Program
 		MarketDataChecks.Run();
 
 		Console.WriteLine();
+		Console.WriteLine("== Hito 3: canonical parity dump, original DLL and 68 % vs 70 % report ==");
+		ParityChecks.Run();
+
+		Console.WriteLine();
 		Console.WriteLine($"passed: {_passed}, failed: {_failed}");
 
 		return _failed == 0 ? 0 : 1;
@@ -118,7 +122,7 @@ internal static class Program
 
 	// ---------------------------------------------------------------- parity
 
-	private static List<Fixture> AllFixtures()
+	internal static List<Fixture> AllFixtures()
 	{
 		var fixtures = new List<Fixture>();
 
@@ -729,7 +733,7 @@ internal static class Program
 		return new Fixture("Profile-OVN", bars);
 	}
 
-	private sealed class Fixture
+	internal sealed class Fixture
 	{
 		public Fixture(string name, List<SessionCandle> bars)
 		{
