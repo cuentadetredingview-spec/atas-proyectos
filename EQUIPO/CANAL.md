@@ -934,8 +934,9 @@ Solo `AIScenarios` y su arnés de pruebas. No toqué `SessionIntelligence/src`,
   compilan en Release con 0 avisos y 0 errores; pruebas originales 475/0; arnés
   nuevo 220/0 (146 anteriores + 74 nuevos).
 - **Informe:** `AIScenarios/docs/10-hito3-informe.md`.
-- **Pendiente:** históricos de 10 días (Issue #1), volcado real en ATAS (Issue #3),
-  contrato de eventos y motores. Sin Hito 4.
+- **Pendiente:** históricos de 10 días (Issue #1); el volcado real del modo diagnóstico
+  se hizo el 2026-12-19 (ver abajo); faltan volcado JSON canónico y Bid/Ask/Delta
+  reales en ATAS (Issue #3), contrato de eventos y motores. Sin Hito 4.
 
 ---
 
@@ -961,7 +962,8 @@ inicié la Fase 3.
   compilan en Release con 0 avisos y 0 errores; pruebas originales 475/0; arnés
   nuevo 253/0 (220 anteriores + 33 nuevos).
 - **Informe:** `AIScenarios/docs/12-hito4-contrato-eventos.md`.
-- **Pendiente:** históricos (Issue #1), prueba real en ATAS (Issue #3), motores de
+- **Pendiente:** históricos (Issue #1), Bid/Ask/Delta reales y volcado JSON canónico
+  en ATAS (Issue #3; el modo diagnóstico ya se probó el 2026-12-19), motores de
   contexto/escenarios/entradas y cliente de IA con validación (Fase 3 en adelante).
 
 ---
