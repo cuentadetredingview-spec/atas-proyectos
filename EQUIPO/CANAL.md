@@ -1098,3 +1098,12 @@ Solo `AIScenarios/docs/15-fase3-reglas-informativas.md` y `EQUIPO/CANAL.md`. No 
 - **Ajustes:** `settings_get` lista las 7 propiedades del grupo `Método (informativo)` con sus valores iniciales; `settings_patch` de `ReturnsHalfRun` 3→2→3 se aplica y se restaura. El texto del grupo está en la DLL.
 - **Logs:** sin avisos ni errores recientes de `AIScenarios`.
 - **Límite:** con la RTH cerrada no se vio una vela RTH en formación; se confirmó el criterio `INTRAVELA` en 1m y el fallback en 30m. Falta verlo en vivo con RTH abierta.
+
+### 2026-12-21 · AI SCENARIOS: cierre/OVN, carrera de render y replay RTH (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Commit `6bcd1cf`:** `RthCandleTracker` marca completa la última vela de 30m al cerrar RTH (16:00 NY), devuelve `IsInRth=false`/`HasRthData=false` y motivo (`RTH CERRADA: ESPERANDO APERTURA` de 16:00 a 18:00 NY; `OVN EN CURSO: ESPERANDO APERTURA RTH` en OVN); `MethodEngine` devuelve las cuatro lecturas `INDETERMINADO` con ese motivo y `MethodCandleSet.Empty` conserva `SIN VELAS 30M RTH`. `Apply`/`Snapshot`/`Reset` protegidos con lock: el primer replay mostró `AIScenariosIndicator render error. Collection was modified...` por lectura concurrente desde `OnRender`. Pruebas nuevas de cierre, OVN, `MethodEngine` fuera de RTH, integración/panel y concurrencia.
+- **Verificación local:** ambos proyectos Release 0 avisos / 0 errores; arnés `passed: 386, failed: 0` (55 comprobaciones en `MethodChecks`); diff de `SessionIntelligence` vacío.
+- **ATAS (2026-12-21, 19:58–20:15 NY):** `AIScenarios.dll` final sha256 `2068a7b7e9ec3600f6b1d27cc96640b2e3106422aa1ceac1885e3c3277cc665a`, recarga 8/0 fallidos. OVN en vivo (`ecenariosmnq`, MNQ 1m 5 días): cuatro filas `INFO` `INDETERMINADO` con `OVN EN CURSO: ESPERANDO APERTURA RTH`. Replay MNQ 1m sobre RTH del 2026-12-16: a las 14:15 NY (RTH abierta, vela 30m en formación con ≥50 %) `REGLA 50 %` `NO · INTRAVELA` con `1 DE 3 VELAS (INTRAVELA)`; a las 16:00 NY `SESIÓN CERRADA` y cuatro filas `INFO` `INDETERMINADO` con `RTH CERRADA: ESPERANDO APERTURA`. Pasadas finales sin errores/avisos de `AIScenarios` en logs; `replay_exit` restaura live con ambos indicadores cargados.
+- **Documentación:** actualizado `docs/15-fase3-reglas-informativas.md` (§2, §3.4, §5, §6.2, §7). Siguen pendientes M-02, umbral R-10, familias sin regla, calibración (Issue #1), Fases 5 y 6.

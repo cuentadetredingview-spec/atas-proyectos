@@ -15,7 +15,7 @@ escenario.
 |---|---|
 | `src/Method/MethodOptions.cs` | Parámetros configurables con los rangos de docs/05 y valores iniciales marcados PROVISIONAL; `Normalized()` limita al rango documentado. |
 | `src/Method/MethodReadings.cs` | Modelos de lectura: `ExcessReading`, `PoorHighLowReading`, `WeakHighLowReading`, `ReturnsHalfReading` y `MethodReading`. Todos con `IsInformative = true`. |
-| `src/Method/RthCandleTracker.cs` | Construye velas RTH de 30 min propias desde `RawBar`, sin tocar el Core; soporta reticks, ignora OVN, reinicia por día RTH y marca si hay datos intravela (`< 30 min`). |
+| `src/Method/RthCandleTracker.cs` | Construye velas RTH de 30 min propias desde `RawBar`, sin tocar el Core; soporta reticks, ignora OVN, reinicia por día RTH, marca si hay datos intravela (`< 30 min`), completa la última vela al cerrar RTH y devuelve motivo fuera de RTH. `Apply`/`Snapshot`/`Reset` usan un lock para convivir con el render. |
 | `src/Method/MethodAnalyzers.cs` | Analizadores `ExcessAnalyzer`, `PoorHighLowAnalyzer`, `WeakHighLowAnalyzer`, `ReturnsHalfAnalyzer` y `MethodEngine` (referencias del snapshot). |
 | `src/Scenarios/Scenario.cs` | `ScenarioConditionKind.Informative`, `IsInformative`, `AffectsState`; `Scenario.InformativeConditions`; `ScenarioReport.Method`. |
 | `src/Scenarios/ScenarioEngine.cs` | Añade 4 condiciones informativas por escenario; los ids y estados no dependen de ellas; `RuleIds` incluye `R-12` y `C-06`. |
@@ -23,7 +23,7 @@ escenario.
 | `src/Events/ScenarioContractJson.cs` | Serializa `informativeConditions` con `kind = "INFORMATIVE"`. |
 | `src/Events/EventContractBuilder.cs` | Acepta `MethodReading? method` y añade la fuente de trazabilidad `scenarios.informativeConditions`. |
 | `src/AIScenariosIndicator.cs` | Alimenta `RthCandleTracker` en `Rebuild` y en `OnCalculate`; ajustes del grupo `Método (informativo)`; pasa la lectura al panel. |
-| `tests/AIScenarios.Tests/MethodChecks.cs` | 49 comprobaciones nuevas de reglas, tracker, integración, panel, contrato y determinismo. |
+| `tests/AIScenarios.Tests/MethodChecks.cs` | 55 comprobaciones nuevas de reglas, tracker, integración, panel, contrato y determinismo. |
 | `tests/AIScenarios.Tests/Program.cs` | Ejecuta `MethodChecks.Run()`. |
 | `AIScenarios.Tests.csproj` | Enlaza `src/Method/*.cs`. |
 
@@ -48,6 +48,15 @@ descarta las barras OVN. `Completed` son los cubos anteriores al cubo de la últ
 barra; `Forming` es el cubo en curso. `HasIntradayBars` es verdadero cuando el
 intervalo de barra es menor de 30 min (gráficos 1m, 5m, etc.); en 30m o 60m queda
 falso y la regla del 50 % usa el fallback de velas cerradas.
+
+Al cerrar RTH (16:00 NY) la última vela de 30 min se marca completa
+(`Complete = true`, `Forming = null`), `IsInRth = false` y `HasRthData = false`.
+Antes de la siguiente apertura `MethodEngine.Build` devuelve las cuatro lecturas
+`INDETERMINADO` con el motivo de sesión (`RTH CERRADA: ESPERANDO APERTURA` de
+16:00 a 18:00 NY; `OVN EN CURSO: ESPERANDO APERTURA RTH` en OVN o antes de
+09:30 NY), sin evaluar reglas con velas de una RTH anterior. `Apply`, `Snapshot`
+y `Reset` están protegidos por un lock porque `OnRender` puede pedir el snapshot
+mientras `OnCalculate` aplica barras.
 
 ## 3. Reglas y parámetros
 
@@ -110,6 +119,9 @@ valor fuera de rango.
   `Criterion = VELAS_CERRADAS_FALLBACK` (`FALLBACK` en el panel).
 - Si la racha se rompe por una vela que no devuelve el 50 %, se reinicia. Sin velas:
   `INDETERMINADO` (`SIN VELAS 30M RTH`).
+- **Fuera de RTH:** `HasRthData` es falso y las cuatro lecturas quedan
+  `INDETERMINADO` con el motivo de cierre u OVN; nunca se reutiliza la última vela
+  de una RTH anterior. El snapshot vacío sin sesión conserva `SIN VELAS 30M RTH`.
 
 ## 4. Integración como condición informativa
 
@@ -153,10 +165,10 @@ motivo de `INDETERMINADO`). No se añade lenguaje de probabilidad de ganar.
 |---|---|
 | `dotnet build AIScenarios/AIScenarios.csproj -c Release` | Correcta, 0 avisos, 0 errores |
 | `dotnet build AIScenarios/tests/AIScenarios.Tests/AIScenarios.Tests.csproj -c Release` | Correcta, 0 avisos, 0 errores |
-| `dotnet AIScenarios/tests/AIScenarios.Tests/bin/Release/net10.0/AIScenarios.Tests.dll` | `passed: 380, failed: 0` |
+| `dotnet AIScenarios/tests/AIScenarios.Tests/bin/Release/net10.0/AIScenarios.Tests.dll` | `passed: 386, failed: 0` |
 | `git diff -- SessionIntelligence/src SessionIntelligence/tests SessionIntelligence/dist` | vacío |
 
-Comprobaciones nuevas de `MethodChecks` (49):
+Comprobaciones nuevas de `MethodChecks` (55):
 
 - **Opciones (2):** valores iniciales dentro de rango y límite de valores fuera de
   rango.
@@ -171,18 +183,25 @@ Comprobaciones nuevas de `MethodChecks` (49):
 - **Regla del 50 % (8):** fórmula, primera vela de 30 min evaluada intravela,
   intravela con vela en curso, fallback con 2 velas, fallback con 3 velas, racha
   rota, racha configurable de 2, sin velas.
-- **Tracker (6):** agregación OHLC 1m→30m, cierre al cambiar de cubo, retick sin
-  duplicar, reinicio de día RTH, OVN ignorado, gráfico de 30m sin intravela.
-- **MethodEngine (7):** exceso, Poor no detectado, Weak High en PH, regla 50 %
+- **Tracker (10):** agregación OHLC 1m→30m, cierre al cambiar de cubo, retick sin
+  duplicar, reinicio de día RTH, OVN ignorado, gráfico de 30m sin intravela, última
+  vela en formación antes de las 16:00, cierre a las 16:00 con última vela completa,
+  motivo OVN antes de la siguiente apertura y `Snapshot` seguro mientras `Apply`
+  corre en otro hilo.
+- **MethodEngine (8):** exceso, Poor no detectado, Weak High en PH, regla 50 %
   intravela, lectura informativa con `R-12`/`C-06`, sin velas → todo
-  `INDETERMINADO`, referencias del snapshot.
-- **Integración (7):** escenarios presentes, estados e ids idénticos con y sin
+  `INDETERMINADO` (`SIN VELAS 30M RTH`), fuera de RTH → todo `INDETERMINADO` con
+  motivo de sesión, referencias del snapshot.
+- **Integración (8):** escenarios presentes, estados e ids idénticos con y sin
   lectura, 4 condiciones `Informative`, lecturas reales sin confirmar, filas `INFO`
-  en el panel, `informativeConditions` en el contrato, fuente de trazabilidad y
-  ausencia de lenguaje de probabilidad de ganar.
+  en el panel, condiciones `UNKNOWN` y panel `INDETERMINADO` fuera de RTH con motivo,
+  `informativeConditions` en el contrato, fuente de trazabilidad y ausencia de
+  lenguaje de probabilidad de ganar.
 - **Determinismo (1):** mismos datos → mismas lecturas y notas.
 
-## 6. Verificación en ATAS (2026-12-20, 19:46–19:49 NY)
+## 6. Verificación en ATAS
+
+### 6.1 Prueba inicial de reglas informativas (2026-12-20, 19:46–19:49 NY)
 
 - `AIScenarios.dll` (Release, sha256
   `0d10481b4dd58b7529090bac5af62d052c54b7080407b6662b15927350da872c`) copiada a
@@ -205,10 +224,40 @@ Comprobaciones nuevas de `MethodChecks` (49):
   con `settings_patch` devuelve 2 y luego 3 al leerlo: el ajuste se aplica y se
   restaura.
 - **Logs:** sin avisos ni errores recientes de `AIScenarios`.
-- **Límite de la prueba en vivo:** al estar la RTH cerrada no se vio una vela RTH
+- **Límite de la prueba inicial:** al estar la RTH cerrada no se vio una vela RTH
   en formación durante la sesión; se confirmó el criterio `INTRAVELA` en 1m y el
-  fallback `VELAS_CERRADAS_FALLBACK` en 30m. La vela formativa intravela con RTH
-  abierta está cubierta por `MethodChecks` y queda pendiente verla en vivo.
+  fallback `VELAS_CERRADAS_FALLBACK` en 30m. Quedó cubierto con la corrección y el
+  replay de §6.2.
+
+### 6.2 Cierre/OVN y replay RTH (2026-12-21, 19:58–20:15 NY)
+
+- **Build final:** `AIScenarios.dll` Release (sha256
+  `2068a7b7e9ec3600f6b1d27cc96640b2e3106422aa1ceac1885e3c3277cc665a`) copiada a
+  `C:\Users\isaia\AppData\Roaming\ATAS X\Indicators\`; `extensions_reload`
+  (`indicators`): 8 cargados, 0 fallidos. Incluye la corrección de cierre/OVN y el
+  lock de `RthCandleTracker` (commit `6bcd1cf`).
+- **OVN en vivo (`ecenariosmnq`, MNQ 1m demo, 5 días, 19:58 NY):** las cuatro filas
+  `INFO` (`EXCESO`, `POOR HIGH/LOW`, `WEAK HIGH/LOW`, `REGLA 50 %`) muestran
+  `INDETERMINADO` con nota `OVN EN CURSO: ESPERANDO APERTURA RTH`; no se evalúan
+  velas de la RTH anterior. Escenarios e ids no cambian.
+- **Replay MNQ 1m (RTH histórica del miércoles 2026-12-16, 14:00–21:15 UTC,
+  `dataType = candles`):** con RTH abierta a las 14:15 NY (19:15:54 UTC), vela de
+  30m 14:00–14:30 en formación que devuelve ≥ 50 % en ese momento, el panel muestra
+  `REGLA 50 %` `NO` con extra `INTRAVELA` y nota
+  `SIN REGLA 50 %: 1 DE 3 VELAS (INTRAVELA)`; las otras tres filas `INFO` siguen
+  en `NO` con sus notas. Confirma que la vela en curso entra en la racha sin esperar
+  su cierre.
+- **Cierre de RTH en replay:** a las 16:00 NY (21:00:30 UTC) el panel muestra
+  `SESIÓN` `CERRADA` y las cuatro filas `INFO` en `INDETERMINADO` con motivo
+  `RTH CERRADA: ESPERANDO APERTURA`; la última vela de 30m queda completa.
+- **Carrera corregida:** la primera pasada de replay registró errores
+  `AIScenariosIndicator render error. Collection was modified after the enumerator
+  was instantiated.` porque `OnRender` leía el tracker mientras `OnCalculate`
+  aplicaba barras. Con el lock y la prueba de concurrencia, las pasadas finales de
+  replay (play, seek, cierre y salida) dejan 0 errores y 0 avisos de `AIScenarios`
+  en logs.
+- **Salida de replay:** `replay_exit` restaura los datos live; el gráfico conserva
+  `Session Intelligence` y `AI SCENARIOS` y vuelve a MNQ 1m demo.
 
 ## 7. Límites y pendiente
 
@@ -219,8 +268,9 @@ Comprobaciones nuevas de `MethodChecks` (49):
   pendientes.
 - Las velas de 4H citadas por el manual para Weak High/Low no se construyen en esta
   fase; solo se usan las referencias disponibles en el snapshot.
-- El tracker reinicia por día RTH y no conserva velas de sesiones anteriores; las
-  reglas solo miran la RTH en curso.
+- El tracker reinicia por día RTH y no conserva velas de sesiones anteriores; fuera
+  de RTH marca completa la última vela, `HasRthData = false` y las reglas quedan
+  `INDETERMINADO` con el motivo de cierre u OVN.
 - Fases 5 (entradas), 6 (IA) y el resto de la Fase 7 siguen pendientes.
 
 ## 8. Comandos para validar en local
