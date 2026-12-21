@@ -1078,3 +1078,12 @@ Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `t
   actualizados `docs/13-fase7-panel.md` y `AIScenarios/README.md`. Siguen pendientes
   M-02, umbral de R-10, familias sin regla, calibración OVN (Issue #1), Order Flow
   real (Issue #3), Fases 5 y 6.
+
+### 2026-12-21 · AI SCENARIOS Fase 3: reglas informativas de docs/05 (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Commit `b8620c6`:** capa `src/Method/` con `RthCandleTracker` (velas RTH 30m propias desde `RawBar`, reticks, OVN ignorado, reinicio diario, detección de datos intravela) y analizadores informativos: exceso (exclusión mutua con Poor, `ExcessMinTicks`), Poor High/Low (tolerancia 0–2 ticks), Weak High/Low (reacción en POC/ONH/ONL/PH/PL/VAH/VAL/Half GAP o estancamiento 1–2 pts / 1–3 h / 2–4 intentos) y regla del 50 % (intravela con vela en curso, fallback `VELAS_CERRADAS_FALLBACK`). Parámetros PROVISIONAL configurables en el grupo `Método (informativo)`.
+- **Integración:** `Scenario.InformativeConditions` (4 por escenario, `Kind=Informative`, nunca cambia estado), filas `INFO` en `ESCENARIOS`, `informativeConditions` en el contrato JSON y fuente de trazabilidad `scenarios.informativeConditions`. Estados e ids idénticos con y sin lectura.
+- **Verificación local:** ambos proyectos Release 0 avisos / 0 errores; arnés `passed: 380, failed: 0` (49 comprobaciones nuevas en `MethodChecks`); diff de `SessionIntelligence` vacío. No se desplegó ni probó en vivo en ATAS en esta ronda.
+- **Documentación:** nuevo `AIScenarios/docs/15-fase3-reglas-informativas.md`; actualizados `docs/02`, `docs/14`, `README.md` y este canal. Siguen pendientes M-02, umbral R-10, familias sin regla, calibración (Issue #1), Fases 5 y 6.

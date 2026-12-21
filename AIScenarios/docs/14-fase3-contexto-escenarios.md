@@ -158,8 +158,9 @@ ejecución.
 ### 6.1 Panel (`ESCENARIOS`)
 
 - Nuevo bloque después de `PROYECCIÓN ACTUAL` (se apaga con `ShowScenariosBlock`).
-- Muestra `RÉGIMEN` (con alineación), `OVN` (etiqueta `PROVISIONAL`), y una fila por
-  escenario: dirección (`▲`/`▼`), regla, nivel, precio, cifra de referencia e insignia
+- Muestra `RÉGIMEN` (con alineación), `OVN` (etiqueta `PROVISIONAL`), las cuatro
+  filas informativas `EXCESO`, `POOR HIGH/LOW`, `WEAK HIGH/LOW` y `REGLA 50 %`
+  (insignia `INFO`, ver `docs/15`), y una fila por escenario: dirección (`▲`/`▼`), regla, nivel, precio, cifra de referencia e insignia
   de estado (`WAIT CONF.`, `DETECTADO`, `COMPLETADO`, `DESCARTADO`, `INDETERMINADO`).
 - La nota de cada fila resume las condiciones: `S-05 CUMPLE · P-18 CUMPLE ·
   R-10 SIN REGLA · M-02 SIN REGLA`; en descartados/indeterminados incluye el motivo
@@ -178,9 +179,9 @@ ejecución.
 - `context.overnight.inventory` y `scenarios` aparecen en `traceability.fieldSources`.
 - `scenarios[]` se serializa con `ScenarioContractJson`: `id`, `family`, `direction`,
   `state`, `sourceRuleId`, `event`, `scenario`, `level`, `probability`,
-  `originContext`, `neededConditions`, `confirmations`, `entryZone`, `entry`, `stop`,
-  `targets`, `invalidation`, `lastReason`, `updatedAt`, `updatedBar`,
-  `traceability` y `evidence`.
+  `originContext`, `neededConditions`, `confirmations`, `informativeConditions`,
+  `entryZone`, `entry`, `stop`, `targets`, `invalidation`, `lastReason`, `updatedAt`,
+  `updatedBar`, `traceability` y `evidence`.
 - `EventContractBuilder.Build` acepta opcionales `ovnInput`, `ovnOptions` y
   `scenarios`; sin `scenarios` calcula el informe con el mismo motor.
 - `entries` sigue vacío (`levelA: []`, `levelB: null`,
@@ -253,7 +254,16 @@ ejecución anterior (`0x800711C7`); en esta ronda el arnés ejecutó sin bloqueo
   validar `Bid`/`Ask`/`Delta` reales (Issue #3). Order Flow sigue siendo informativo.
 - Fases 5 (entradas), 6 (IA) y el resto de la Fase 7 siguen pendientes.
 
-## 10. Comandos para validar en local
+## 10. Ampliación posterior: reglas informativas (2026-12-21)
+
+La capa `src/Method/` añade como condiciones **informativas** el exceso de apertura,
+Poor High/Low, Weak High/Low y la regla del 50 % intravela con fallback de velas
+cerradas (`docs/15-fase3-reglas-informativas.md`). Cada escenario recibe
+`InformativeConditions` y el panel cuatro filas `INFO`; los estados, ids y
+condiciones necesarias no cambian. El documento `docs/15` describe fórmulas,
+parámetros PROVISIONAL, tracker de velas de 30 min y pruebas.
+
+## 11. Comandos para validar en local
 
 ```bash
 dotnet build AIScenarios/AIScenarios.csproj -c Release

@@ -58,6 +58,15 @@ tiene el bloque `ESCENARIOS` (`ShowScenariosBlock`) y el contrato de eventos ya
 rellena `context.overnight.inventory` y `scenarios`. Ver
 [`docs/14-fase3-contexto-escenarios.md`](docs/14-fase3-contexto-escenarios.md).
 
+**Reglas informativas de `docs/05` (hechas):** la capa `src/Method/` implementa
+el exceso de apertura, Poor High/Low, Weak High/Low y la regla del 50 %
+(intravela con fallback de velas cerradas) con velas RTH de 30 min propias
+construidas desde `RawBar`, sin tocar el Core. Se muestran como cuatro filas
+`INFO` en `ESCENARIOS`, como `informativeConditions` en el contrato y como
+condiciones informativas de cada escenario; nunca confirman ni cambian un estado.
+Los parámetros están en el grupo `Método (informativo)` y son PROVISIONAL. Ver
+[`docs/15-fase3-reglas-informativas.md`](docs/15-fase3-reglas-informativas.md).
+
 Siguen pendientes las entradas (Fase 5), el motor de IA (Fase 6) y las familias
 de escenario sin regla escrita.
 `SessionIntelligence/src`, `tests` y `dist` siguen sin cambios.
@@ -91,6 +100,7 @@ Aplicaciones, ejecutar el DLL: `dotnet AIScenarios/tests/AIScenarios.Tests/bin/R
 - [`docs/12-hito4-contrato-eventos.md`](docs/12-hito4-contrato-eventos.md) — Hito 4: contrato JSON de eventos para la IA (entrada y respuesta), builder sin invenciones y pruebas.
 - [`docs/13-fase7-panel.md`](docs/13-fase7-panel.md) — Fase 7: panel propio `AI SCENARIOS`, bloque `PROYECCIÓN ACTUAL`, scroll y flechas de proyección.
 - [`docs/14-fase3-contexto-escenarios.md`](docs/14-fase3-contexto-escenarios.md) — Fase 3: clasificador OVN, lectura de contexto determinista y motor de escenarios de proyección.
+- [`docs/15-fase3-reglas-informativas.md`](docs/15-fase3-reglas-informativas.md) — Fase 3: reglas informativas de docs/05 (exceso, Poor/Weak High/Low y regla del 50 % intravela).
 
 ## Reglas que no se rompen
 

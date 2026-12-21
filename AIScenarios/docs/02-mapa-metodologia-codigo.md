@@ -28,7 +28,7 @@ tabla de estados de `SessionIntelligence/docs/01` se corrigió (Issue #2).
 | R-09 / R-09b POC/VAH/VAL RTH y día anterior | docs/01 B | `SessionEngine` (se recalcula por barra) | HECHO |
 | R-10 Rupturas, reingresos y **aceptación** | docs/01 B | solo `BrokeAbove/BelowOvernight`, `ReenteredOvernight` | **PARCIAL**: ruptura/reingreso OVN por cierre; aceptación y ORB/IB sin regla |
 | R-11 Extensiones IB (T-01) | AMB-08/19 | `TargetEngine.BuildExtensions` | HECHO (OVN, ORB y measured move NO existen) |
-| R-12 Exceso, Poor/Weak High/Low | V5 | — | **SIN REGLA** (umbrales pendientes) |
+| R-12 Exceso, Poor/Weak High/Low | V5 | AI SCENARIOS: `src/Method/*` | **HECHO como condición informativa** en AI SCENARIOS (docs/05 §2.3 y §2.5, docs/15): exceso, Poor y Weak High/Low. Parámetros configurables PROVISIONAL; no confirma ni invalida escenarios |
 | R-13 / R-14 Ruptura/reingreso OVN | docs/01 B | `SessionEngine` | HECHO |
 
 ## 2. GAP
@@ -48,9 +48,9 @@ tabla de estados de `SessionIntelligence/docs/01` se corrigió (Issue #2).
 | C-03 Tipo de apertura (Open Drive / ORR / Open Auction) | AMB-17 | `MarketContextEngine.ClassifyOpening` | HECHO (dos primeras velas de 30 min cerradas) |
 | C-04 Fase: inside bar → balance; OTF → tendencia | AMB-17 | `MarketContextEngine.Evaluate` | HECHO (inside bar de las dos últimas velas cerradas) |
 | C-05 Migración del área de valor | docs/01 D (corregido: pendiente) | — | **NO EXISTE**. Solo se guardan VA de ayer y de hoy; no hay clasificación de migración |
-| C-06 Regla del 50 % | docs/01 D | `MarketContextEngine.ReturnsHalf` | HECHO dentro de C-03; uso general NO |
+| C-06 Regla del 50 % | docs/01 D | `MarketContextEngine.ReturnsHalf`; AI SCENARIOS: `src/Method/ReturnsHalfAnalyzer` | HECHO dentro de C-03 en el original; en AI SCENARIOS **HECHO como condición informativa** (intravela con fallback de velas cerradas, docs/15) |
 | C-07 One Time Framing | AMB-17 | `MarketContextEngine.Step` + secuencia | HECHO (última racha de velas cerradas) |
-| C-08 Normal Variation Day | AMB-22 | `MarketContextEngine.IsNormalVariation` + `SessionEngine` (`DayType`) | **PARCIAL** en el original: 2 de 3 filtros con umbrales; el exceso usa «separación entre extremo de v1 y apertura de v2», umbral R-12 pendiente. En AI SCENARIOS los 3 filtros y el exceso configurable están definidos en docs/05 |
+| C-08 Normal Variation Day | AMB-22 | `MarketContextEngine.IsNormalVariation` + `SessionEngine` (`DayType`) | **PARCIAL** en el original: 2 de 3 filtros con umbrales; el exceso usa «separación entre extremo de v1 y apertura de v2», umbral R-12 pendiente. En AI SCENARIOS el exceso configurable está definido en docs/05 e implementado como lectura informativa en `src/Method/ExcessAnalyzer` (docs/15); los 3 filtros de C-08 siguen en docs/05 |
 | C-09 Normal Day (IB > 230) | docs/01 D | `SessionEngine` → `NormalDay` | HECHO |
 | C-10 Neutral Day | docs/01 D (corregido: pendiente) | — | **NO EXISTE**; mecánica definida para AI SCENARIOS (docs/05), porcentajes oficiales pendientes de Sesión 4 Parte 2 |
 
