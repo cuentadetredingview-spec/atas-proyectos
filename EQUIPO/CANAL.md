@@ -1049,3 +1049,32 @@ Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`,
 - **Documentación:** `AIScenarios/docs/13-fase7-panel.md` (nuevo) y
   `AIScenarios/README.md` actualizados. Siguen pendientes las capas del gráfico
   y los motores de las Fases 3 a 5.
+
+### 2026-12-20 · AI SCENARIOS Fase 3: contexto determinista y motor de escenarios (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Commit `4fb24d6` — etapa 1:** `OvnInventoryClassifier` (criterio combinado
+  docs/05 §2.4, tolerancias provisionales configurables, nunca toca `OvernightShape`),
+  `ContextInterpreter` + `MarketReading` (régimen, apertura, tipo de día, valor,
+  niveles, alineación 30m/5m, faltantes) y `ScenarioEngine` (vista previa P-14/P-18
+  antes de RTH y un escenario por proyección del Core; R-10 y M-02 quedan SIN REGLA;
+  nunca CONFIRMED ni ENTRY ACTIVE). 10 comprobaciones OVN, 14 de lectura y 25 de
+  escenarios.
+- **Commit `67d7617` — etapa 2 (integración):** bloque `ESCENARIOS` en el panel
+  (`ShowScenariosBlock`), ajustes `Contexto` para tolerancias OVN,
+  `EventContractBuilder` rellena `context.overnight.inventory` y `scenarios[]` vía
+  `ScenarioContractJson`; la nota del panel usa todo el ancho. 4 comprobaciones
+  nuevas de panel y 5 de contrato.
+- **Prueba en ATAS (19:13 NY, domingo, MNQ 1m demo, 5 días):** DLL recargada 8/0
+  fallidos; el panel muestra `ESCENARIOS` con `RÉGIMEN INDETERMINADO / ESPERANDO RTH`,
+  `OVN INDETERMINADO / PROVISIONAL (OVN EN CURSO)` y vista previa `▼ SHORT P-18 PH` /
+  `▼ SHORT P-18 PL` `DETECTADO` con `S-05 NO CUMPLE · P-18 NO CUMPLE · R-10 SIN REGLA ·
+  M-02 SIN REGLA`. Sin excepciones en logs. La RTH estaba cerrada: los escenarios
+  activos durante RTH están cubiertos por el arnés y quedan por ver en vivo al abrir RTH.
+- **Verificación local:** ambos proyectos Release 0 avisos / 0 errores; arnés
+  `passed: 331, failed: 0`; diff de `SessionIntelligence` vacío.
+- **Documentación:** nuevo `AIScenarios/docs/14-fase3-contexto-escenarios.md`;
+  actualizados `docs/13-fase7-panel.md` y `AIScenarios/README.md`. Siguen pendientes
+  M-02, umbral de R-10, familias sin regla, calibración OVN (Issue #1), Order Flow
+  real (Issue #3), Fases 5 y 6.

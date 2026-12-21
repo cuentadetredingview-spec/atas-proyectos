@@ -10,8 +10,8 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 |---|---|---|
 | Fase 1 | Research & code audit: indicador original, metodología, API de ATAS, arquitectura | **hecho (solo documentación)** |
 | Fase 2 | Data integration: puente de datos verificado contra el indicador original | **Hitos 1 a 4 hechos** (proyecto, Core enlazado, spec, arnés de paridad, capa de datos, modo diagnóstico, volcado canónico, paridad contra el DLL original y contrato de eventos; ver `docs/07` a `docs/12`) |
-| Fase 3 | Context engine determinista | pendiente |
-| Fase 4 | Scenario engine: familias, estados, invalidaciones | pendiente |
+| Fase 3 | Context engine determinista (lectura de contexto y clasificador OVN) | **hecho** (ver `docs/14`) |
+| Fase 4 | Scenario engine: familias, estados, invalidaciones | **parcial** (familias de proyección estadística; el resto queda `SIN REGLA`, ver `docs/14`) |
 | Fase 5 | Entry projection: zonas (nivel A) y setups completos (nivel B) | pendiente |
 | Fase 6 | AI reasoning engine con trazabilidad | pendiente |
 | Fase 7 | Visualización: dashboard y capas del gráfico | **en curso** (panel de contexto dibujado en el gráfico; faltan capas y dashboard propio) |
@@ -48,8 +48,18 @@ flechas en el gráfico (`ProjectionOverlay`, ajuste `ShowProjectionLayer`). Se
 puede apagar el panel (`ShowDashboard`), mover de esquina y filtrar por bloques.
 Ver [`docs/13-fase7-panel.md`](docs/13-fase7-panel.md).
 
-No hay todavía motores de contexto, escenarios o entradas (Fase 3 en adelante,
-no iniciados).
+**Fase 3 (hecha):** `OvnInventoryClassifier` aplica el criterio combinado de
+inventario OVN con tolerancias provisionales; `ContextInterpreter` construye
+`MarketReading` (régimen, apertura, tipo de día, ubicación en valor, niveles y
+alineación 30m/5m) con regla y fuente; y `ScenarioEngine` crea una vista previa
+P-14/P-18 antes de RTH y un escenario por proyección del Core durante RTH, con
+condiciones, objetivo, explicación y `R-10`/`M-02` como `SIN REGLA`. El panel
+tiene el bloque `ESCENARIOS` (`ShowScenariosBlock`) y el contrato de eventos ya
+rellena `context.overnight.inventory` y `scenarios`. Ver
+[`docs/14-fase3-contexto-escenarios.md`](docs/14-fase3-contexto-escenarios.md).
+
+Siguen pendientes las entradas (Fase 5), el motor de IA (Fase 6) y las familias
+de escenario sin regla escrita.
 `SessionIntelligence/src`, `tests` y `dist` siguen sin cambios.
 
 ## Compilar y probar
@@ -79,6 +89,8 @@ Aplicaciones, ejecutar el DLL: `dotnet AIScenarios/tests/AIScenarios.Tests/bin/R
 - [`docs/10-hito3-informe.md`](docs/10-hito3-informe.md) — Hito 3: volcado JSON canónico, paridad completa contra el DLL original y juegos sintéticos ampliados.
 - [`docs/11-informe-diferencias-68-70.md`](docs/11-informe-diferencias-68-70.md) — diferencias esperadas entre el perfil de producción (68 %) y el original (70 %).
 - [`docs/12-hito4-contrato-eventos.md`](docs/12-hito4-contrato-eventos.md) — Hito 4: contrato JSON de eventos para la IA (entrada y respuesta), builder sin invenciones y pruebas.
+- [`docs/13-fase7-panel.md`](docs/13-fase7-panel.md) — Fase 7: panel propio `AI SCENARIOS`, bloque `PROYECCIÓN ACTUAL`, scroll y flechas de proyección.
+- [`docs/14-fase3-contexto-escenarios.md`](docs/14-fase3-contexto-escenarios.md) — Fase 3: clasificador OVN, lectura de contexto determinista y motor de escenarios de proyección.
 
 ## Reglas que no se rompen
 

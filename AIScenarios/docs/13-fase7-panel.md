@@ -75,9 +75,22 @@ proyecciones activas; las alcanzadas o descartadas quedan en el panel.
   bloqueada ese día por el Control de Aplicaciones de Windows
   (`0x800711C7`), no por el código.
 
-## 5. Pendiente
+## 5. Ampliación con la Fase 3 (2026-12-20)
 
-- Capas del gráfico (niveles, zonas, entradas, stops, objetivos) y motores de
-  contexto/escenarios (Fases 3 a 5), que darán el contenido propio de la Fase 7.
-- El panel usa por ahora los bloques del Core enlazado; el dashboard propio de
-  AI SCENARIOS llega cuando existan los motores de las fases siguientes.
+- El panel añade el bloque `ESCENARIOS` después de `PROYECCIÓN ACTUAL`
+  (`ShowScenariosBlock`, por defecto activado). Muestra régimen, inventario OVN
+  con insignia `PROVISIONAL`, y una fila por escenario con dirección, regla,
+  nivel, precio, cifra de referencia, estado y nota de condiciones. Detalle en
+  [`14-fase3-contexto-escenarios.md`](14-fase3-contexto-escenarios.md).
+- La nota de cada fila usa todo el ancho de la tarjeta, para que se lean
+  `R-10 SIN REGLA` y `M-02 SIN REGLA` sin cortar.
+- Ajustes nuevos del grupo `Contexto`: las tres tolerancias provisionales del
+  clasificador OVN.
+
+## 6. Pendiente
+
+- Capas del gráfico (niveles, zonas, entradas, stops, objetivos) y el resto de
+  los motores (entradas Fase 5, IA Fase 6).
+- El dashboard usa los bloques del Core enlazado más los bloques propios de
+  contexto y escenarios; los de entradas y explicación de IA llegan con las
+  fases siguientes.
