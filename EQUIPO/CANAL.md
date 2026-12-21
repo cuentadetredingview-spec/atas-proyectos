@@ -1164,3 +1164,14 @@ Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `t
 - **Contrato y etiquetas:** `entries.levelA[].level` pasa a ser el nombre del nivel de origen; las etiquetas del gráfico y del panel muestran ese nivel.
 - **Pruebas:** `EntryChecks` actualizado con 24 comprobaciones (incluye zona anclada, zona que no cambia al mover el último cierre, espejo SHORT y escenario sin objetivo posterior). Arnés 413/0; `AIScenarios` y pruebas compilan en Release con 0 avisos y 0 errores. `docs/16-proyeccion-entradas.md` actualizado.
 - **Sin comprobar:** dibujo real en ATAS (no se abrió el gráfico en esta máquina).
+
+---
+
+### 2026-12-21 · AI SCENARIOS: P-18 con objetivo derivado y targets alineados en el contrato (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **P-18 PH/PL no desaparecen:** si no existe objetivo del Core más allá de la zona (caso P-18 PH/PL), el objetivo es la extensión simétrica del rango definido por el nivel del Core más cercano al otro lado (`PH + RANGO` = 20300; `PL - RANGO` = 19700 en el fixture), calculada solo con precios del Core y marcada en la nota como objetivo derivado PROVISIONAL. Si el Core proyecta un objetivo posterior en esa dirección, se sigue usando ese objetivo (P-14 ONH → PH).
+- **Contrato:** `scenarios[].targets` se alinea con el objetivo proyectado del setup cuando hay proyección completa (mismo nombre y precio, `reached: false`, `ruleId` del escenario); sin proyección se mantienen los targets del escenario. `traceability.fieldSources` añade `scenarios.projectedTarget` = `AIScenarios.Entries.EntryProjector`.
+- **Pruebas:** `EntryChecks` suma 27 comprobaciones (P-18 PH y PL con objetivo derivado, P-14 ONH con objetivo Core, targets del contrato alineados); `EventContractChecks` comprueba el target alineado. Arnés 416/0; builds Release 0 avisos / 0 errores. `docs/16-proyeccion-entradas.md` y `AIScenarios/README.md` actualizados.
+- **Sin comprobar:** dibujo real en ATAS (no se abrió el gráfico en esta máquina).

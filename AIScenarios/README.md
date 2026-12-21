@@ -70,10 +70,12 @@ Los parámetros están en el grupo `Método (informativo)` y son PROVISIONAL. Ve
 
 La proyección de entrada (nivel A) ya está hecha: zona anclada al nivel que
 originó la proyección (ONH/ONL, PH/PL, IBH/IBL, etc.), siguiente objetivo del
-Core más allá de la zona y stop en el nivel observado más cercano en contra,
-marcados `PROVISIONAL` y sin confirmar (R-10/M-02 siguen `SIN REGLA`). Siguen
-pendientes los setups confirmados (nivel B), el motor de IA (Fase 6) y las
-familias de escenario sin regla escrita.
+Core más allá de la zona o, si no existe (P-18 PH/PL), extensión simétrica
+derivada del rango opuesto del Core, y stop en el nivel observado más cercano
+en contra, marcados `PROVISIONAL` y sin confirmar (R-10/M-02 siguen `SIN
+REGLA`). El contrato alinea `scenarios[].targets` con el objetivo proyectado.
+Siguen pendientes los setups confirmados (nivel B), el motor de IA (Fase 6) y
+las familias de escenario sin regla escrita.
 `SessionIntelligence/src`, `tests` y `dist` siguen sin cambios.
 
 ## Compilar y probar

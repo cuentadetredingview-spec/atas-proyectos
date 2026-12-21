@@ -186,13 +186,21 @@ internal static class EventContractChecks
 				.SequenceEqual(expectedScenarios.Select(scenario => scenario.Id)));
 
 		var firstScenario = scenarios[0];
+		var expectedFirst = expectedScenarios[0];
+		var expectedTargetName = expectedFirst.HasProjectedTarget
+			? expectedFirst.ProjectedTargetName
+			: expectedFirst.Targets[0].Name;
+		var expectedTargetPrice = expectedFirst.HasProjectedTarget
+			? expectedFirst.ProjectedTarget!.Value
+			: expectedFirst.Targets[0].Price;
 
 		Program.Check("event contract: scenario JSON carries level, targets, conditions and traceability",
 			firstScenario.GetProperty("family").GetString() == ScenarioEngine.FamilyStatistical
 			&& firstScenario.GetProperty("direction").GetString() is "LONG" or "SHORT" or "NEUTRAL"
 			&& ParseDecimal(firstScenario.GetProperty("level").GetProperty("price")) == expectedScenarios[0].LevelPrice
 			&& firstScenario.GetProperty("targets").GetArrayLength() == 1
-			&& ParseDecimal(firstScenario.GetProperty("targets")[0].GetProperty("price")) == expectedScenarios[0].LevelPrice
+			&& firstScenario.GetProperty("targets")[0].GetProperty("name").GetString() == expectedTargetName
+			&& ParseDecimal(firstScenario.GetProperty("targets")[0].GetProperty("price")) == expectedTargetPrice
 			&& firstScenario.GetProperty("neededConditions").GetArrayLength() >= 2
 			&& firstScenario.GetProperty("neededConditions").EnumerateArray().All(condition =>
 				condition.GetProperty("status").GetString() is "MET" or "NOT_MET" or "UNKNOWN")
@@ -430,6 +438,7 @@ internal static class EventContractChecks
 			&& sources.GetProperty("context.overnight.inventory").GetString() == OvnInventoryClassifier.Source
 			&& sources.GetProperty("scenarios").GetString() == ScenarioContractJson.Source
 			&& sources.GetProperty("entries.levelA").GetString() == EntryProjector.Source
+			&& sources.GetProperty("scenarios.projectedTarget").GetString() == EntryProjector.Source
 			&& sources.GetProperty("scenarios.stop").GetString() == EntryProjector.Source);
 	}
 

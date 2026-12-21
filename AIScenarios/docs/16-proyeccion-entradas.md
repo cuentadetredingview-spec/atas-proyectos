@@ -35,7 +35,7 @@ previas antes de RTH (`DETECTED`) y los escenarios terminales (`COMPLETED`,
 |---|---|---|
 | **Zona de entrada** | Nivel que originó la proyección (ONH/ONL, PH/PL, IBH/IBL, etc.) ± `EntryZoneTicks` ticks (por defecto 4 ticks = 1 punto en NQ/MNQ). `EntryZoneLow = nivel − ancho`, `EntryZoneHigh = nivel + ancho`. No se mueve con cada barra. | `Scenario.LevelPrice` (nivel del Core) + `EntryZoneTicks` (PROVISIONAL, configurable 0–20) |
 | **Entrada** | Punto medio de la zona: el nivel de origen. | `Scenario.LevelPrice` |
-| **Objetivo** | Siguiente objetivo no alcanzado del Core más allá de la zona en la dirección del escenario. El nivel de origen nunca se usa como objetivo. Si no hay objetivo más allá, el escenario no recibe setup. | `TargetEngine` del Core (`ScenarioEngine.BuildTargets`); si no se pasa lista, `ScenarioTarget` del escenario |
+| **Objetivo** | Siguiente objetivo no alcanzado del Core más allá de la zona en la dirección del escenario. El nivel de origen nunca se usa como objetivo. Si no hay objetivo del Core más allá (p. ej. P-18 PH/PL), se usa la extensión simétrica del rango definido por el nivel del Core más cercano al otro lado: `nivel + ancho` en LONG o `nivel − ancho` en SHORT, con nombre `<nivel> + RANGO` / `<nivel> - RANGO`. Se marca como objetivo derivado PROVISIONAL; no es un nivel del Core. | `TargetEngine` del Core (`ScenarioEngine.BuildTargets`); si no se pasa lista, `ScenarioTarget` del escenario; extensión derivada con precios del Core |
 | **Stop** | Nivel observado más cercano de `MarketReading.Levels` al otro lado de la zona: en LONG el nivel más alto por debajo de `EntryZoneLow`; en SHORT el más bajo por encima de `EntryZoneHigh`. | `ContextInterpreter` (ONH/ONL, PH/PL, PC, OVN/VAH/VAL/POC, RTH-VAH/VAL/POC, IB/ORB, HG, P-*) |
 | **Riesgo / objetivo / R:R** | Distancias absolutas entrada↔stop y entrada↔objetivo; cociente calculado. No se modifica ningún precio para forzar un R:R. | Cálculo determinista |
 
@@ -82,7 +82,9 @@ defecto; si se activa, el bloque `ENTRADAS` muestra el setup principal o
 - `scenarios[]`: `entryZone` pasa de `null` a `{ "low": "...", "high": "..." }`,
   `entry` y `stop` pasan a texto decimal invariante en escenarios activos con
   proyección completa. En el resto siguen `null`. `invalidation` sigue `SIN REGLA`
-  con `level: null`.
+  con `level: null`. `targets` se alinea con el objetivo proyectado del setup
+  cuando existe proyección completa (mismo nombre y precio); si no existe, se
+  mantienen los `targets` del escenario.
 - `entries.levelA`: lista de zonas proyectadas (`PROJECTED`, `confirmed: false`)
   con `scenarioId`, `direction`, `sourceRuleId`, `level` (nivel de origen),
   `entryZone`, `entry`,
@@ -91,23 +93,25 @@ defecto; si se activa, el bloque `ENTRADAS` muestra el setup principal o
 - `entries.levelB`: sigue `null` porque no hay setup confirmado.
 - `entries.noTradeReason`: se mantiene `WAIT / NO TRADE: sin setup confirmado`.
 - `traceability.fieldSources`: añade `entries.levelA`, `scenarios.entryZone`,
-  `scenarios.entry` y `scenarios.stop` con fuente `AIScenarios.Entries.EntryProjector`.
+  `scenarios.entry`, `scenarios.stop` y `scenarios.projectedTarget` con fuente
+  `AIScenarios.Entries.EntryProjector`.
 
 ## 5. Comprobaciones
 
-`EntryChecks.cs` añade 24 comprobaciones: zona de entrada anclada al nivel de
+`EntryChecks.cs` añade 27 comprobaciones: zona de entrada anclada al nivel de
 origen por ticks, zona que no cambia al mover el último cierre, objetivo del
-Core más allá de la zona, stop estructural más cercano con su nivel y regla,
-R:R calculado, alineación con el régimen, espejo SHORT, escenario sin objetivo
-más allá del origen, exclusión de escenarios terminales y vistas previas,
-opción `EntryZoneTicks` y su límite, ausencia de nivel de stop, contrato
-`entries.levelA` y campos de escenario, trazabilidad y determinismo.
+Core más allá de la zona, extensión simétrica derivada para P-18 PH/PL,
+objetivo derivado marcado como tal, stop estructural más cercano con su nivel y
+regla, R:R calculado, alineación con el régimen, espejo SHORT, exclusión de
+escenarios terminales y vistas previas, opción `EntryZoneTicks` y su límite,
+ausencia de nivel de stop, contrato `entries.levelA`, campos de escenario,
+`targets` alineados con el objetivo proyectado, trazabilidad y determinismo.
 
 | Comprobación | Resultado |
 |---|---|
 | `dotnet build AIScenarios/AIScenarios.csproj -c Release` | Correcta, 0 avisos, 0 errores |
 | `dotnet build AIScenarios/tests/AIScenarios.Tests/AIScenarios.Tests.csproj -c Release` | Correcta, 0 avisos, 0 errores |
-| Arnés `AIScenarios.Tests` | `passed: 413, failed: 0` (389 anteriores + 24 nuevos) |
+| Arnés `AIScenarios.Tests` | `passed: 416, failed: 0` (389 anteriores + 27 nuevos) |
 | `git diff -- SessionIntelligence/src SessionIntelligence/tests SessionIntelligence/dist` | vacío |
 
 ## 6. Límites
@@ -121,6 +125,8 @@ opción `EntryZoneTicks` y su límite, ausencia de nivel de stop, contrato
   curso. Si el material define M-02, se sustituirá por esa regla.
 - La zona de entrada y los ticks son un parámetro PROVISIONAL de AI SCENARIOS
   pendiente de calibrar con datos reales (Issue #1).
-- El escenario P-18 PH/PL no tiene otro objetivo del Core más allá de PH/PL, así
-  que no recibe setup hasta que exista un objetivo posterior que el Core proyecte
-  en esa dirección. No se inventa un objetivo de extensión.
+- El escenario P-18 PH/PL no tiene otro objetivo del Core más allá de PH/PL.
+  Para que no desaparezca, su objetivo es la extensión simétrica del rango PH/PL
+  (precios del Core) marcada como derivada PROVISIONAL. No es un nivel del Core
+  ni una regla del curso; si el Core proyecta un objetivo posterior en esa
+  dirección, se usa ese objetivo.

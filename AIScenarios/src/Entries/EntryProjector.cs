@@ -85,7 +85,10 @@ public sealed class EntryPlan
 ///     +/- EntryZoneTicks (PROVISIONAL, configurable). It does not move with
 ///     every bar because it is not tied to the last close;
 ///   - target: the nearest unreached Core target beyond the entry zone in the
-///     scenario direction;
+///     scenario direction. When the origin level is the last Core target in
+///     that direction (for example P-18 PH/PL), the target is the symmetric
+///     extension of the range defined by the nearest Core level on the
+///     opposite side, marked as derived (PROVISIONAL);
 ///   - stop: the nearest observed structural level of MarketReading on the
 ///     opposite side of the entry zone (never an arbitrary distance).
 /// Target and stop are not altered to force a reward/risk ratio. Completed,
@@ -96,7 +99,10 @@ public static class EntryProjector
 	public const string Source = "AIScenarios.Entries.EntryProjector";
 
 	public const string Note =
-		"PROVISIONAL: entrada proyectada en el nivel de origen del escenario; objetivo en el siguiente objetivo del Core; stop en el nivel observado más cercano en contra; R-10 y M-02 sin regla. No es una entrada confirmada.";
+		"PROVISIONAL: entrada proyectada en el nivel de origen del escenario; objetivo en el siguiente objetivo del Core o, si no existe, en la extensión simétrica del rango opuesto; stop en el nivel observado más cercano en contra; R-10 y M-02 sin regla. No es una entrada confirmada.";
+
+	public const string DerivedTargetNote =
+		"Objetivo derivado: extensión simétrica del rango definido por el nivel opuesto del Core; no es un nivel del Core.";
 
 	public static EntryPlan Build(
 		SessionSnapshot? snapshot,
@@ -178,6 +184,8 @@ public static class EntryProjector
 			scenario.EntryZoneHigh = entryHigh;
 			scenario.Entry = entry;
 			scenario.Stop = stop;
+			scenario.ProjectedTargetName = target.Value.Name;
+			scenario.ProjectedTarget = target.Value.Price;
 
 			var aligned = (regime == MarketRegime.TrendUp && isLong)
 				|| (regime == MarketRegime.TrendDown && !isLong);
@@ -204,7 +212,7 @@ public static class EntryProjector
 				RewardPoints = reward,
 				RewardRisk = reward / risk,
 				AlignedWithRegime = aligned,
-				Note = Note,
+				Note = target.Value.Derived ? Note + " " + DerivedTargetNote : Note,
 				RuleIds = scenario.RuleIds
 			});
 		}
@@ -238,8 +246,11 @@ public static class EntryProjector
 	/// Nearest unreached Core target beyond the entry zone in the scenario
 	/// direction. Scenario targets are a fallback when no Core target list is
 	/// given. The origin level itself is never used as target.
+	/// When no Core target exists beyond the zone, the target is the symmetric
+	/// extension of the nearest Core level on the opposite side (the range that
+	/// contains the origin level), marked as derived and PROVISIONAL.
 	/// </summary>
-	private static (string Name, decimal Price)? FindTarget(
+	private static (string Name, decimal Price, bool Derived)? FindTarget(
 		Scenario scenario,
 		decimal entry,
 		decimal entryLow,
@@ -280,14 +291,64 @@ public static class EntryProjector
 				Add(target.Name, target.Price);
 		}
 
-		if (candidates.Count == 0)
+		if (candidates.Count > 0)
+		{
+			var best = candidates
+				.OrderBy(candidate => Math.Abs(candidate.Price - entry))
+				.ThenBy(candidate => candidate.Name, StringComparer.Ordinal)
+				.ThenBy(candidate => candidate.Price)
+				.First();
+
+			return (best.Name, best.Price, false);
+		}
+
+		// No Core target beyond the origin level: mirror the nearest Core level
+		// on the opposite side of the zone. Only existing Core prices are used.
+		decimal? opposite = null;
+
+		void AddOpposite(decimal price)
+		{
+			if (price <= 0m)
+				return;
+
+			if (isLong ? price >= entryLow : price <= entryHigh)
+				return;
+
+			if (opposite is null || (isLong ? price > opposite.Value : price < opposite.Value))
+				opposite = price;
+		}
+
+		if (coreTargets is not null)
+		{
+			foreach (var target in coreTargets)
+			{
+				if (target.State == TargetState.Reached)
+					continue;
+
+				AddOpposite(target.Price);
+			}
+		}
+
+		foreach (var target in scenario.Targets)
+		{
+			if (!target.Reached)
+				AddOpposite(target.Price);
+		}
+
+		if (opposite is null)
 			return null;
 
-		return candidates
-			.OrderBy(candidate => Math.Abs(candidate.Price - entry))
-			.ThenBy(candidate => candidate.Name, StringComparer.Ordinal)
-			.ThenBy(candidate => candidate.Price)
-			.First();
+		var range = Math.Abs(entry - opposite.Value);
+		var derivedPrice = isLong ? entry + range : entry - range;
+
+		if (range <= 0m || derivedPrice <= 0m)
+			return null;
+
+		var name = string.IsNullOrEmpty(scenario.LevelName)
+			? (isLong ? "EXT. RANGO +" : "EXT. RANGO -") + " " + PriceText(range)
+			: scenario.LevelName + (isLong ? " + RANGO" : " - RANGO");
+
+		return (name, derivedPrice, true);
 	}
 
 	private static LevelPosition? FindStop(

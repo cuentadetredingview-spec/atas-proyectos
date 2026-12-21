@@ -317,6 +317,7 @@ public static class EventContractBuilder
 			["scenarios"] = ScenarioContractJson.Source,
 			["scenarios.entryZone"] = EntryContractJson.Source,
 			["scenarios.entry"] = EntryContractJson.Source,
+			["scenarios.projectedTarget"] = EntryContractJson.Source,
 			["scenarios.informativeConditions"] = MethodEngine.Source,
 			["scenarios.stop"] = EntryContractJson.Source
 		};

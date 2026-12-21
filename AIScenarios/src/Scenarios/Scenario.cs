@@ -142,6 +142,14 @@ public sealed class Scenario
 	public decimal? Entry { get; internal set; }
 	public decimal? Stop { get; internal set; }
 
+	// Projected target of the setup (EntryProjector). The contract aligns the
+	// scenario targets with it when a complete projection exists.
+	public string? ProjectedTargetName { get; internal set; }
+	public decimal? ProjectedTarget { get; internal set; }
+
+	public bool HasProjectedTarget =>
+		ProjectedTarget is { } price && price > 0m && !string.IsNullOrEmpty(ProjectedTargetName);
+
 	public string LastReason { get; init; } = string.Empty;
 	public DateTime UpdatedAt { get; init; }
 	public int UpdatedBar { get; init; }
