@@ -1,4 +1,7 @@
 using System.Globalization;
+using AIScenarios.Context;
+using AIScenarios.Market;
+using AIScenarios.Scenarios;
 using SessionIntelligence.Core;
 
 namespace AIScenarios.Presentation;
@@ -22,6 +25,7 @@ public static class PanelModel
 		public bool ShowProbabilities { get; set; } = true;
 		public bool ShowTargets { get; set; } = true;
 		public bool ShowProjections { get; set; } = true;
+		public bool ShowScenarios { get; set; } = true;
 
 		public DashboardOptions ToDashboardOptions() => new()
 		{
@@ -41,6 +45,8 @@ public static class PanelModel
 		public List<TargetLevel> Targets { get; } = new();
 		public List<CourseStat> Probabilities { get; } = new();
 		public List<Projection> Projections { get; } = new();
+		public MarketReading Reading { get; set; } = new();
+		public ScenarioReport ScenarioReport { get; set; } = new();
 	}
 
 	/// <summary>
@@ -64,7 +70,10 @@ public static class PanelModel
 		SessionSpec spec,
 		decimal tickSize,
 		string instrument,
-		PanelOptions? options = null)
+		PanelOptions? options = null,
+		DataQualityReport? quality = null,
+		OvnInventoryInput? ovnInput = null,
+		OvnClassificationOptions? ovnOptions = null)
 	{
 		ArgumentNullException.ThrowIfNull(snapshot);
 		ArgumentNullException.ThrowIfNull(spec);
@@ -96,10 +105,21 @@ public static class PanelModel
 		content.Probabilities.AddRange(probabilities);
 		content.Projections.AddRange(projections);
 
+		// Fase 3: deterministic reading and scenarios from the same Core outputs.
+		var reading = ContextInterpreter.Interpret(snapshot, spec, quality, ovnInput, ovnOptions);
+		var scenarioReport = ScenarioEngine.Build(snapshot, spec, reading, targets, projections);
+
+		content.Reading = reading;
+		content.ScenarioReport = scenarioReport;
+
 		// The projection overview always goes first: it is the short answer to
 		// "what is the system projecting right now, and if nothing, why?".
 		if (chosen.ShowProjections)
 			content.Sections.Add(BuildProjectionOverview(snapshot, projections));
+
+		// Fase 3 scenarios go next: direction, level, state, conditions and why.
+		if (chosen.ShowScenarios)
+			content.Sections.Add(BuildScenarios(scenarioReport));
 
 		content.Sections.AddRange(DashboardBuilder.Build(
 			dashboardOptions,
@@ -138,6 +158,150 @@ public static class PanelModel
 			note: "El gráfico aún no tiene barras para calcular la sesión.");
 
 		return new List<DashboardSection> { section };
+	}
+
+	// --------------------------------------------------------------- scenarios
+
+	private static DashboardSection BuildScenarios(ScenarioReport report)
+	{
+		var section = new DashboardSection("ESCENARIOS");
+		var reading = report.Reading;
+		var regimeTone = reading.Regime switch
+		{
+			MarketRegime.TrendUp => DashboardTone.Bull,
+			MarketRegime.TrendDown => DashboardTone.Bear,
+			_ => DashboardTone.Muted
+		};
+
+		section.Add(
+			"RÉGIMEN",
+			reading.RegimeLabel,
+			reading.AlignmentLabel,
+			regimeTone,
+			note: string.IsNullOrEmpty(reading.AlignmentReason)
+				? reading.RegimeReason
+				: reading.RegimeReason + " · " + reading.AlignmentReason);
+
+		section.Add(
+			"OVN",
+			reading.OvernightInventory.Label,
+			string.Empty,
+			reading.OvernightInventory.IsDetermined ? DashboardTone.Info : DashboardTone.Muted,
+			badgeText: "PROVISIONAL",
+			badgeTone: DashboardTone.Muted,
+			note: reading.OvernightInventory.Note);
+
+		if (report.Scenarios.Count == 0)
+		{
+			section.Add(
+				"SIN ESCENARIOS",
+				report.WaitReason,
+				string.Empty,
+				DashboardTone.Warn,
+				note: report.Summary);
+
+			return section;
+		}
+
+		section.Add("DIRECCIÓN · NIVEL", "PRECIO", "REF.", DashboardTone.Muted, header: true);
+
+		foreach (var scenario in report.Scenarios.OrderBy(ScenarioOrder))
+		{
+			var arrow = scenario.Direction == ScenarioDirection.Long
+				? "▲"
+				: scenario.Direction == ScenarioDirection.Short
+					? "▼"
+					: "•";
+			var tone = scenario.State is ScenarioState.Discarded or ScenarioState.Undetermined
+				or ScenarioState.Invalidated or ScenarioState.Expired
+				? DashboardTone.Muted
+				: scenario.Direction switch
+				{
+					ScenarioDirection.Long => DashboardTone.Bull,
+					ScenarioDirection.Short => DashboardTone.Bear,
+					_ => DashboardTone.Info
+				};
+
+			section.Add(
+				$"{arrow} {scenario.DirectionCode} {scenario.SourceRuleId} {scenario.LevelName}",
+				DashboardBuilder.Price(scenario.LevelPrice),
+				scenario.ProbabilityText ?? string.Empty,
+				tone,
+				badgeText: StateBadge(scenario.State),
+				badgeTone: StateTone(scenario.State),
+				note: ConditionSummary(scenario));
+		}
+
+		return section;
+	}
+
+	private static int ScenarioOrder(Scenario scenario) => scenario.State switch
+	{
+		ScenarioState.WaitingConfirmation => 0,
+		ScenarioState.Confirmed => 1,
+		ScenarioState.Detected => 2,
+		ScenarioState.Developing => 3,
+		ScenarioState.Undetermined => 4,
+		ScenarioState.Completed => 5,
+		ScenarioState.Invalidated => 6,
+		ScenarioState.Expired => 7,
+		ScenarioState.Discarded => 8,
+		_ => 9
+	};
+
+	private static string StateBadge(ScenarioState state) => state switch
+	{
+		ScenarioState.Detected => "DETECTADO",
+		ScenarioState.Developing => "EN DESARROLLO",
+		ScenarioState.WaitingConfirmation => "WAIT CONF.",
+		ScenarioState.Confirmed => "CONFIRMADO",
+		ScenarioState.EntryActive => "EN ENTRADA",
+		ScenarioState.Completed => "COMPLETADO",
+		ScenarioState.Invalidated => "INVALIDADO",
+		ScenarioState.Expired => "EXPIRADO",
+		ScenarioState.Undetermined => "INDETERMINADO",
+		_ => "DESCARTADO"
+	};
+
+	private static DashboardTone StateTone(ScenarioState state) => state switch
+	{
+		ScenarioState.WaitingConfirmation => DashboardTone.Info,
+		ScenarioState.Detected => DashboardTone.Warn,
+		ScenarioState.Completed => DashboardTone.Bull,
+		_ => DashboardTone.Muted
+	};
+
+	private static string ConditionStatusLabel(ScenarioConditionStatus status) => status switch
+	{
+		ScenarioConditionStatus.Met => "CUMPLE",
+		ScenarioConditionStatus.NotMet => "NO CUMPLE",
+		_ => "DESCONOCIDO"
+	};
+
+	private static string ConditionSummary(Scenario scenario)
+	{
+		var parts = new List<string>();
+
+		foreach (var condition in scenario.NeededConditions)
+			parts.Add(condition.RuleId + " " + ConditionStatusLabel(condition.Status));
+
+		foreach (var condition in scenario.Confirmations)
+			parts.Add(condition.RuleId + " " + (condition.Observed == "SIN REGLA" ? "SIN REGLA" : ConditionStatusLabel(condition.Status)));
+
+		parts.Add(scenario.Invalidation.RuleId + " " + scenario.Invalidation.Status);
+
+		var rules = string.Join(" · ", parts);
+
+		if (scenario.State is ScenarioState.Discarded or ScenarioState.Undetermined)
+		{
+			var eventNote = scenario.NeededConditions
+				.LastOrDefault(condition => condition.RuleId == scenario.SourceRuleId)?.Note;
+
+			if (!string.IsNullOrEmpty(eventNote))
+				return StateBadge(scenario.State) + ": " + eventNote + " · " + rules;
+		}
+
+		return rules;
 	}
 
 	// ------------------------------------------------------- projection overview

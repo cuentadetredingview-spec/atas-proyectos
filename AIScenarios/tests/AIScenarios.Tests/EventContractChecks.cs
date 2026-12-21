@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Text.Json;
+using AIScenarios.Context;
 using AIScenarios.Events;
 using AIScenarios.Market;
+using AIScenarios.Scenarios;
 using SessionIntelligence.Core;
 
 namespace AIScenarios.Tests;
@@ -114,9 +116,11 @@ internal static class EventContractChecks
 			&& ParseDecimal(overnight.GetProperty("val")) == snapshot.ValueAreaLow!.Value
 			&& ParseDecimal(overnight.GetProperty("sizePoints")) == snapshot.Overnight.Size);
 
-		Program.Check("event contract: OVN inventory is null while its classifier is not implemented",
-			overnight.GetProperty("inventory").ValueKind == JsonValueKind.Null
-			&& overnight.GetProperty("inventorySource").ValueKind == JsonValueKind.Null);
+		Program.Check("event contract: OVN inventory carries the Fase 3 classifier code and source",
+			snapshot.Overnight.IsFormed
+			&& overnight.GetProperty("inventory").ValueKind == JsonValueKind.String
+			&& overnight.GetProperty("inventory").GetString() is "BALANCE" or "IMBALANCE_BULLISH" or "IMBALANCE_BEARISH" or "UNDETERMINED"
+			&& overnight.GetProperty("inventorySource").GetString() == OvnInventoryClassifier.Source);
 
 		var gap = context.GetProperty("gap");
 
@@ -130,11 +134,66 @@ internal static class EventContractChecks
 			context.GetProperty("phase").GetString() == "TREND_DOWN"
 			&& context.GetProperty("opening").GetProperty("type").GetString() == "UNKNOWN"
 			&& context.GetProperty("opening").GetProperty("location").GetString() == "INSIDE_PREV"
-			&& root.GetProperty("scenarios").GetArrayLength() == 0
 			&& root.GetProperty("entries").GetProperty("levelA").GetArrayLength() == 0
 			&& root.GetProperty("entries").GetProperty("levelB").ValueKind == JsonValueKind.Null
 			&& root.GetProperty("entries").GetProperty("noTradeReason").GetString()
 				== "WAIT / NO TRADE: sin setup confirmado");
+
+		var expectedScenarios = ScenarioEngine.Build(snapshot, spec).Scenarios;
+		var scenarios = root.GetProperty("scenarios");
+
+		Program.Check("event contract: scenarios come from the deterministic scenario engine",
+			scenarios.GetArrayLength() > 0
+			&& scenarios.GetArrayLength() == expectedScenarios.Count
+			&& scenarios.EnumerateArray().Select(item => item.GetProperty("id").GetString())
+				.SequenceEqual(expectedScenarios.Select(scenario => scenario.Id)));
+
+		var firstScenario = scenarios[0];
+
+		Program.Check("event contract: scenario JSON carries level, targets, conditions and traceability",
+			firstScenario.GetProperty("family").GetString() == ScenarioEngine.FamilyStatistical
+			&& firstScenario.GetProperty("direction").GetString() is "LONG" or "SHORT" or "NEUTRAL"
+			&& ParseDecimal(firstScenario.GetProperty("level").GetProperty("price")) == expectedScenarios[0].LevelPrice
+			&& firstScenario.GetProperty("targets").GetArrayLength() == 1
+			&& ParseDecimal(firstScenario.GetProperty("targets")[0].GetProperty("price")) == expectedScenarios[0].LevelPrice
+			&& firstScenario.GetProperty("neededConditions").GetArrayLength() >= 2
+			&& firstScenario.GetProperty("neededConditions").EnumerateArray().All(condition =>
+				condition.GetProperty("status").GetString() is "MET" or "NOT_MET" or "UNKNOWN")
+			&& firstScenario.GetProperty("confirmations").GetArrayLength() == 1
+			&& firstScenario.GetProperty("confirmations")[0].GetProperty("ruleId").GetString() == "R-10"
+			&& firstScenario.GetProperty("confirmations")[0].GetProperty("status").GetString() == "UNKNOWN"
+			&& firstScenario.GetProperty("invalidation").GetProperty("ruleId").GetString() == "M-02"
+			&& !firstScenario.GetProperty("invalidation").GetProperty("defined").GetBoolean()
+			&& firstScenario.GetProperty("invalidation").GetProperty("status").GetString() == "SIN REGLA"
+			&& firstScenario.GetProperty("invalidation").GetProperty("level").ValueKind == JsonValueKind.Null
+			&& firstScenario.GetProperty("traceability").GetProperty("source").GetString() == ScenarioContractJson.Source
+			&& firstScenario.GetProperty("traceability").GetProperty("ruleIds").GetArrayLength() >= 4);
+
+		Program.Check("event contract: scenario probability keeps its reference text and entry fields stay null",
+			scenarios.EnumerateArray().All(item =>
+				item.GetProperty("entryZone").ValueKind == JsonValueKind.Null
+				&& item.GetProperty("entry").ValueKind == JsonValueKind.Null
+				&& item.GetProperty("stop").ValueKind == JsonValueKind.Null
+				&& item.GetProperty("state").GetString() is not ("CONFIRMED" or "ENTRY ACTIVE")
+				&& (item.GetProperty("probability").GetProperty("text").ValueKind == JsonValueKind.Null
+					|| item.GetProperty("probability").GetProperty("isReference").GetBoolean()))
+			&& !json.Contains("probabilidad de ganar", StringComparison.OrdinalIgnoreCase));
+
+		// With overnight open/close the classifier gives a real code, never a guess.
+		var ovnInput = new OvnInventoryInput
+		{
+			OvernightOpen = snapshot.Overnight.Low,
+			OvernightClose = snapshot.Overnight.High
+		};
+		var withOvn = EventContractBuilder.Build(
+			snapshot, spec, quality, flow, SampleTrigger, sequence: 7, barIndex: 42,
+			ovnInput: ovnInput);
+
+		using var ovnDocument = JsonDocument.Parse(EventContractJson.WriteEvent(withOvn));
+		var ovnInventory = ovnDocument.RootElement.GetProperty("context").GetProperty("overnight").GetProperty("inventory").GetString();
+
+		Program.Check("event contract: OVN inventory with bars uses the classifier result",
+			ovnInventory is "BALANCE" or "IMBALANCE_BULLISH" or "IMBALANCE_BEARISH" or "UNDETERMINED");
 	}
 
 	// --------------------------------------------------------- probabilities
@@ -256,6 +315,8 @@ internal static class EventContractChecks
 			ranges.GetProperty("ib").GetProperty("high").ValueKind == JsonValueKind.Null
 			&& ranges.GetProperty("previousRth").GetProperty("close").ValueKind == JsonValueKind.Null
 			&& context.GetProperty("overnight").GetProperty("high").ValueKind == JsonValueKind.Null
+			&& context.GetProperty("overnight").GetProperty("inventory").ValueKind == JsonValueKind.Null
+			&& context.GetProperty("overnight").GetProperty("inventorySource").ValueKind == JsonValueKind.Null
 			&& context.GetProperty("gap").GetProperty("sizePoints").ValueKind == JsonValueKind.Null
 			&& context.GetProperty("gap").GetProperty("direction").GetString() == "NONE"
 			&& root.GetProperty("probabilities").GetArrayLength() == 0
@@ -313,8 +374,8 @@ internal static class EventContractChecks
 			&& sources.GetProperty("context.valueArea.percent").GetString() == "SessionSpec.ValueAreaPercent"
 			&& sources.GetProperty("probabilities").GetString() == "SessionIntelligence.Core.ProbabilityEngine.Build"
 			&& sources.GetProperty("orderFlowMetrics").GetString() == "AIScenarios.Market.OrderFlowBar"
-			&& sources.TryGetProperty("context.overnight.inventory", out var inventorySource)
-			&& inventorySource.GetString()!.Contains("NO DISPONIBLE", StringComparison.Ordinal));
+			&& sources.GetProperty("context.overnight.inventory").GetString() == OvnInventoryClassifier.Source
+			&& sources.GetProperty("scenarios").GetString() == ScenarioContractJson.Source);
 	}
 
 	// ------------------------------------------------------------- reasoning

@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using AIScenarios.Context;
 using AIScenarios.Diagnostics;
 using AIScenarios.Market;
 using AIScenarios.Presentation;
@@ -16,8 +17,9 @@ namespace AIScenarios;
 /// SessionCandleFactory and keeps the separate OrderFlowBar and DataQuality
 /// report. With DebugMode on, it writes one diagnostic line per bar. With
 /// ParityDumpEnabled on, it writes the canonical parity JSON of the last bar.
+/// Fase 3: builds the deterministic context reading and scenarios from the Core.
 /// Fase 7: draws its own panel and, when the Core has active projections, one
-/// arrow per projection on the chart. No scenarios or AI calls yet.
+/// arrow per projection on the chart. No AI calls and no order execution.
 /// </summary>
 [DisplayName("AI SCENARIOS")]
 [Category(IndicatorCategories.ClustersProfilesLevels)]
@@ -33,6 +35,7 @@ public class AIScenariosIndicator : Indicator
 	private SessionSnapshot _snapshot = new();
 	private OrderFlowBar? _orderFlow;
 	private DataQualityReport _quality = DataQualityReport.Empty;
+	private OvnInventoryInput? _ovnInput;
 	private int _debugBar = -1;
 	private int _parityBar = -1;
 
@@ -65,6 +68,17 @@ public class AIScenariosIndicator : Indicator
 	[Display(Name = "Porcentaje de área de valor", GroupName = "Perfil", Order = 10)]
 	public int ProfileValueAreaPercent { get; set; } = AIScenariosSpec.DefaultValueAreaPercent;
 
+	// --------------------------------------------------------------- contexto
+
+	[Display(Name = "Tolerancia apertura≈cierre OVN (puntos, provisional)", GroupName = "Contexto", Order = 10)]
+	public decimal OvnOpenCloseTolerancePoints { get; set; } = AIScenariosSpec.OvnOpenCloseTolerancePoints;
+
+	[Display(Name = "Tolerancia cierre≈extremo OVN (puntos, provisional)", GroupName = "Contexto", Order = 20)]
+	public decimal OvnCloseExtremeTolerancePoints { get; set; } = AIScenariosSpec.OvnCloseExtremeTolerancePoints;
+
+	[Display(Name = "Tolerancia POC≈centro OVN (puntos, provisional)", GroupName = "Contexto", Order = 30)]
+	public decimal OvnPocMidTolerancePoints { get; set; } = AIScenariosSpec.OvnPocMidTolerancePoints;
+
 	// ------------------------------------------------------------------ panel
 
 	[Display(Name = "Mostrar panel", GroupName = "Panel", Order = 10)]
@@ -93,6 +107,9 @@ public class AIScenariosIndicator : Indicator
 
 	[Display(Name = "Mostrar bloque proyecciones", GroupName = "Panel", Order = 90)]
 	public bool ShowProjectionsBlock { get; set; } = true;
+
+	[Display(Name = "Mostrar bloque escenarios", GroupName = "Panel", Order = 95)]
+	public bool ShowScenariosBlock { get; set; } = true;
 
 	[Display(Name = "Dibujar flechas de proyección en el gráfico", GroupName = "Panel", Order = 100)]
 	public bool ShowProjectionLayer { get; set; } = true;
@@ -127,6 +144,7 @@ public class AIScenariosIndicator : Indicator
 		_snapshot = new SessionSnapshot();
 		_orderFlow = null;
 		_quality = DataQualityReport.Empty;
+		_ovnInput = null;
 		_debugBar = -1;
 		_parityBar = -1;
 		_renderedSnapshot = null;
@@ -175,7 +193,8 @@ public class AIScenariosIndicator : Indicator
 					ShowContext = ShowContextBlock,
 					ShowProbabilities = ShowProbabilitiesBlock,
 					ShowTargets = ShowTargetsBlock,
-					ShowProjections = ShowProjectionsBlock
+					ShowProjections = ShowProjectionsBlock,
+					ShowScenarios = ShowScenariosBlock
 				};
 
 				var content = PanelModel.BuildContent(
@@ -183,7 +202,10 @@ public class AIScenariosIndicator : Indicator
 					_spec,
 					InstrumentInfo?.TickSize ?? 0m,
 					instrument,
-					options);
+					options,
+					_quality,
+					_ovnInput,
+					BuildOvnOptions());
 
 				_panelSections = content.Sections;
 				_panelProjections = content.Projections;
@@ -244,6 +266,7 @@ public class AIScenariosIndicator : Indicator
 			_snapshot = engine.Snapshot();
 			_orderFlow = OrderFlowBar.From(rawBar);
 			_quality = DataQuality.Evaluate(_snapshot, _orderFlow);
+			_ovnInput = ReadOvnInput(_snapshot);
 			WriteDiagnostic(bar);
 			WriteParityDump(bar);
 		}
@@ -265,6 +288,7 @@ public class AIScenariosIndicator : Indicator
 		_snapshot = new SessionSnapshot();
 		_orderFlow = null;
 		_quality = DataQualityReport.Empty;
+		_ovnInput = null;
 		_debugBar = -1;
 		_parityBar = -1;
 
@@ -357,6 +381,42 @@ public class AIScenariosIndicator : Indicator
 			TimeBase = TimeBase,
 			ValueAreaPercent = ProfileValueAreaPercent
 		}.Build();
+
+	private OvnClassificationOptions BuildOvnOptions() => new()
+	{
+		OpenCloseTolerancePoints = OvnOpenCloseTolerancePoints,
+		CloseExtremeTolerancePoints = OvnCloseExtremeTolerancePoints,
+		PocMidTolerancePoints = OvnPocMidTolerancePoints
+	};
+
+	/// <summary>
+	/// Overnight open and close from the chart bars, for the OVN inventory
+	/// classifier. Missing bars leave the input null and the classifier says
+	/// UNDETERMINED; nothing is guessed.
+	/// </summary>
+	private OvnInventoryInput? ReadOvnInput(SessionSnapshot snapshot)
+	{
+		if (!snapshot.Overnight.IsFormed)
+			return null;
+
+		var startBar = snapshot.Overnight.StartBar;
+		var endBar = snapshot.Overnight.EndBar;
+
+		if (startBar < 0 || endBar < 0)
+			return null;
+
+		if (!_reader.TryRead(startBar, out var openBar) || openBar is null)
+			return null;
+
+		if (!_reader.TryRead(endBar, out var closeBar) || closeBar is null)
+			return null;
+
+		return new OvnInventoryInput
+		{
+			OvernightOpen = openBar.Open,
+			OvernightClose = closeBar.Close
+		};
+	}
 
 	public override string ToString() => "AI SCENARIOS";
 }

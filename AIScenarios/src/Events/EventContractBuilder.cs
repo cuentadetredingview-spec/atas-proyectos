@@ -1,5 +1,7 @@
 using System.Globalization;
+using AIScenarios.Context;
 using AIScenarios.Market;
+using AIScenarios.Scenarios;
 using SessionIntelligence.Core;
 
 namespace AIScenarios.Events;
@@ -38,7 +40,10 @@ public static class EventContractBuilder
 		string instrument = "NQ",
 		EventTimeframes? timeframes = null,
 		decimal? cumulativeDelta = null,
-		IReadOnlyList<EventFact>? facts = null)
+		IReadOnlyList<EventFact>? facts = null,
+		OvnInventoryInput? ovnInput = null,
+		OvnClassificationOptions? ovnOptions = null,
+		IReadOnlyList<Scenario>? scenarios = null)
 	{
 		ArgumentNullException.ThrowIfNull(snapshot);
 		ArgumentNullException.ThrowIfNull(spec);
@@ -64,6 +69,22 @@ public static class EventContractBuilder
 				ruleIds.Add(fact.RuleId);
 		}
 
+		// Fase 3: the reading and the scenario engine are deterministic and use
+		// only the Core outputs. The contract never invents a scenario or level.
+		var reading = ContextInterpreter.Interpret(snapshot, spec, quality, ovnInput, ovnOptions);
+		IReadOnlyList<Scenario> scenarioList;
+
+		if (scenarios is not null)
+		{
+			scenarioList = scenarios;
+		}
+		else
+		{
+			var targets = ScenarioEngine.BuildTargets(snapshot, 0.25m);
+			var projections = ProjectionEngine.Build(snapshot, targets, spec);
+			scenarioList = ScenarioEngine.Build(snapshot, spec, reading, targets, projections).Scenarios;
+		}
+
 		return new EventEnvelope
 		{
 			SchemaVersion = EventContractVersions.Event,
@@ -81,9 +102,9 @@ public static class EventContractBuilder
 				Summary = trigger.Summary ?? string.Empty
 			},
 			DataQuality = BuildDataQuality(quality),
-			Context = BuildContext(snapshot, spec, factList),
+			Context = BuildContext(snapshot, spec, factList, reading),
 			Probabilities = BuildProbabilities(snapshot, spec),
-			Scenarios = Array.Empty<System.Text.Json.JsonElement>(),
+			Scenarios = ScenarioContractJson.ToElements(scenarioList),
 			Entries = new EventEntries
 			{
 				LevelA = Array.Empty<System.Text.Json.JsonElement>(),
@@ -120,7 +141,8 @@ public static class EventContractBuilder
 	private static EventContext BuildContext(
 		SessionSnapshot snapshot,
 		SessionSpec spec,
-		IReadOnlyList<EventFact> facts) => new()
+		IReadOnlyList<EventFact> facts,
+		MarketReading reading) => new()
 	{
 		Phase = PhaseName(snapshot.MarketPhase),
 		Opening = new EventOpening
@@ -136,10 +158,10 @@ public static class EventContractBuilder
 			Vah = Price(snapshot.ValueAreaHigh),
 			Val = Price(snapshot.ValueAreaLow),
 			SizePoints = snapshot.Overnight.IsFormed ? Price(snapshot.Overnight.Size) : null,
-			// The OVN inventory classifier is a Fase 3 rule. Until it exists the
-			// contract says null; it is never filled with a guess.
-			Inventory = null,
-			InventorySource = null
+			// Fase 3 classifier: explicit code and source. Without an overnight it
+			// stays null; with missing inputs the code is UNDETERMINED.
+			Inventory = snapshot.Overnight.IsFormed ? reading.OvernightInventory.Code : null,
+			InventorySource = snapshot.Overnight.IsFormed ? OvnInventoryClassifier.Source : null
 		},
 		Ranges = new EventRanges
 		{
@@ -263,7 +285,7 @@ public static class EventContractBuilder
 			["context.opening.location"] = "SessionSnapshot.Opening",
 			["context.opening.type"] = "SessionSnapshot.OpeningType",
 			["context.overnight.high"] = "SessionSnapshot.Overnight.High",
-			["context.overnight.inventory"] = "NO DISPONIBLE (clasificador OVN no implementado)",
+			["context.overnight.inventory"] = OvnInventoryClassifier.Source,
 			["context.overnight.low"] = "SessionSnapshot.Overnight.Low",
 			["context.overnight.poc"] = "SessionSnapshot.Poc",
 			["context.overnight.sizePoints"] = "SessionSnapshot.Overnight.Size",
@@ -284,7 +306,8 @@ public static class EventContractBuilder
 			["context.valueArea.percent"] = "SessionSpec.ValueAreaPercent",
 			["dataQuality"] = "AIScenarios.Market.DataQualityReport",
 			["orderFlowMetrics"] = "AIScenarios.Market.OrderFlowBar",
-			["probabilities"] = "SessionIntelligence.Core.ProbabilityEngine.Build"
+			["probabilities"] = "SessionIntelligence.Core.ProbabilityEngine.Build",
+			["scenarios"] = ScenarioContractJson.Source
 		};
 
 		return sources;

@@ -1,5 +1,6 @@
 using AIScenarios.Diagnostics;
 using AIScenarios.Presentation;
+using AIScenarios.Scenarios;
 using SessionIntelligence.Core;
 
 namespace AIScenarios.Tests;
@@ -28,14 +29,15 @@ internal static class PanelChecks
 		var content = PanelModel.BuildContent(snapshot, spec, 0.25m, "NQ");
 		var sections = content.Sections;
 
-		Program.Check("panel: snapshot with data gives the overview plus the six blocks",
-			sections.Count == 7);
+		Program.Check("panel: snapshot with data gives the overview, scenarios plus the six blocks",
+			sections.Count == 8);
 
 		var titles = string.Join("|", sections.ConvertAll(section => section.Title));
 
 		Program.Check("panel: blocks are in the documented order",
 			titles == string.Join("|",
 				"PROYECCIÓN ACTUAL",
+				"ESCENARIOS",
 				"ESTADO DEL MERCADO",
 				"RANGOS DE SESIÓN",
 				"CONTEXTO DE MERCADO",
@@ -51,6 +53,30 @@ internal static class PanelChecks
 			&& sections[0].Rows.Exists(row => row.BadgeText == "▲" || row.BadgeText == "▼")
 			&& sections[0].Rows.Exists(row => row.Label == "ENTRADAS" && row.Value == "WAIT / NO TRADE"));
 
+		var scenarios = sections.Find(section => section.Title == "ESCENARIOS");
+
+		Program.Check("panel: scenarios block shows regime, OVN and long/short scenarios",
+			scenarios is not null
+			&& content.ScenarioReport.Scenarios.Count > 0
+			&& scenarios.Rows.Exists(row => row.Label == "RÉGIMEN")
+			&& scenarios.Rows.Exists(row => row.Label == "OVN" && row.BadgeText == "PROVISIONAL")
+			&& scenarios.Rows.Exists(row => row.Label.Contains("LONG", StringComparison.Ordinal))
+			&& scenarios.Rows.Exists(row => row.Label.Contains("SHORT", StringComparison.Ordinal)));
+
+		Program.Check("panel: scenario rows show state, price, reference figure and pending rules",
+			scenarios is not null
+			&& content.ScenarioReport.Scenarios.Count(scenario => scenario.State == ScenarioState.WaitingConfirmation) > 0
+			&& scenarios.Rows.Count(row => row.BadgeText == "WAIT CONF.")
+				== content.ScenarioReport.Scenarios.Count(scenario => scenario.State == ScenarioState.WaitingConfirmation)
+			&& scenarios.Rows.Any(row => row.BadgeText == "WAIT CONF."
+				&& row.Extra.EndsWith(" %", StringComparison.Ordinal)
+				&& row.Note.Contains("S-05 CUMPLE", StringComparison.Ordinal)
+				&& row.Note.Contains("R-10 SIN REGLA", StringComparison.Ordinal)
+				&& row.Note.Contains("M-02 SIN REGLA", StringComparison.Ordinal)));
+
+		Program.Check("panel: scenarios never show entry or stop prices before Fase 5",
+			content.ScenarioReport.Scenarios.All(scenario => scenario.Entry is null && scenario.Stop is null));
+
 		var status = sections.Find(section => section.Title == "ESTADO DEL MERCADO");
 
 		Program.Check("panel: status shows the instrument and the New York hour",
@@ -64,7 +90,8 @@ internal static class PanelChecks
 			ShowContext = false,
 			ShowProbabilities = false,
 			ShowTargets = false,
-			ShowProjections = false
+			ShowProjections = false,
+			ShowScenarios = false
 		});
 
 		Program.Check("panel: block switches hide their section",
@@ -109,6 +136,21 @@ internal static class PanelChecks
 		Program.Check("panel: before RTH entries stay WAIT / NO TRADE",
 			waiting.Sections[0].Rows.Exists(row =>
 				row.Label == "ENTRADAS" && row.Value == "WAIT / NO TRADE" && row.BadgeText == "SIN REGLA"));
+
+		var waitingScenarios = waiting.Sections.Find(section => section.Title == "ESCENARIOS");
+
+		Program.Check("panel: before RTH the scenarios block shows P-14/P-18 previews as DETECTADO",
+			waitingScenarios is not null
+			&& waiting.ScenarioReport.Scenarios.Count == 4
+			&& waiting.ScenarioReport.Scenarios.All(scenario => scenario.State == ScenarioState.Detected)
+			&& waitingScenarios.Rows.Count(row => row.BadgeText == "DETECTADO") == 4
+			&& waitingScenarios.Rows.Exists(row => row.Note.Contains("S-05 NO CUMPLE", StringComparison.Ordinal)
+				&& row.Note.Contains("R-10 SIN REGLA", StringComparison.Ordinal)
+				&& row.Note.Contains("M-02 SIN REGLA", StringComparison.Ordinal)));
+
+		Program.Check("panel: before RTH the OVN inventory is shown as UNDETERMINED when open/close are missing",
+			waiting.Sections[1].Rows.Exists(row => row.Label == "OVN" && row.Value == "INDETERMINADO"
+				&& row.Note == "SIN APERTURA/CIERRE DEL OVN"));
 
 		var noData = PanelModel.WaitingSections("MNQ");
 

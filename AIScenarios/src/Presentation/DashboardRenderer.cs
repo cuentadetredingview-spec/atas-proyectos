@@ -274,6 +274,7 @@ public sealed class DashboardRenderer
 								extraRight,
 								badgeRight,
 								labelMaxWidth,
+								availableWidth,
 								body,
 								bodyBold,
 								badgeFont,
@@ -331,6 +332,7 @@ public sealed class DashboardRenderer
 		int extraRight,
 		int badgeRight,
 		int labelMaxWidth,
+		int noteMaxWidth,
 		RenderFont body,
 		RenderFont bodyBold,
 		RenderFont badgeFont,
@@ -356,7 +358,9 @@ public sealed class DashboardRenderer
 
 		if (row.HasNote)
 		{
-			var note = Fit(context, row.Note, noteFont, labelMaxWidth);
+			// The note sits on its own line under the label columns, so it can
+			// use the full card width and show the rule reasons without cutting.
+			var note = Fit(context, row.Note, noteFont, noteMaxWidth);
 			context.DrawString(note, noteFont, TextSecondary, contentLeft, rowY + lineHeight - 1);
 		}
 
