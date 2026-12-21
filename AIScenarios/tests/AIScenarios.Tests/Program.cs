@@ -61,6 +61,10 @@ internal static class Program
 		ScenarioChecks.Run();
 
 		Console.WriteLine();
+		Console.WriteLine("== Fase 3: informative Method rules (excess, Poor/Weak, rule of 50 %) ==");
+		MethodChecks.Run();
+
+		Console.WriteLine();
 		Console.WriteLine($"passed: {_passed}, failed: {_failed}");
 
 		return _failed == 0 ? 0 : 1;

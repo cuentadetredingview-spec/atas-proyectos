@@ -1,6 +1,7 @@
 using System.Globalization;
 using AIScenarios.Context;
 using AIScenarios.Market;
+using AIScenarios.Method;
 using AIScenarios.Scenarios;
 using SessionIntelligence.Core;
 
@@ -46,6 +47,7 @@ public static class PanelModel
 		public List<CourseStat> Probabilities { get; } = new();
 		public List<Projection> Projections { get; } = new();
 		public MarketReading Reading { get; set; } = new();
+		public MethodReading Method { get; set; } = MethodReading.Empty;
 		public ScenarioReport ScenarioReport { get; set; } = new();
 	}
 
@@ -73,7 +75,8 @@ public static class PanelModel
 		PanelOptions? options = null,
 		DataQualityReport? quality = null,
 		OvnInventoryInput? ovnInput = null,
-		OvnClassificationOptions? ovnOptions = null)
+		OvnClassificationOptions? ovnOptions = null,
+		MethodReading? method = null)
 	{
 		ArgumentNullException.ThrowIfNull(snapshot);
 		ArgumentNullException.ThrowIfNull(spec);
@@ -107,9 +110,11 @@ public static class PanelModel
 
 		// Fase 3: deterministic reading and scenarios from the same Core outputs.
 		var reading = ContextInterpreter.Interpret(snapshot, spec, quality, ovnInput, ovnOptions);
-		var scenarioReport = ScenarioEngine.Build(snapshot, spec, reading, targets, projections);
+		var methodReading = method ?? MethodReading.Empty;
+		var scenarioReport = ScenarioEngine.Build(snapshot, spec, reading, targets, projections, methodReading);
 
 		content.Reading = reading;
+		content.Method = methodReading;
 		content.ScenarioReport = scenarioReport;
 
 		// The projection overview always goes first: it is the short answer to
@@ -191,6 +196,8 @@ public static class PanelModel
 			badgeTone: DashboardTone.Muted,
 			note: reading.OvernightInventory.Note);
 
+		AddMethodRows(section, report.Method);
+
 		if (report.Scenarios.Count == 0)
 		{
 			section.Add(
@@ -233,6 +240,56 @@ public static class PanelModel
 		}
 
 		return section;
+	}
+
+	/// <summary>
+	/// Informative rows of the Method layer (excess, Poor/Weak High/Low and rule
+	/// of 50 %). They are marked INFO and never change a scenario state.
+	/// </summary>
+	private static void AddMethodRows(DashboardSection section, MethodReading method)
+	{
+		var excess = method.Excess;
+		var poor = method.PoorHighLow;
+		var weak = method.WeakHighLow;
+		var half = method.ReturnsHalf;
+
+		section.Add(
+			"EXCESO",
+			excess.Label,
+			excess.Status == MethodStatus.Detected
+				? string.Create(CultureInfo.InvariantCulture, $"{excess.SpaceTicks:0.##} TICKS")
+				: string.Empty,
+			excess.Status == MethodStatus.Detected ? DashboardTone.Info : DashboardTone.Muted,
+			badgeText: "INFO",
+			badgeTone: DashboardTone.Muted,
+			note: excess.Note);
+
+		section.Add(
+			"POOR HIGH/LOW",
+			poor.Label,
+			string.Empty,
+			poor.Detected ? DashboardTone.Info : DashboardTone.Muted,
+			badgeText: "INFO",
+			badgeTone: DashboardTone.Muted,
+			note: poor.Note);
+
+		section.Add(
+			"WEAK HIGH/LOW",
+			weak.Label,
+			string.Empty,
+			weak.Detected ? DashboardTone.Info : DashboardTone.Muted,
+			badgeText: "INFO",
+			badgeTone: DashboardTone.Muted,
+			note: weak.Note);
+
+		section.Add(
+			"REGLA 50 %",
+			half.Label,
+			string.IsNullOrEmpty(half.CriterionLabel) ? string.Empty : half.CriterionLabel,
+			half.Detected ? DashboardTone.Info : DashboardTone.Muted,
+			badgeText: "INFO",
+			badgeTone: DashboardTone.Muted,
+			note: half.Note);
 	}
 
 	private static int ScenarioOrder(Scenario scenario) => scenario.State switch

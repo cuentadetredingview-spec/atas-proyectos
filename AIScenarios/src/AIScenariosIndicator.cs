@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using AIScenarios.Context;
 using AIScenarios.Diagnostics;
 using AIScenarios.Market;
+using AIScenarios.Method;
 using AIScenarios.Presentation;
 using ATAS.Indicators;
 using OFT.Rendering.Context;
@@ -31,6 +32,7 @@ public class AIScenariosIndicator : Indicator
 	private readonly ProjectionOverlay _projectionLayer = new();
 
 	private SessionEngine? _engine;
+	private RthCandleTracker? _methodTracker;
 	private SessionSpec? _spec;
 	private SessionSnapshot _snapshot = new();
 	private OrderFlowBar? _orderFlow;
@@ -78,6 +80,29 @@ public class AIScenariosIndicator : Indicator
 
 	[Display(Name = "Tolerancia POC≈centro OVN (puntos, provisional)", GroupName = "Contexto", Order = 30)]
 	public decimal OvnPocMidTolerancePoints { get; set; } = AIScenariosSpec.OvnPocMidTolerancePoints;
+
+	// ------------------------------------------------- método (informativo)
+
+	[Display(Name = "Exceso mínimo de apertura (ticks, provisional)", GroupName = "Método (informativo)", Order = 10)]
+	public int ExcessMinTicks { get; set; } = MethodOptions.DefaultExcessMinTicks;
+
+	[Display(Name = "Tolerancia Poor High/Low (ticks, 0-2, provisional)", GroupName = "Método (informativo)", Order = 20)]
+	public int PoorToleranceTicks { get; set; } = MethodOptions.DefaultPoorToleranceTicks;
+
+	[Display(Name = "Tolerancia Weak High/Low (ticks, 0-2, provisional)", GroupName = "Método (informativo)", Order = 30)]
+	public int WeakTouchToleranceTicks { get; set; } = MethodOptions.DefaultWeakTouchToleranceTicks;
+
+	[Display(Name = "Estancamiento Weak: distancia (puntos, 1-2, provisional)", GroupName = "Método (informativo)", Order = 40)]
+	public decimal WeakStagnationDistancePoints { get; set; } = MethodOptions.DefaultWeakStagnationDistancePoints;
+
+	[Display(Name = "Estancamiento Weak: horas (1-3, provisional)", GroupName = "Método (informativo)", Order = 50)]
+	public int WeakStagnationMinHours { get; set; } = MethodOptions.DefaultWeakStagnationMinHours;
+
+	[Display(Name = "Estancamiento Weak: intentos (2-4, provisional)", GroupName = "Método (informativo)", Order = 60)]
+	public int WeakStagnationAttempts { get; set; } = MethodOptions.DefaultWeakStagnationAttempts;
+
+	[Display(Name = "Regla del 50 %: velas seguidas (2-3, provisional)", GroupName = "Método (informativo)", Order = 70)]
+	public int ReturnsHalfRun { get; set; } = MethodOptions.DefaultReturnsHalfRun;
 
 	// ------------------------------------------------------------------ panel
 
@@ -140,6 +165,7 @@ public class AIScenariosIndicator : Indicator
 	protected override void OnInitialize()
 	{
 		_engine = null;
+		_methodTracker = null;
 		_spec = null;
 		_snapshot = new SessionSnapshot();
 		_orderFlow = null;
@@ -197,15 +223,21 @@ public class AIScenariosIndicator : Indicator
 					ShowScenarios = ShowScenariosBlock
 				};
 
+				var tickSize = InstrumentInfo?.TickSize ?? 0m;
+				var method = _methodTracker is not null
+					? MethodEngine.Build(_snapshot, _spec, _methodTracker.Snapshot(), tickSize, BuildMethodOptions())
+					: MethodReading.Empty;
+
 				var content = PanelModel.BuildContent(
 					_snapshot,
 					_spec,
-					InstrumentInfo?.TickSize ?? 0m,
+					tickSize,
 					instrument,
 					options,
 					_quality,
 					_ovnInput,
-					BuildOvnOptions());
+					BuildOvnOptions(),
+					method);
 
 				_panelSections = content.Sections;
 				_panelProjections = content.Projections;
@@ -262,6 +294,7 @@ public class AIScenariosIndicator : Indicator
 
 		try
 		{
+			_methodTracker?.Apply(bar, rawBar);
 			engine.Apply(SessionCandleFactory.From(rawBar), bar);
 			_snapshot = engine.Snapshot();
 			_orderFlow = OrderFlowBar.From(rawBar);
@@ -284,6 +317,7 @@ public class AIScenariosIndicator : Indicator
 	private bool Rebuild(int bar)
 	{
 		_engine = null;
+		_methodTracker = null;
 		_spec = null;
 		_snapshot = new SessionSnapshot();
 		_orderFlow = null;
@@ -294,6 +328,7 @@ public class AIScenariosIndicator : Indicator
 
 		var spec = BuildSpec();
 		var engine = new SessionEngine(spec);
+		var methodTracker = new RthCandleTracker(spec);
 
 		for (var index = 0; index < bar; index++)
 		{
@@ -303,6 +338,7 @@ public class AIScenariosIndicator : Indicator
 			try
 			{
 				engine.Apply(SessionCandleFactory.From(previous), index);
+				methodTracker.Apply(index, previous);
 			}
 			catch (ArgumentOutOfRangeException)
 			{
@@ -311,6 +347,7 @@ public class AIScenariosIndicator : Indicator
 		}
 
 		_engine = engine;
+		_methodTracker = methodTracker;
 		_spec = spec;
 
 		return true;
@@ -387,6 +424,17 @@ public class AIScenariosIndicator : Indicator
 		OpenCloseTolerancePoints = OvnOpenCloseTolerancePoints,
 		CloseExtremeTolerancePoints = OvnCloseExtremeTolerancePoints,
 		PocMidTolerancePoints = OvnPocMidTolerancePoints
+	};
+
+	private MethodOptions BuildMethodOptions() => new()
+	{
+		ExcessMinTicks = ExcessMinTicks,
+		PoorToleranceTicks = PoorToleranceTicks,
+		WeakTouchToleranceTicks = WeakTouchToleranceTicks,
+		WeakStagnationDistancePoints = WeakStagnationDistancePoints,
+		WeakStagnationMinHours = WeakStagnationMinHours,
+		WeakStagnationAttempts = WeakStagnationAttempts,
+		ReturnsHalfRun = ReturnsHalfRun
 	};
 
 	/// <summary>

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using AIScenarios.Context;
 using AIScenarios.Market;
+using AIScenarios.Method;
 using SessionIntelligence.Core;
 
 namespace AIScenarios.Scenarios;
@@ -39,7 +40,8 @@ public static class ScenarioEngine
 		DataQualityReport? quality = null,
 		OvnInventoryInput? ovnInput = null,
 		OvnClassificationOptions? ovnOptions = null,
-		decimal tickSize = 0.25m)
+		decimal tickSize = 0.25m,
+		MethodReading? method = null)
 	{
 		ArgumentNullException.ThrowIfNull(snapshot);
 		ArgumentNullException.ThrowIfNull(spec);
@@ -48,7 +50,7 @@ public static class ScenarioEngine
 		var targets = BuildTargets(snapshot, tickSize);
 		var projections = ProjectionEngine.Build(snapshot, targets, spec);
 
-		return Build(snapshot, spec, reading, targets, projections);
+		return Build(snapshot, spec, reading, targets, projections, method);
 	}
 
 	/// <summary>Builds the scenarios from outputs already computed by the Core.</summary>
@@ -57,7 +59,8 @@ public static class ScenarioEngine
 		SessionSpec spec,
 		MarketReading reading,
 		IReadOnlyList<TargetLevel> targets,
-		IReadOnlyList<Projection> projections)
+		IReadOnlyList<Projection> projections,
+		MethodReading? method = null)
 	{
 		ArgumentNullException.ThrowIfNull(snapshot);
 		ArgumentNullException.ThrowIfNull(spec);
@@ -65,11 +68,14 @@ public static class ScenarioEngine
 		ArgumentNullException.ThrowIfNull(targets);
 		ArgumentNullException.ThrowIfNull(projections);
 
+		var methodReading = method ?? MethodReading.Empty;
+
 		if (!snapshot.HasData)
 		{
 			return new ScenarioReport
 			{
 				Reading = reading,
+				Method = methodReading,
 				WaitReason = "SIN DATOS",
 				Summary = "SIN DATOS: el gráfico aún no tiene barras para calcular la sesión.",
 				RuleIds = ["S-05", "C-04"]
@@ -81,6 +87,7 @@ public static class ScenarioEngine
 			return new ScenarioReport
 			{
 				Reading = reading,
+				Method = methodReading,
 				WaitReason = "SESIONES INVÁLIDAS",
 				Summary = "INDETERMINADO: las ventanas de sesión configuradas no son válidas.",
 				RuleIds = ["S-05"]
@@ -93,37 +100,39 @@ public static class ScenarioEngine
 
 		if (!rthStarted)
 		{
-			AddPreviews(snapshot, spec, reading, scenarios, ids);
+			AddPreviews(snapshot, spec, reading, methodReading, scenarios, ids);
 
 			if (scenarios.Count == 0)
 			{
 				return new ScenarioReport
 				{
 					Reading = reading,
+					Method = methodReading,
 					WaitReason = "ESPERANDO RTH",
 					Summary = "ESPERANDO RTH (09:30 NY): sin OVN completo ni RTH previa para vista previa P-14/P-18.",
 					RuleIds = ["S-05", "P-14", "P-18"]
 				};
 			}
 
-			return Compose(reading, scenarios, string.Empty);
+			return Compose(reading, methodReading, scenarios, string.Empty);
 		}
 
 		foreach (var projection in projections)
-			scenarios.Add(FromProjection(snapshot, reading, projection, ids));
+			scenarios.Add(FromProjection(snapshot, reading, methodReading, projection, ids));
 
 		if (scenarios.Count == 0)
 		{
 			return new ScenarioReport
 			{
 				Reading = reading,
+				Method = methodReading,
 				WaitReason = "SIN PROYECCIONES",
 				Summary = "SIN PROYECCIONES: el Core no crea proyecciones con los datos actuales.",
 				RuleIds = ["S-05", "P-14", "P-16", "P-18", "P-22"]
 			};
 		}
 
-		return Compose(reading, scenarios, string.Empty);
+		return Compose(reading, methodReading, scenarios, string.Empty);
 	}
 
 	/// <summary>Targets used by the Core projection engine, same order as the panel.</summary>
@@ -150,6 +159,7 @@ public static class ScenarioEngine
 		SessionSnapshot snapshot,
 		SessionSpec spec,
 		MarketReading reading,
+		MethodReading method,
 		List<Scenario> scenarios,
 		HashSet<string> ids)
 	{
@@ -160,17 +170,17 @@ public static class ScenarioEngine
 
 		if (snapshot.Overnight.IsFormed && snapshot.Overnight.IsComplete)
 		{
-			AddPreview(snapshot, spec, reading, scenarios, ids,
+			AddPreview(snapshot, spec, reading, method, scenarios, ids,
 				"P-14", "RTH ABIERTO", "EXT. OVN", "ONH", snapshot.Overnight.High, P14Probability);
-			AddPreview(snapshot, spec, reading, scenarios, ids,
+			AddPreview(snapshot, spec, reading, method, scenarios, ids,
 				"P-14", "RTH ABIERTO", "EXT. OVN", "ONL", snapshot.Overnight.Low, P14Probability);
 		}
 
 		if (snapshot.PreviousRth.IsFormed)
 		{
-			AddPreview(snapshot, spec, reading, scenarios, ids,
+			AddPreview(snapshot, spec, reading, method, scenarios, ids,
 				"P-18", "RTH ABIERTO", "PH/PL", "PH", snapshot.PreviousRth.High, P18Probability);
-			AddPreview(snapshot, spec, reading, scenarios, ids,
+			AddPreview(snapshot, spec, reading, method, scenarios, ids,
 				"P-18", "RTH ABIERTO", "PH/PL", "PL", snapshot.PreviousRth.Low, P18Probability);
 		}
 	}
@@ -179,6 +189,7 @@ public static class ScenarioEngine
 		SessionSnapshot snapshot,
 		SessionSpec spec,
 		MarketReading reading,
+		MethodReading method,
 		List<Scenario> scenarios,
 		HashSet<string> ids,
 		string sourceId,
@@ -232,6 +243,7 @@ public static class ScenarioEngine
 			OriginContext = OriginContext(reading, sourceId),
 			NeededConditions = needed,
 			Confirmations = EntryConfirmations(),
+			InformativeConditions = InformativeConditions(method),
 			Targets = [new ScenarioTarget { Name = target, Price = price, Reached = false, RuleId = sourceId }],
 			Invalidation = MissingInvalidation(),
 			LastReason = string.Create(
@@ -239,7 +251,7 @@ public static class ScenarioEngine
 				$"{sourceId} DETECTADO: esperando apertura RTH (S-05 PENDIENTE). Objetivo {target} {priceText} ({probability}, referencia del curso). Confirmación de entrada: SIN REGLA (R-10). Invalidación: SIN REGLA (M-02)."),
 			UpdatedAt = snapshot.NewYorkTime,
 			UpdatedBar = snapshot.LastBarIndex,
-			RuleIds = RuleIds(sourceId, reading),
+			RuleIds = RuleIds(sourceId, reading, method),
 			Evidence = PreviewEvidence(snapshot, sourceId, target, price, reading, probability)
 		});
 	}
@@ -249,6 +261,7 @@ public static class ScenarioEngine
 	private static Scenario FromProjection(
 		SessionSnapshot snapshot,
 		MarketReading reading,
+		MethodReading method,
 		Projection projection,
 		HashSet<string> ids)
 	{
@@ -324,12 +337,13 @@ public static class ScenarioEngine
 			OriginContext = OriginContext(reading, sourceId),
 			NeededConditions = needed,
 			Confirmations = EntryConfirmations(),
+			InformativeConditions = InformativeConditions(method),
 			Targets = targets,
 			Invalidation = MissingInvalidation(),
 			LastReason = BuildReason(projection, state, probability, priceText),
 			UpdatedAt = snapshot.NewYorkTime,
 			UpdatedBar = snapshot.LastBarIndex,
-			RuleIds = RuleIds(sourceId, reading),
+			RuleIds = RuleIds(sourceId, reading, method),
 			Evidence = ProjectionEvidence(projection, reading)
 		};
 	}
@@ -400,7 +414,7 @@ public static class ScenarioEngine
 		return ids;
 	}
 
-	private static IReadOnlyList<string> RuleIds(string sourceId, MarketReading reading)
+	private static IReadOnlyList<string> RuleIds(string sourceId, MarketReading reading, MethodReading method)
 	{
 		var ids = new List<string> { sourceId, "S-05", EntryConfirmationRuleId, InvalidationRuleId };
 
@@ -410,8 +424,69 @@ public static class ScenarioEngine
 				ids.Add(ruleId);
 		}
 
+		foreach (var ruleId in method.RuleIds)
+		{
+			if (!ids.Contains(ruleId, StringComparer.Ordinal))
+				ids.Add(ruleId);
+		}
+
 		return ids;
 	}
+
+	/// <summary>
+	/// Informative conditions of the Method layer (R-12, C-06). They are kept
+	/// apart from NeededConditions and Confirmations and never change State.
+	/// </summary>
+	public static IReadOnlyList<ScenarioCondition> InformativeConditions(MethodReading method) =>
+	[
+		new ScenarioCondition
+		{
+			RuleId = "R-12",
+			Code = "EXCESO_APERTURA",
+			Kind = ScenarioConditionKind.Informative,
+			Status = ToConditionStatus(method.Excess.Status),
+			Observed = method.Excess.Status == MethodStatus.Detected
+				? string.Create(CultureInfo.InvariantCulture, $"{method.Excess.Label} {method.Excess.SpacePoints:0.##} PTS ({method.Excess.SpaceTicks:0.##} TICKS)")
+				: method.Excess.Label,
+			Note = method.Excess.Note
+		},
+		new ScenarioCondition
+		{
+			RuleId = "R-12",
+			Code = "POOR_HIGH_LOW",
+			Kind = ScenarioConditionKind.Informative,
+			Status = ToConditionStatus(method.PoorHighLow.Status),
+			Observed = method.PoorHighLow.Label,
+			Note = method.PoorHighLow.Note
+		},
+		new ScenarioCondition
+		{
+			RuleId = "R-12",
+			Code = "WEAK_HIGH_LOW",
+			Kind = ScenarioConditionKind.Informative,
+			Status = ToConditionStatus(method.WeakHighLow.Status),
+			Observed = method.WeakHighLow.Label,
+			Note = method.WeakHighLow.Note
+		},
+		new ScenarioCondition
+		{
+			RuleId = "C-06",
+			Code = "REGLA_50",
+			Kind = ScenarioConditionKind.Informative,
+			Status = ToConditionStatus(method.ReturnsHalf.Status),
+			Observed = method.ReturnsHalf.Status == MethodStatus.Detected
+				? string.Create(CultureInfo.InvariantCulture, $"{method.ReturnsHalf.Label} {method.ReturnsHalf.RunCount} VELAS ({method.ReturnsHalf.CriterionLabel})")
+				: method.ReturnsHalf.Label,
+			Note = method.ReturnsHalf.Note
+		}
+	];
+
+	private static ScenarioConditionStatus ToConditionStatus(MethodStatus status) => status switch
+	{
+		MethodStatus.Detected => ScenarioConditionStatus.Met,
+		MethodStatus.NotDetected => ScenarioConditionStatus.NotMet,
+		_ => ScenarioConditionStatus.Unknown
+	};
 
 	private static IReadOnlyList<ScenarioEvidence> PreviewEvidence(
 		SessionSnapshot snapshot,
@@ -447,7 +522,11 @@ public static class ScenarioEngine
 		new ScenarioEvidence { RuleId = "M-02", Code = "INVALIDACION", Value = "SIN REGLA" }
 	];
 
-	private static ScenarioReport Compose(MarketReading reading, List<Scenario> scenarios, string waitReason)
+	private static ScenarioReport Compose(
+		MarketReading reading,
+		MethodReading method,
+		List<Scenario> scenarios,
+		string waitReason)
 	{
 		var ruleIds = new List<string>();
 
@@ -463,6 +542,7 @@ public static class ScenarioEngine
 		var report = new ScenarioReport
 		{
 			Reading = reading,
+			Method = method,
 			Scenarios = scenarios,
 			WaitReason = waitReason,
 			RuleIds = ruleIds
@@ -475,6 +555,7 @@ public static class ScenarioEngine
 		return new ScenarioReport
 		{
 			Reading = reading,
+			Method = method,
 			Scenarios = scenarios,
 			WaitReason = waitReason,
 			Summary = summary,

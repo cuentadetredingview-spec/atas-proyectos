@@ -1,4 +1,5 @@
 using AIScenarios.Context;
+using AIScenarios.Method;
 
 namespace AIScenarios.Scenarios;
 
@@ -34,7 +35,8 @@ public enum ScenarioState
 public enum ScenarioConditionKind
 {
 	Needed,
-	Confirmation
+	Confirmation,
+	Informative
 }
 
 public enum ScenarioConditionStatus
@@ -53,6 +55,11 @@ public sealed class ScenarioCondition
 	public ScenarioConditionStatus Status { get; init; }
 	public string Observed { get; init; } = string.Empty;
 	public string Note { get; init; } = string.Empty;
+
+	/// <summary>Informative rules of the Method layer never affect the scenario state.</summary>
+	public bool IsInformative => Kind == ScenarioConditionKind.Informative;
+
+	public bool AffectsState => Kind != ScenarioConditionKind.Informative;
 
 	public string StatusCode => Status switch
 	{
@@ -121,6 +128,9 @@ public sealed class Scenario
 	public IReadOnlyList<string> OriginContext { get; init; } = Array.Empty<string>();
 	public IReadOnlyList<ScenarioCondition> NeededConditions { get; init; } = Array.Empty<ScenarioCondition>();
 	public IReadOnlyList<ScenarioCondition> Confirmations { get; init; } = Array.Empty<ScenarioCondition>();
+
+	/// <summary>Informative Method rules (R-12, C-06). They never change State.</summary>
+	public IReadOnlyList<ScenarioCondition> InformativeConditions { get; init; } = Array.Empty<ScenarioCondition>();
 	public IReadOnlyList<ScenarioTarget> Targets { get; init; } = Array.Empty<ScenarioTarget>();
 	public ScenarioInvalidation Invalidation { get; init; } = new();
 
@@ -151,6 +161,9 @@ public sealed class Scenario
 public sealed class ScenarioReport
 {
 	public MarketReading Reading { get; init; } = new();
+
+	/// <summary>Informative Method reading of the same snapshot (never changes scenario states).</summary>
+	public MethodReading Method { get; init; } = MethodReading.Empty;
 	public IReadOnlyList<Scenario> Scenarios { get; init; } = Array.Empty<Scenario>();
 
 	/// <summary>Empty when there are scenarios; otherwise SIN DATOS, ESPERANDO RTH or SIN PROYECCIONES.</summary>

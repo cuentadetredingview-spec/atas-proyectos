@@ -1,6 +1,7 @@
 using System.Globalization;
 using AIScenarios.Context;
 using AIScenarios.Market;
+using AIScenarios.Method;
 using AIScenarios.Scenarios;
 using SessionIntelligence.Core;
 
@@ -43,7 +44,8 @@ public static class EventContractBuilder
 		IReadOnlyList<EventFact>? facts = null,
 		OvnInventoryInput? ovnInput = null,
 		OvnClassificationOptions? ovnOptions = null,
-		IReadOnlyList<Scenario>? scenarios = null)
+		IReadOnlyList<Scenario>? scenarios = null,
+		MethodReading? method = null)
 	{
 		ArgumentNullException.ThrowIfNull(snapshot);
 		ArgumentNullException.ThrowIfNull(spec);
@@ -82,7 +84,7 @@ public static class EventContractBuilder
 		{
 			var targets = ScenarioEngine.BuildTargets(snapshot, 0.25m);
 			var projections = ProjectionEngine.Build(snapshot, targets, spec);
-			scenarioList = ScenarioEngine.Build(snapshot, spec, reading, targets, projections).Scenarios;
+			scenarioList = ScenarioEngine.Build(snapshot, spec, reading, targets, projections, method).Scenarios;
 		}
 
 		return new EventEnvelope
@@ -307,7 +309,8 @@ public static class EventContractBuilder
 			["dataQuality"] = "AIScenarios.Market.DataQualityReport",
 			["orderFlowMetrics"] = "AIScenarios.Market.OrderFlowBar",
 			["probabilities"] = "SessionIntelligence.Core.ProbabilityEngine.Build",
-			["scenarios"] = ScenarioContractJson.Source
+			["scenarios"] = ScenarioContractJson.Source,
+			["scenarios.informativeConditions"] = MethodEngine.Source
 		};
 
 		return sources;

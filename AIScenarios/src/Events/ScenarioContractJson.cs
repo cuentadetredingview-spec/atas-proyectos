@@ -64,6 +64,7 @@ public static class ScenarioContractJson
 			WriteStringList(writer, "originContext", scenario.OriginContext);
 			WriteConditions(writer, "neededConditions", scenario.NeededConditions);
 			WriteConditions(writer, "confirmations", scenario.Confirmations);
+			WriteConditions(writer, "informativeConditions", scenario.InformativeConditions);
 
 			writer.WriteNull("entryZone");
 			writer.WriteNull("entry");
@@ -141,7 +142,12 @@ public static class ScenarioContractJson
 			writer.WriteStartObject();
 			writer.WriteString("ruleId", condition.RuleId);
 			writer.WriteString("code", condition.Code);
-			writer.WriteString("kind", condition.Kind == ScenarioConditionKind.Confirmation ? "CONFIRMATION" : "NEEDED");
+			writer.WriteString("kind", condition.Kind switch
+			{
+				ScenarioConditionKind.Confirmation => "CONFIRMATION",
+				ScenarioConditionKind.Informative => "INFORMATIVE",
+				_ => "NEEDED"
+			});
 			writer.WriteString("status", condition.StatusCode);
 			writer.WriteString("observed", condition.Observed);
 			writer.WriteString("note", condition.Note);
