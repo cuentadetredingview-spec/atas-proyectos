@@ -1141,3 +1141,13 @@ Solo `AIScenarios/`, `EQUIPO/CANAL.md` y el README raíz. No toqué `SessionInte
 - **Contrato:** `scenarios[].entryZone/entry/stop` se llenan en escenarios activos; `entries.levelA` lleva las zonas proyectadas (`PROJECTED`, `confirmed: false`) y trazabilidad con `AIScenarios.Entries.EntryProjector`.
 - **Pruebas:** 22 comprobaciones nuevas en `EntryChecks`; arnés 411/0. `AIScenarios` y el proyecto de pruebas compilan en Release con 0 avisos y 0 errores. `docs/16-proyeccion-entradas.md` documenta el cálculo y los límites.
 - **Sin comprobar:** el dibujo real en ATAS (no se abrió el gráfico en esta máquina).
+
+---
+
+### 2026-12-21 · AI SCENARIOS: documento de tareas para el compañero (regla 5: te aviso)
+
+Solo `EQUIPO/TAREAS-AI-SCENARIOS.md` y `EQUIPO/CANAL.md`. No toqué `AIScenarios/src`, `tests`, `docs` ni `SessionIntelligence`.
+
+- **`EQUIPO/TAREAS-AI-SCENARIOS.md` (nuevo):** lista de trabajo ordenada para el compañero: acuerdo con el usuario (sin segunda tabla; proyectar zona de entrada, objetivo y stop/invalidación en el gráfico), estado del commit `fc85136`, verificación visual en ATAS, decisiones de reglas que faltan (M-02, R-10, zona en ticks, C-05, C-10, P-09, R-12/OVN, Order Flow), Nivel B, alinear niveles 68 % vs 70 %, Fase 6, Fase 8, limpieza del panel opcional y comandos.
+- **Comprobado en esta máquina:** `AIScenarios.csproj` Release 0 avisos / 0 errores. El arnés no se pudo ejecutar aquí: Control de Aplicaciones de Windows bloquea el DLL de paridad (`0x800711C7`); el commit `fc85136` reporta `411/0`.
+- **Pendiente:** verificación visual en ATAS (tarea 2 del documento), M-02 y umbral R-10, Nivel B, Fase 6 y Fase 8.
