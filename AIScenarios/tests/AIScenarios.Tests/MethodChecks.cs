@@ -426,9 +426,79 @@ internal static class MethodChecks
 
 		var overnightOnly = new RthCandleTracker(spec);
 		overnightOnly.Apply(0, RawBarAt(new DateTime(2026, 3, 11, 9, 0, 0), 100m, 101m, 99m, 100m));
+		var overnightSnapshot = overnightOnly.Snapshot();
 
 		Program.Check("tracker: OVN bars are ignored and do not invent RTH candles",
-			!overnightOnly.Snapshot().HasRthData);
+			!overnightSnapshot.HasRthData
+			&& !overnightSnapshot.IsInRth
+			&& overnightSnapshot.UnavailableReason == "OVN EN CURSO: ESPERANDO APERTURA RTH");
+
+		// 30m chart: 13 RTH candles from 09:30 to 15:30; at 16:00 RTH is closed.
+		var closing = new RthCandleTracker(spec);
+
+		for (var i = 0; i < 13; i++)
+		{
+			var time = new DateTime(2026, 3, 11, 9, 30, 0).AddMinutes(30 * i);
+			closing.Apply(i, RawBarAt(time, 100m + i, 101m + i, 99m + i, 100.5m + i));
+		}
+
+		var beforeClose = closing.Snapshot();
+
+		Program.Check("tracker: before 16:00 the last 30m candle is still forming and RTH is active",
+			beforeClose.IsInRth
+			&& beforeClose.HasRthData
+			&& beforeClose.Completed.Count == 12
+			&& beforeClose.Forming is { Index: 12, Complete: false, Close: 112.5m });
+
+		closing.Apply(13, RawBarAt(new DateTime(2026, 3, 11, 16, 0, 0), 113m, 113.5m, 112.5m, 113m));
+		var afterClose = closing.Snapshot();
+
+		Program.Check("tracker: at RTH close the last 30m candle is marked complete",
+			!afterClose.IsInRth
+			&& !afterClose.HasRthData
+			&& afterClose.Forming is null
+			&& afterClose.Completed.Count == 13
+			&& afterClose.Completed[^1] is { Index: 12, Complete: true, Close: 112.5m }
+			&& afterClose.UnavailableReason == "RTH CERRADA: ESPERANDO APERTURA");
+
+		closing.Apply(14, RawBarAt(new DateTime(2026, 3, 11, 18, 0, 0), 113m, 114m, 112m, 113.5m));
+		var afterOvn = closing.Snapshot();
+
+		Program.Check("tracker: during the OVN before the next open it stays outside RTH with an explicit reason",
+			!afterOvn.IsInRth
+			&& !afterOvn.HasRthData
+			&& afterOvn.Forming is null
+			&& afterOvn.Completed.Count == 13
+			&& afterOvn.Completed[^1].Complete
+			&& afterOvn.UnavailableReason == "OVN EN CURSO: ESPERANDO APERTURA RTH");
+
+		var concurrent = new RthCandleTracker(spec);
+		var snapshotErrors = 0;
+		var applyTask = Task.Run(() =>
+		{
+			for (var i = 0; i < 300; i++)
+				concurrent.Apply(i, RawBarAt(new DateTime(2026, 3, 11, 9, 30, 0).AddMinutes(i), 100m, 101m, 99m, 100.5m));
+		});
+		var snapshotTask = Task.Run(() =>
+		{
+			for (var i = 0; i < 300; i++)
+			{
+				try
+				{
+					_ = concurrent.Snapshot();
+				}
+				catch (InvalidOperationException)
+				{
+					Interlocked.Increment(ref snapshotErrors);
+				}
+			}
+		});
+		Task.WaitAll(applyTask, snapshotTask);
+
+		Program.Check("tracker: Snapshot is safe while bars are applied on another thread",
+			snapshotErrors == 0
+			&& concurrent.Snapshot().HasRthData
+			&& concurrent.Snapshot().Completed.Count == 9);
 
 		var thirtyMinute = new RthCandleTracker(spec);
 		thirtyMinute.Apply(0, RawBarAt(new DateTime(2026, 3, 11, 9, 30, 0), 100m, 101m, 99m, 100.5m));
@@ -488,6 +558,24 @@ internal static class MethodChecks
 			&& empty.ReturnsHalf.Status == MethodStatus.Undetermined
 			&& empty.Excess.Note == "SIN VELAS 30M RTH");
 
+		var outside = MethodEngine.Build(snapshot, spec, new MethodCandleSet
+		{
+			IsInRth = false,
+			Completed = BuildMethodCandleSet().Completed,
+			UnavailableReason = "OVN EN CURSO: ESPERANDO APERTURA RTH"
+		}, Tick);
+
+		Program.Check("method engine: outside RTH every rule is UNDETERMINED with the session reason",
+			outside.Excess.Status == MethodStatus.Undetermined
+			&& outside.PoorHighLow.Status == MethodStatus.Undetermined
+			&& outside.WeakHighLow.Status == MethodStatus.Undetermined
+			&& outside.ReturnsHalf.Status == MethodStatus.Undetermined
+			&& outside.Excess.Label == "INDETERMINADO"
+			&& outside.Excess.Note == "OVN EN CURSO: ESPERANDO APERTURA RTH"
+			&& outside.PoorHighLow.Note == "OVN EN CURSO: ESPERANDO APERTURA RTH"
+			&& outside.WeakHighLow.Note == "OVN EN CURSO: ESPERANDO APERTURA RTH"
+			&& outside.ReturnsHalf.Note == "OVN EN CURSO: ESPERANDO APERTURA RTH");
+
 		var references = MethodEngine.BuildReferences(snapshot);
 
 		Program.Check("method engine: references include ONH/ONL, PH/PL and profile levels with prices",
@@ -517,6 +605,29 @@ internal static class MethodChecks
 			withMethod.Scenarios.Select(scenario => scenario.Id + "|" + scenario.StateCode)
 				.SequenceEqual(withoutMethod.Scenarios.Select(scenario => scenario.Id + "|" + scenario.StateCode))
 			&& withMethod.Scenarios.All(scenario => scenario.State is not (ScenarioState.Confirmed or ScenarioState.EntryActive)));
+
+		var outsideReading = MethodEngine.Build(snapshot, spec, new MethodCandleSet
+		{
+			IsInRth = false,
+			Completed = BuildMethodCandleSet().Completed,
+			UnavailableReason = "RTH CERRADA: ESPERANDO APERTURA"
+		}, Tick);
+		var outsideReport = ScenarioEngine.Build(snapshot, spec, method: outsideReading);
+		var outsideContent = PanelModel.BuildContent(
+			snapshot, spec, Tick, "MNQ",
+			quality: null, ovnInput: null, ovnOptions: null, method: outsideReading);
+		var outsideSection = outsideContent.Sections.First(item => item.Title == "ESCENARIOS");
+
+		Program.Check("integration: outside RTH informative conditions are UNKNOWN with the reason and panel says INDETERMINADO",
+			outsideReport.Scenarios.Count == withMethod.Scenarios.Count
+			&& outsideReport.Scenarios.Select(scenario => scenario.Id + "|" + scenario.StateCode)
+				.SequenceEqual(withMethod.Scenarios.Select(scenario => scenario.Id + "|" + scenario.StateCode))
+			&& outsideReport.Scenarios.All(scenario => scenario.InformativeConditions.Count == 4
+				&& scenario.InformativeConditions.All(condition => condition.Status == ScenarioConditionStatus.Unknown
+					&& condition.Note == "RTH CERRADA: ESPERANDO APERTURA"))
+			&& outsideSection.Rows.Where(row => row.Label is "EXCESO" or "POOR HIGH/LOW" or "WEAK HIGH/LOW" or "REGLA 50 %")
+				.All(row => row.Value == "INDETERMINADO" && row.BadgeText == "INFO"
+					&& row.Note == "RTH CERRADA: ESPERANDO APERTURA"));
 
 		var conditions = withMethod.Scenarios[0].InformativeConditions;
 
@@ -679,6 +790,7 @@ internal static class MethodChecks
 
 	private static MethodCandleSet BuildMethodCandleSet() => new()
 	{
+		IsInRth = true,
 		Completed =
 		[
 			C(0, 20010m, 20020m, 20000m, 20015m),

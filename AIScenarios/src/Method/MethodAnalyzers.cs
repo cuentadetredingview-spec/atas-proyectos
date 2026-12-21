@@ -493,8 +493,20 @@ public static class MethodEngine
 		decimal tickSize,
 		MethodOptions? options = null)
 	{
-		if (snapshot is null || !snapshot.HasData || candles is null || !candles.HasRthData)
-			return MethodReading.Empty;
+		if (snapshot is null || !snapshot.HasData)
+			return MethodReading.Undetermined("SIN DATOS");
+
+		if (candles is null || !candles.HasRthData)
+		{
+			var hasCandles = candles is not null && (candles.Completed.Count > 0 || candles.Forming is not null);
+			var reason = !string.IsNullOrWhiteSpace(candles?.UnavailableReason)
+				? candles!.UnavailableReason
+				: candles is not null && !candles.IsInRth && hasCandles
+					? "FUERA DE RTH: ESPERANDO APERTURA"
+					: "SIN VELAS 30M RTH";
+
+			return MethodReading.Undetermined(reason);
+		}
 
 		var opt = (options ?? new MethodOptions()).Normalized();
 		var completed = candles.Completed ?? Array.Empty<Candle30>();

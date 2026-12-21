@@ -159,27 +159,30 @@ public sealed class ReturnsHalfReading
 /// <summary>Aggregate of the informative rules of one snapshot.</summary>
 public sealed class MethodReading
 {
-	public static readonly MethodReading Empty = new()
+	public static readonly MethodReading Empty = Undetermined("SIN VELAS 30M RTH");
+
+	/// <summary>All four rules UNDETERMINED with the same explicit reason.</summary>
+	public static MethodReading Undetermined(string reason) => new()
 	{
 		Excess = new ExcessReading
 		{
 			Status = MethodStatus.Undetermined,
-			Note = "SIN VELAS 30M RTH"
+			Note = reason
 		},
 		PoorHighLow = new PoorHighLowReading
 		{
 			Status = MethodStatus.Undetermined,
-			Note = "SIN VELAS 30M RTH"
+			Note = reason
 		},
 		WeakHighLow = new WeakHighLowReading
 		{
 			Status = MethodStatus.Undetermined,
-			Note = "SIN VELAS 30M RTH"
+			Note = reason
 		},
 		ReturnsHalf = new ReturnsHalfReading
 		{
 			Status = MethodStatus.Undetermined,
-			Note = "SIN VELAS 30M RTH"
+			Note = reason
 		}
 	};
 
