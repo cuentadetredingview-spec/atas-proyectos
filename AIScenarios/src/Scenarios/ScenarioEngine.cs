@@ -118,7 +118,7 @@ public static class ScenarioEngine
 				};
 			}
 
-			var previewPlan = EntryProjector.Build(snapshot, scenarios, reading, tickSize, entryOptions);
+			var previewPlan = EntryProjector.Build(snapshot, scenarios, reading, tickSize, entryOptions, targets);
 
 			return Compose(reading, methodReading, scenarios, string.Empty, previewPlan);
 		}
@@ -138,7 +138,7 @@ public static class ScenarioEngine
 			};
 		}
 
-		var entryPlan = EntryProjector.Build(snapshot, scenarios, reading, tickSize, entryOptions);
+		var entryPlan = EntryProjector.Build(snapshot, scenarios, reading, tickSize, entryOptions, targets);
 
 		return Compose(reading, methodReading, scenarios, string.Empty, entryPlan);
 	}

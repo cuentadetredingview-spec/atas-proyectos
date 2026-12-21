@@ -9,6 +9,9 @@ namespace AIScenarios.Events;
 /// order is fixed and decimals are exact invariant text, like the rest of the
 /// contract. entryZone, entry and stop carry the projected setup of an active
 /// scenario (EntryProjector); they stay null when no complete projection exists.
+/// For active scenarios, targets carries only the projected target when the
+/// projection is complete; an active scenario without a complete projection
+/// emits an empty targets array. Non-active scenarios keep their Core targets.
 /// </summary>
 public static class ScenarioContractJson
 {
@@ -92,14 +95,18 @@ public static class ScenarioContractJson
 			writer.WritePropertyName("targets");
 			writer.WriteStartArray();
 
-			foreach (var target in scenario.Targets)
+			if (scenario.HasProjectedTarget && scenario.ProjectedTarget is { } projectedTarget)
 			{
-				writer.WriteStartObject();
-				writer.WriteString("name", target.Name);
-				writer.WriteString("price", Price(target.Price));
-				writer.WriteBoolean("reached", target.Reached);
-				writer.WriteString("ruleId", target.RuleId);
-				writer.WriteEndObject();
+				// Align the contract targets with the target projected in the setup.
+				WriteTarget(writer, scenario.ProjectedTargetName!, projectedTarget, false, scenario.SourceRuleId);
+			}
+			else if (!scenario.IsProjectable)
+			{
+				// Previews and terminal scenarios keep the Core targets of the scenario.
+				// An active scenario without complete projection has no projected target
+				// and emits an empty targets array instead of its origin level.
+				foreach (var target in scenario.Targets)
+					WriteTarget(writer, target.Name, target.Price, target.Reached, target.RuleId);
 			}
 
 			writer.WriteEndArray();
@@ -149,6 +156,16 @@ public static class ScenarioContractJson
 		using var document = JsonDocument.Parse(stream.ToArray());
 
 		return document.RootElement.Clone();
+	}
+
+	private static void WriteTarget(Utf8JsonWriter writer, string name, decimal price, bool reached, string ruleId)
+	{
+		writer.WriteStartObject();
+		writer.WriteString("name", name);
+		writer.WriteString("price", Price(price));
+		writer.WriteBoolean("reached", reached);
+		writer.WriteString("ruleId", ruleId);
+		writer.WriteEndObject();
 	}
 
 	private static void WriteConditions(Utf8JsonWriter writer, string name, IReadOnlyList<ScenarioCondition> conditions)

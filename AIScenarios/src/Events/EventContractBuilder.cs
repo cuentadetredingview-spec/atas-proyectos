@@ -76,16 +76,17 @@ public static class EventContractBuilder
 		IReadOnlyList<Scenario> scenarioList;
 		EntryPlan entryPlan;
 
+		var coreTargets = ScenarioEngine.BuildTargets(snapshot, 0.25m);
+
 		if (scenarios is not null)
 		{
 			scenarioList = scenarios;
-			entryPlan = EntryProjector.Build(snapshot, scenarioList, reading, 0.25m);
+			entryPlan = EntryProjector.Build(snapshot, scenarioList, reading, 0.25m, null, coreTargets);
 		}
 		else
 		{
-			var targets = ScenarioEngine.BuildTargets(snapshot, 0.25m);
-			var projections = ProjectionEngine.Build(snapshot, targets, spec);
-			var report = ScenarioEngine.Build(snapshot, spec, reading, targets, projections, method);
+			var projections = ProjectionEngine.Build(snapshot, coreTargets, spec);
+			var report = ScenarioEngine.Build(snapshot, spec, reading, coreTargets, projections, method);
 			scenarioList = report.Scenarios;
 			entryPlan = report.EntryPlan;
 		}
@@ -316,6 +317,7 @@ public static class EventContractBuilder
 			["scenarios"] = ScenarioContractJson.Source,
 			["scenarios.entryZone"] = EntryContractJson.Source,
 			["scenarios.entry"] = EntryContractJson.Source,
+			["scenarios.projectedTarget"] = EntryContractJson.Source,
 			["scenarios.informativeConditions"] = MethodEngine.Source,
 			["scenarios.stop"] = EntryContractJson.Source
 		};

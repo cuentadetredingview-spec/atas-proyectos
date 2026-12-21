@@ -25,10 +25,11 @@ public sealed class EntryOptions
 }
 
 /// <summary>
-/// A projected entry plan for one active scenario: entry zone around the last
-/// price, the Core target and the nearest observed structural level against the
-/// idea as stop. It is a projection, not a confirmed entry: R-10 and M-02 still
-/// have no rule.
+/// A projected entry plan for one active scenario: entry zone anchored to the
+/// origin level of the projection (ONH/ONL, PH/PL, IBH/IBL, ...), the next
+/// unreached Core target beyond that level and the nearest observed structural
+/// level against the idea as stop. It is a projection, not a confirmed entry:
+/// R-10 and M-02 still have no rule.
 /// </summary>
 public sealed class TradeSetup
 {
@@ -39,6 +40,7 @@ public sealed class TradeSetup
 	public string SourceRuleId { get; init; } = string.Empty;
 	public string EventName { get; init; } = string.Empty;
 	public string ScenarioName { get; init; } = string.Empty;
+	public string EntryLevelName { get; init; } = string.Empty;
 	public string TargetName { get; init; } = string.Empty;
 
 	public decimal EntryZoneLow { get; init; }
@@ -79,8 +81,14 @@ public sealed class EntryPlan
 /// <summary>
 /// EntryProjector (Fase 5, chart-first). It reads the deterministic scenarios
 /// and the market reading built from the linked Core and projects three prices:
-///   - entry zone: last close +/- EntryZoneTicks (PROVISIONAL, configurable);
-///   - target: the unreached Core target of the active scenario;
+///   - entry zone: origin level of the scenario (ONH/ONL, PH/PL, IBH/IBL, ...)
+///     +/- EntryZoneTicks (PROVISIONAL, configurable). It does not move with
+///     every bar because it is not tied to the last close;
+///   - target: the nearest unreached Core target beyond the entry zone in the
+///     scenario direction. When the origin level is the last Core target in
+///     that direction (for example P-18 PH/PL), the target is the symmetric
+///     extension of the range defined by the nearest Core level on the
+///     opposite side, marked as derived (PROVISIONAL);
 ///   - stop: the nearest observed structural level of MarketReading on the
 ///     opposite side of the entry zone (never an arbitrary distance).
 /// Target and stop are not altered to force a reward/risk ratio. Completed,
@@ -91,15 +99,27 @@ public static class EntryProjector
 	public const string Source = "AIScenarios.Entries.EntryProjector";
 
 	public const string Note =
-		"PROVISIONAL: entrada proyectada alrededor del último precio; stop en el nivel observado más cercano en contra; R-10 y M-02 sin regla. No es una entrada confirmada.";
+		"PROVISIONAL: entrada proyectada en el nivel de origen del escenario; objetivo en el siguiente objetivo del Core o, si no existe, en la extensión simétrica del rango opuesto; stop en el nivel observado más cercano en contra; R-10 y M-02 sin regla. No es una entrada confirmada.";
+
+	public const string DerivedTargetNote =
+		"Objetivo derivado: extensión simétrica del rango definido por el nivel opuesto del Core; no es un nivel del Core.";
 
 	public static EntryPlan Build(
 		SessionSnapshot? snapshot,
 		IReadOnlyList<Scenario>? scenarios,
 		MarketReading? reading = null,
 		decimal tickSize = 0.25m,
-		EntryOptions? options = null)
+		EntryOptions? options = null,
+		IReadOnlyList<TargetLevel>? coreTargets = null)
 	{
+		// Clear old projection fields before any early exit so a reused list
+		// never carries a stale target/zone/stop into the contract.
+		if (scenarios is not null)
+		{
+			foreach (var existing in scenarios)
+				ClearProjection(existing);
+		}
+
 		if (snapshot is null || !snapshot.HasData || snapshot.LastClose <= 0m)
 			return new EntryPlan { NoSetupReason = "SIN DATOS" };
 
@@ -119,8 +139,7 @@ public static class EntryProjector
 		{
 			// Only a scenario backed by an active Core event projects an entry.
 			// Pre-RTH previews (DETECTED) and terminal scenarios stay without levels.
-			if (scenario.State is not (ScenarioState.WaitingConfirmation or ScenarioState.Confirmed
-				or ScenarioState.EntryActive))
+			if (!scenario.IsProjectable)
 				continue;
 
 			if (scenario.Direction is not (ScenarioDirection.Long or ScenarioDirection.Short))
@@ -128,12 +147,13 @@ public static class EntryProjector
 
 			hadActive = true;
 
-			var target = TargetOf(scenario);
+			// The zone is anchored to the level that created the projection, so
+			// it stays still while the bars advance.
+			var entry = scenario.LevelPrice;
 
-			if (target <= 0m)
+			if (entry <= 0m)
 				continue;
 
-			var entry = snapshot.LastClose;
 			var entryLow = entry - buffer;
 			var entryHigh = entry + buffer;
 
@@ -141,8 +161,9 @@ public static class EntryProjector
 				continue;
 
 			var isLong = scenario.Direction == ScenarioDirection.Long;
+			var target = FindTarget(scenario, entry, entryLow, entryHigh, isLong, coreTargets);
 
-			if (isLong ? target <= entryHigh : target >= entryLow)
+			if (target is null)
 				continue;
 
 			var stopLevel = FindStop(levels, entryLow, entryHigh, isLong);
@@ -156,7 +177,7 @@ public static class EntryProjector
 
 			var stop = stopLevel.Price;
 			var risk = Math.Abs(entry - stop);
-			var reward = Math.Abs(target - entry);
+			var reward = Math.Abs(target.Value.Price - entry);
 
 			if (risk <= 0m || reward <= 0m)
 			{
@@ -170,6 +191,8 @@ public static class EntryProjector
 			scenario.EntryZoneHigh = entryHigh;
 			scenario.Entry = entry;
 			scenario.Stop = stop;
+			scenario.ProjectedTargetName = target.Value.Name;
+			scenario.ProjectedTarget = target.Value.Price;
 
 			var aligned = (regime == MarketRegime.TrendUp && isLong)
 				|| (regime == MarketRegime.TrendDown && !isLong);
@@ -183,12 +206,12 @@ public static class EntryProjector
 				SourceRuleId = scenario.SourceRuleId,
 				EventName = scenario.EventName,
 				ScenarioName = scenario.ScenarioName,
-				TargetName = scenario.Targets.FirstOrDefault(item => !item.Reached && item.Price == target)?.Name
-					?? scenario.LevelName,
+				EntryLevelName = scenario.LevelName,
+				TargetName = target.Value.Name,
 				EntryZoneLow = entryLow,
 				EntryZoneHigh = entryHigh,
 				Entry = entry,
-				Target = target,
+				Target = target.Value.Price,
 				Stop = stop,
 				StopLevelName = stopLevel.Name,
 				StopRuleId = stopLevel.RuleId,
@@ -196,7 +219,7 @@ public static class EntryProjector
 				RewardPoints = reward,
 				RewardRisk = reward / risk,
 				AlignedWithRegime = aligned,
-				Note = Note,
+				Note = target.Value.Derived ? Note + " " + DerivedTargetNote : Note,
 				RuleIds = scenario.RuleIds
 			});
 		}
@@ -226,15 +249,113 @@ public static class EntryProjector
 		return new EntryPlan { Setups = setups, Primary = primary };
 	}
 
-	public static decimal TargetOf(Scenario scenario)
+	/// <summary>
+	/// Nearest unreached Core target beyond the entry zone in the scenario
+	/// direction. Scenario targets are a fallback when no Core target list is
+	/// given. The origin level itself is never used as target.
+	/// When no Core target exists beyond the zone, the target is the symmetric
+	/// extension of the nearest Core level on the opposite side (the range that
+	/// contains the origin level), marked as derived and PROVISIONAL.
+	/// </summary>
+	private static (string Name, decimal Price, bool Derived)? FindTarget(
+		Scenario scenario,
+		decimal entry,
+		decimal entryLow,
+		decimal entryHigh,
+		bool isLong,
+		IReadOnlyList<TargetLevel>? coreTargets)
 	{
-		foreach (var target in scenario.Targets)
+		var candidates = new List<(string Name, decimal Price)>();
+
+		void Add(string name, decimal price)
 		{
-			if (!target.Reached && target.Price > 0m)
-				return target.Price;
+			if (price <= 0m || string.IsNullOrEmpty(name))
+				return;
+
+			if (isLong ? price <= entryHigh : price >= entryLow)
+				return;
+
+			if (candidates.Any(candidate => candidate.Price == price))
+				return;
+
+			candidates.Add((name, price));
 		}
 
-		return scenario.LevelPrice > 0m ? scenario.LevelPrice : 0m;
+		if (coreTargets is not null)
+		{
+			foreach (var target in coreTargets)
+			{
+				if (target.State == TargetState.Reached)
+					continue;
+
+				Add(target.Name, target.Price);
+			}
+		}
+
+		foreach (var target in scenario.Targets)
+		{
+			if (!target.Reached)
+				Add(target.Name, target.Price);
+		}
+
+		if (candidates.Count > 0)
+		{
+			var best = candidates
+				.OrderBy(candidate => Math.Abs(candidate.Price - entry))
+				.ThenBy(candidate => candidate.Name, StringComparer.Ordinal)
+				.ThenBy(candidate => candidate.Price)
+				.First();
+
+			return (best.Name, best.Price, false);
+		}
+
+		// No Core target beyond the origin level: mirror the nearest Core level
+		// on the opposite side of the zone. Only existing Core prices are used.
+		decimal? opposite = null;
+
+		void AddOpposite(decimal price)
+		{
+			if (price <= 0m)
+				return;
+
+			if (isLong ? price >= entryLow : price <= entryHigh)
+				return;
+
+			if (opposite is null || (isLong ? price > opposite.Value : price < opposite.Value))
+				opposite = price;
+		}
+
+		if (coreTargets is not null)
+		{
+			foreach (var target in coreTargets)
+			{
+				if (target.State == TargetState.Reached)
+					continue;
+
+				AddOpposite(target.Price);
+			}
+		}
+
+		foreach (var target in scenario.Targets)
+		{
+			if (!target.Reached)
+				AddOpposite(target.Price);
+		}
+
+		if (opposite is null)
+			return null;
+
+		var range = Math.Abs(entry - opposite.Value);
+		var derivedPrice = isLong ? entry + range : entry - range;
+
+		if (range <= 0m || derivedPrice <= 0m)
+			return null;
+
+		var name = string.IsNullOrEmpty(scenario.LevelName)
+			? (isLong ? "EXT. RANGO +" : "EXT. RANGO -") + " " + PriceText(range)
+			: scenario.LevelName + (isLong ? " + RANGO" : " - RANGO");
+
+		return (name, derivedPrice, true);
 	}
 
 	private static LevelPosition? FindStop(
@@ -273,6 +394,16 @@ public static class EntryProjector
 		}
 
 		return best;
+	}
+
+	private static void ClearProjection(Scenario scenario)
+	{
+		scenario.EntryZoneLow = null;
+		scenario.EntryZoneHigh = null;
+		scenario.Entry = null;
+		scenario.Stop = null;
+		scenario.ProjectedTargetName = null;
+		scenario.ProjectedTarget = null;
 	}
 
 	private static int StateOrder(string stateCode) => stateCode switch

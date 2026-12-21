@@ -504,7 +504,7 @@ public static class PanelModel
 			"ENTRADAS",
 			string.Create(
 				CultureInfo.InvariantCulture,
-				$"{setup.DirectionCode} {setup.EntryZoneLow:0.##}–{setup.EntryZoneHigh:0.##}"),
+				$"{setup.DirectionCode} {setup.EntryLevelName} {setup.EntryZoneLow:0.##}–{setup.EntryZoneHigh:0.##}"),
 			string.Create(CultureInfo.InvariantCulture, $"OBJ {setup.Target:0.##}"),
 			tone,
 			badgeText: "SIN CONFIRMAR",

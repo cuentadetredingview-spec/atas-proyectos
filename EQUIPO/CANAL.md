@@ -1151,3 +1151,38 @@ Solo `EQUIPO/TAREAS-AI-SCENARIOS.md` y `EQUIPO/CANAL.md`. No toqué `AIScenarios
 - **`EQUIPO/TAREAS-AI-SCENARIOS.md` (nuevo):** lista de trabajo ordenada para el compañero: acuerdo con el usuario (sin segunda tabla; proyectar zona de entrada, objetivo y stop/invalidación en el gráfico), estado del commit `fc85136`, verificación visual en ATAS, decisiones de reglas que faltan (M-02, R-10, zona en ticks, C-05, C-10, P-09, R-12/OVN, Order Flow), Nivel B, alinear niveles 68 % vs 70 %, Fase 6, Fase 8, limpieza del panel opcional y comandos.
 - **Comprobado en esta máquina:** `AIScenarios.csproj` Release 0 avisos / 0 errores. El arnés no se pudo ejecutar aquí: Control de Aplicaciones de Windows bloquea el DLL de paridad (`0x800711C7`); el commit `fc85136` reporta `411/0`.
 - **Pendiente:** verificación visual en ATAS (tarea 2 del documento), M-02 y umbral R-10, Nivel B, Fase 6 y Fase 8.
+
+---
+
+### 2026-12-21 · AI SCENARIOS: zona de entrada anclada al nivel de origen (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Corrección:** la zona de entrada ya no se ancla al último cierre (se movía con cada barra). Ahora se ancla al nivel que originó la proyección (`Scenario.LevelPrice`: ONH/ONL, PH/PL, IBH/IBL, etc.) ± `EntryZoneTicks` ticks. La entrada es el nivel de origen.
+- **Objetivo:** se mantiene como objetivo del Core, pero pasa a ser el siguiente objetivo no alcanzado más allá de la zona en la dirección del escenario (`ScenarioEngine.BuildTargets`). Antes el escenario P-14 ONH tenía como objetivo ONH, que ahora es el ancla; con el cambio, su objetivo es PH. Si no hay objetivo más allá del origen (por ejemplo P-18 PH/PL), ese escenario no recibe setup; no se inventa una extensión.
+- **Stop y marca:** sin cambios. Stop en el nivel observado más cercano en contra con su regla; todo sigue `PROVISIONAL`, sin confirmar, con R-10 y M-02 `SIN REGLA`.
+- **Contrato y etiquetas:** `entries.levelA[].level` pasa a ser el nombre del nivel de origen; las etiquetas del gráfico y del panel muestran ese nivel.
+- **Pruebas:** `EntryChecks` actualizado con 24 comprobaciones (incluye zona anclada, zona que no cambia al mover el último cierre, espejo SHORT y escenario sin objetivo posterior). Arnés 413/0; `AIScenarios` y pruebas compilan en Release con 0 avisos y 0 errores. `docs/16-proyeccion-entradas.md` actualizado.
+- **Sin comprobar:** dibujo real en ATAS (no se abrió el gráfico en esta máquina).
+
+---
+
+### 2026-12-21 · AI SCENARIOS: P-18 con objetivo derivado y targets alineados en el contrato (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **P-18 PH/PL no desaparecen:** si no existe objetivo del Core más allá de la zona (caso P-18 PH/PL), el objetivo es la extensión simétrica del rango definido por el nivel del Core más cercano al otro lado (`PH + RANGO` = 20300; `PL - RANGO` = 19700 en el fixture), calculada solo con precios del Core y marcada en la nota como objetivo derivado PROVISIONAL. Si el Core proyecta un objetivo posterior en esa dirección, se sigue usando ese objetivo (P-14 ONH → PH).
+- **Contrato:** `scenarios[].targets` se alinea con el objetivo proyectado del setup cuando hay proyección completa (mismo nombre y precio, `reached: false`, `ruleId` del escenario); sin proyección se mantienen los targets del escenario. `traceability.fieldSources` añade `scenarios.projectedTarget` = `AIScenarios.Entries.EntryProjector`.
+- **Pruebas:** `EntryChecks` suma 27 comprobaciones (P-18 PH y PL con objetivo derivado, P-14 ONH con objetivo Core, targets del contrato alineados); `EventContractChecks` comprueba el target alineado. Arnés 416/0; builds Release 0 avisos / 0 errores. `docs/16-proyeccion-entradas.md` y `AIScenarios/README.md` actualizados.
+- **Sin comprobar:** dibujo real en ATAS (no se abrió el gráfico en esta máquina).
+
+---
+
+### 2026-12-21 · AI SCENARIOS: targets del contrato verificados en todos los escenarios activos (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Hallazgo de la revisión:** en los fixtures `Opening-Closed` y `Holiday` hay escenarios activos sin objetivo válido en la dirección (no existe nivel opuesto del Core sin alcanzar para derivar la extensión). Antes el contrato caía a `scenario.Targets` y mostraba el nivel de origen como si fueran el objetivo proyectado.
+- **Corrección:** `ScenarioContractJson` emite `targets` con el objetivo proyectado solo si hay proyección completa; un escenario activo sin proyección completa emite `targets: []` y no aparece en `entries.levelA`. Las vistas previas (`DETECTED`) y los escenarios terminales conservan sus `targets` del Core. `EntryProjector` limpia los campos proyectados antes de recalcular para no arrastrar objetivos antiguos de una lista reutilizada; `Scenario.IsProjectable` unifica los estados que admiten setup.
+- **Pruebas nuevas:** `EntryChecks` suma una comprobación exhaustiva sobre los contratos alcista, bajista y con toques; `EventContractChecks` recorre todos los fixtures expandidos y cruza cada escenario activo con su objetivo proyectado y con `entries.levelA[].target`. Arnés 418/0; builds Release 0 avisos / 0 errores. `docs/16-proyeccion-entradas.md` y `AIScenarios/README.md` actualizados.
+- **Sin comprobar:** dibujo real en ATAS (no se abrió el gráfico en esta máquina).

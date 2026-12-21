@@ -132,7 +132,7 @@ public sealed class SetupOverlay
 		{
 			new(entryMiddle,
 				string.Create(CultureInfo.InvariantCulture,
-					$"ENTRADA PROYECTADA {setup.DirectionCode} {setup.EntryZoneLow:0.##}–{setup.EntryZoneHigh:0.##}"),
+					$"ENTRADA PROYECTADA {setup.DirectionCode} {setup.EntryLevelName} {setup.EntryZoneLow:0.##}–{setup.EntryZoneHigh:0.##}"),
 				directionColor),
 			new(yTarget.Value,
 				string.Create(CultureInfo.InvariantCulture,

@@ -186,13 +186,21 @@ internal static class EventContractChecks
 				.SequenceEqual(expectedScenarios.Select(scenario => scenario.Id)));
 
 		var firstScenario = scenarios[0];
+		var expectedFirst = expectedScenarios[0];
+		var expectedTargetName = expectedFirst.HasProjectedTarget
+			? expectedFirst.ProjectedTargetName
+			: expectedFirst.Targets[0].Name;
+		var expectedTargetPrice = expectedFirst.HasProjectedTarget
+			? expectedFirst.ProjectedTarget!.Value
+			: expectedFirst.Targets[0].Price;
 
 		Program.Check("event contract: scenario JSON carries level, targets, conditions and traceability",
 			firstScenario.GetProperty("family").GetString() == ScenarioEngine.FamilyStatistical
 			&& firstScenario.GetProperty("direction").GetString() is "LONG" or "SHORT" or "NEUTRAL"
 			&& ParseDecimal(firstScenario.GetProperty("level").GetProperty("price")) == expectedScenarios[0].LevelPrice
 			&& firstScenario.GetProperty("targets").GetArrayLength() == 1
-			&& ParseDecimal(firstScenario.GetProperty("targets")[0].GetProperty("price")) == expectedScenarios[0].LevelPrice
+			&& firstScenario.GetProperty("targets")[0].GetProperty("name").GetString() == expectedTargetName
+			&& ParseDecimal(firstScenario.GetProperty("targets")[0].GetProperty("price")) == expectedTargetPrice
 			&& firstScenario.GetProperty("neededConditions").GetArrayLength() >= 2
 			&& firstScenario.GetProperty("neededConditions").EnumerateArray().All(condition =>
 				condition.GetProperty("status").GetString() is "MET" or "NOT_MET" or "UNKNOWN")
@@ -205,6 +213,85 @@ internal static class EventContractChecks
 			&& firstScenario.GetProperty("invalidation").GetProperty("level").ValueKind == JsonValueKind.Null
 			&& firstScenario.GetProperty("traceability").GetProperty("source").GetString() == ScenarioContractJson.Source
 			&& firstScenario.GetProperty("traceability").GetProperty("ruleIds").GetArrayLength() >= 4);
+
+		// Check every active scenario of every expanded fixture, not only the first
+		// scenario of this fixture: contract targets must match the projected target
+		// and the levelA target of the same scenario.
+		var fixtureMismatches = new List<string>();
+		foreach (var fixture in ParityChecks.ExpandedFixtures())
+		{
+			var (fixtureSnapshot, fixtureSpec, fixtureFlow) = SnapshotFor(fixture.Name);
+			var fixtureQuality = DataQuality.Evaluate(fixtureSnapshot, fixtureFlow, fixtureSnapshot.NewYorkTime);
+			var fixtureContract = EventContractBuilder.Build(
+				fixtureSnapshot, fixtureSpec, fixtureQuality, fixtureFlow, SampleTrigger, sequence: 7, barIndex: 42);
+			var fixtureJson = EventContractJson.WriteEvent(fixtureContract);
+			var fixtureReport = ScenarioEngine.Build(fixtureSnapshot, fixtureSpec);
+			using var fixtureDocument = JsonDocument.Parse(fixtureJson);
+			var fixtureRoot = fixtureDocument.RootElement;
+			var active = fixtureReport.Scenarios
+				.Where(scenario => scenario.State is ScenarioState.WaitingConfirmation or ScenarioState.Confirmed or ScenarioState.EntryActive)
+				.ToDictionary(scenario => scenario.Id, StringComparer.Ordinal);
+			var levelA = fixtureRoot.GetProperty("entries").GetProperty("levelA").EnumerateArray()
+				.ToDictionary(entry => entry.GetProperty("scenarioId").GetString()!, StringComparer.Ordinal);
+			var contractScenarios = fixtureRoot.GetProperty("scenarios").EnumerateArray()
+				.Where(scenario => scenario.GetProperty("state").GetString() is "WAITING CONFIRMATION" or "CONFIRMED" or "ENTRY ACTIVE")
+				.ToList();
+
+			if (active.Count != contractScenarios.Count || levelA.Count != active.Values.Count(scenario => scenario.HasProjectedTarget))
+			{
+				fixtureMismatches.Add($"{fixture.Name}: active={active.Count}, contract={contractScenarios.Count}, levelA={levelA.Count}");
+				continue;
+			}
+
+			if (levelA.Keys.Any(key => !active.ContainsKey(key)))
+			{
+				fixtureMismatches.Add($"{fixture.Name}: levelA has a scenario that is not active");
+				continue;
+			}
+
+			foreach (var scenario in contractScenarios)
+			{
+				var id = scenario.GetProperty("id").GetString()!;
+				if (!active.TryGetValue(id, out var expected))
+				{
+					fixtureMismatches.Add($"{fixture.Name}: {id} missing scenario");
+					continue;
+				}
+
+				var targets = scenario.GetProperty("targets");
+
+				if (!expected.HasProjectedTarget)
+				{
+					if (targets.GetArrayLength() != 0 || levelA.ContainsKey(id))
+						fixtureMismatches.Add($"{fixture.Name}: {id} has no projection but emits targets or levelA");
+
+					continue;
+				}
+
+				if (!levelA.TryGetValue(id, out var setup))
+				{
+					fixtureMismatches.Add($"{fixture.Name}: {id} projected target has no levelA setup");
+					continue;
+				}
+
+				var ok = targets.GetArrayLength() == 1
+					&& targets[0].GetProperty("name").GetString() == expected.ProjectedTargetName
+					&& ParseDecimal(targets[0].GetProperty("price")) == expected.ProjectedTarget!.Value
+					&& ParseDecimal(setup.GetProperty("target")) == expected.ProjectedTarget!.Value
+					&& targets[0].GetProperty("ruleId").GetString() == expected.SourceRuleId
+					&& !targets[0].GetProperty("reached").GetBoolean();
+
+				if (!ok)
+					fixtureMismatches.Add($"{fixture.Name}: {id} targets do not match projected target");
+			}
+		}
+
+		if (fixtureMismatches.Count > 0)
+			foreach (var mismatch in fixtureMismatches)
+				Console.WriteLine("     " + mismatch);
+
+		Program.Check("event contract: every active scenario target matches its projected target in all fixtures",
+			fixtureMismatches.Count == 0);
 
 		Program.Check("event contract: scenario probability keeps its reference and active scenarios carry projected entry fields",
 			scenarios.EnumerateArray().All(item =>
@@ -430,6 +517,7 @@ internal static class EventContractChecks
 			&& sources.GetProperty("context.overnight.inventory").GetString() == OvnInventoryClassifier.Source
 			&& sources.GetProperty("scenarios").GetString() == ScenarioContractJson.Source
 			&& sources.GetProperty("entries.levelA").GetString() == EntryProjector.Source
+			&& sources.GetProperty("scenarios.projectedTarget").GetString() == EntryProjector.Source
 			&& sources.GetProperty("scenarios.stop").GetString() == EntryProjector.Source);
 	}
 
