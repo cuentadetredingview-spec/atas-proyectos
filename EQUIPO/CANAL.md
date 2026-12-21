@@ -1061,7 +1061,7 @@ Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `t
   antes de RTH y un escenario por proyección del Core; R-10 y M-02 quedan SIN REGLA;
   nunca CONFIRMED ni ENTRY ACTIVE). 10 comprobaciones OVN, 14 de lectura y 25 de
   escenarios.
-- **Commit `67d7617` — etapa 2 (integración):** bloque `ESCENARIOS` en el panel
+- **Commit `5bfbaa1` — etapa 2 (integración):** bloque `ESCENARIOS` en el panel
   (`ShowScenariosBlock`), ajustes `Contexto` para tolerancias OVN,
   `EventContractBuilder` rellena `context.overnight.inventory` y `scenarios[]` vía
   `ScenarioContractJson`; la nota del panel usa todo el ancho. 4 comprobaciones
