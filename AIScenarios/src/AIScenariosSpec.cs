@@ -1,3 +1,4 @@
+using AIScenarios.Context;
 using SessionIntelligence.Core;
 
 namespace AIScenarios;
@@ -24,6 +25,16 @@ public sealed class AIScenariosSpec
 	/// AI SCENARIOS layer and never changes the linked Core.
 	/// </summary>
 	public const decimal PreviousRthNarrowThresholdPoints = 150m;
+
+	/// <summary>
+	/// PROVISIONAL: tolerances of the OVN combined criterion (docs/05 §2.4).
+	/// The course describes the criteria but gives no number for "almost the same
+	/// level", "near an extreme" or "D profile". These defaults belong to AI
+	/// SCENARIOS, are configurable and are not official course figures.
+	/// </summary>
+	public const decimal OvnOpenCloseTolerancePoints = OvnClassificationOptions.DefaultOpenCloseTolerancePoints;
+	public const decimal OvnCloseExtremeTolerancePoints = OvnClassificationOptions.DefaultCloseExtremeTolerancePoints;
+	public const decimal OvnPocMidTolerancePoints = OvnClassificationOptions.DefaultPocMidTolerancePoints;
 
 	private static readonly SessionSpec Defaults = SessionSpec.Default;
 
@@ -109,4 +120,12 @@ public sealed class AIScenariosSpec
 	/// </summary>
 	public bool IsNarrowPreviousSession(decimal previousRthPoints) =>
 		previousRthPoints > 0m && previousRthPoints <= PreviousRthNarrowThresholdPoints;
+
+	/// <summary>Provisional OVN classifier tolerances built from this configuration.</summary>
+	public OvnClassificationOptions BuildOvnOptions() => new()
+	{
+		OpenCloseTolerancePoints = OvnOpenCloseTolerancePoints,
+		CloseExtremeTolerancePoints = OvnCloseExtremeTolerancePoints,
+		PocMidTolerancePoints = OvnPocMidTolerancePoints
+	};
 }

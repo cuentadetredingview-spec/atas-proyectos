@@ -34,5 +34,8 @@
     <!-- ATAS-free panel text (Fase 7). The renderer uses OFT types and is not
          compiled by the harness. -->
     <Compile Include="..\..\src\Presentation\PanelModel.cs" Link="Presentation\PanelModel.cs" />
+    <!-- Fase 3: deterministic context reading and scenario engine (ATAS-free). -->
+    <Compile Include="..\..\src\Context\*.cs" LinkBase="Context" />
+    <Compile Include="..\..\src\Scenarios\*.cs" LinkBase="Scenarios" />
   </ItemGroup>
 </Project>

@@ -57,6 +57,10 @@ internal static class Program
 		PanelChecks.Run();
 
 		Console.WriteLine();
+		Console.WriteLine("== Fase 3: OVN inventory, market reading and scenario engine ==");
+		ScenarioChecks.Run();
+
+		Console.WriteLine();
 		Console.WriteLine($"passed: {_passed}, failed: {_failed}");
 
 		return _failed == 0 ? 0 : 1;
