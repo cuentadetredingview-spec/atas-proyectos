@@ -67,8 +67,11 @@ internal static class Program
 		Console.WriteLine();
 		Console.WriteLine("== Entradas proyectadas: zona de entrada, objetivo y stop ==");
 		EntryChecks.Run();
-
 		Console.WriteLine();
+		ParityChecks.Run();
+		Console.WriteLine();
+		Console.WriteLine("== Fase 5: entry projection (zone, target, stop) ==");
+		EntryChecks.Run();
 		Console.WriteLine($"passed: {_passed}, failed: {_failed}");
 
 		return _failed == 0 ? 0 : 1;

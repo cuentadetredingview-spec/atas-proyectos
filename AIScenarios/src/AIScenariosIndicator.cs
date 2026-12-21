@@ -263,7 +263,9 @@ public class AIScenariosIndicator : Indicator
 		{
 			var avoid = ShowDashboard ? _panel.LastPanelBounds : System.Drawing.Rectangle.Empty;
 
-			_setupLayer.Render(context, ChartInfo, _entryPlan.Primary, _snapshot.LastBarIndex, avoid);
+			var setup = _entryPlan.Primary;
+
+			_setupLayer.Render(context, ChartInfo, setup, _snapshot.LastBarIndex, avoid);
 		}
 
 		if (!ShowDashboard || _panelSections.Count == 0)

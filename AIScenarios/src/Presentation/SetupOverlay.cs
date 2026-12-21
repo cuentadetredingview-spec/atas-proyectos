@@ -67,10 +67,6 @@ public sealed class SetupOverlay
 			return;
 
 		var leftX = container.GetXByBar(lastBar, false) + (int)container.BarsWidth;
-		var rightX = !avoid.IsEmpty ? Math.Min(width - 8, avoid.Left - 12) : width - 8;
-
-		if (rightX - leftX < 48)
-			return;
 
 		var minY = 4;
 		var maxY = Math.Max(minY, height - 4);
@@ -81,6 +77,25 @@ public sealed class SetupOverlay
 
 		if (yEntryLow is null || yEntryHigh is null || yTarget is null || yStop is null)
 			return;
+
+		// The entry band stays on the last bars. If it would reach the top or
+		// bottom edge it moves to the opposite half so it stays visible, and
+		// the labels stay inside the chart. No price is changed.
+		const int chartPad = 14;
+		var bandHeight = Math.Max(40, Math.Abs(yEntryHigh.Value - yEntryLow.Value) + 36);
+		var rightX = !avoid.IsEmpty ? Math.Min(width - 8, avoid.Left - 12) : width - 8;
+
+		if (rightX - leftX < 48)
+			return;
+
+		if (yEntryLow.Value < bandHeight || yEntryHigh.Value > maxY - bandHeight)
+		{
+			leftX += width / 2;
+			rightX = width - 8;
+		}
+
+		var yTargetTop = yTarget.Value;
+		var yStopTop = yStop.Value;
 
 		var entryTop = Math.Min(yEntryHigh.Value, yEntryLow.Value);
 		var entryBottom = Math.Max(yEntryHigh.Value, yEntryLow.Value);
@@ -110,7 +125,7 @@ public sealed class SetupOverlay
 		DrawDashedLine(context, targetPen, leftX, yTarget.Value, rightX, yTarget.Value);
 		DrawDashedLine(context, stopPen, leftX, yStop.Value, rightX, yStop.Value);
 
-		var font = GetFont(8.5f, bold: true);
+		var font = GetFont(7.5f, bold: true);
 		var entryMiddle = (entryTop + entryBottom) / 2;
 
 		var labels = new List<Label>
@@ -206,7 +221,7 @@ public sealed class SetupOverlay
 
 		foreach (var label in ordered)
 		{
-			var x = Math.Max(leftX + LabelMargin, rightX - label.Width - LabelMargin);
+			var x = rightX - label.Width - LabelMargin;
 			var top = Math.Clamp(label.Top, minY, Math.Max(minY, maxY - label.Height));
 			var box = new Rectangle(x, top, label.Width, label.Height);
 
