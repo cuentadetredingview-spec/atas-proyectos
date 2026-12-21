@@ -342,6 +342,56 @@ internal static class EntryChecks
 			&& !scenarioTargets[0].GetProperty("reached").GetBoolean()
 			&& scenarioTargets[0].GetProperty("ruleId").GetString() == "P-18");
 
+		// Every active scenario of the contract, not only the primary one, must
+		// carry the same target as its projected levelA setup and scenario fields.
+		var upReport = ScenarioEngine.Build(snapshot, spec);
+		var downSnapshot = RthSnapshot(phase: MarketPhase.TrendDown, immediateDirection: OtfDirection.Down);
+		var touchedSnapshot = RthSnapshot(overnightHighTouchBar: 2, overnightShape: ProfileShape.ImbalanceBullish, overnightHigh: 20250m);
+		var allSnapshots = new[] { ("up", snapshot, upReport), ("down", downSnapshot, ScenarioEngine.Build(downSnapshot, spec)), ("touched", touchedSnapshot, ScenarioEngine.Build(touchedSnapshot, spec)) };
+
+		Program.Check("entries contract: every active scenario target matches its projected target in all fixtures",
+			allSnapshots.All(item =>
+			{
+				var (_, itemSnapshot, itemReport) = item;
+				var itemContract = EventContractBuilder.Build(
+					itemSnapshot, spec, DataQuality.Evaluate(itemSnapshot, flow, itemSnapshot.NewYorkTime), flow,
+					new EventTrigger { Type = EventTriggerTypes.Level, RuleIds = ["P-18"], Summary = "RTH activo" },
+					sequence: 7, barIndex: 42);
+				var itemJson = EventContractJson.WriteEvent(itemContract);
+				using var itemDocument = JsonDocument.Parse(itemJson);
+				var itemRoot = itemDocument.RootElement;
+				var itemActive = itemReport.Scenarios
+					.Where(scenario => scenario.State is ScenarioState.WaitingConfirmation or ScenarioState.Confirmed or ScenarioState.EntryActive)
+					.ToDictionary(scenario => scenario.Id, StringComparer.Ordinal);
+				var itemLevelA = itemRoot.GetProperty("entries").GetProperty("levelA").EnumerateArray()
+					.ToDictionary(entry => entry.GetProperty("scenarioId").GetString()!, StringComparer.Ordinal);
+				var itemScenarios = itemRoot.GetProperty("scenarios").EnumerateArray()
+					.Where(scenario => scenario.GetProperty("state").GetString() is "WAITING CONFIRMATION" or "CONFIRMED" or "ENTRY ACTIVE")
+					.ToList();
+
+				return itemActive.Count > 0
+					&& itemActive.Count == itemScenarios.Count
+					&& itemLevelA.Count == itemActive.Values.Count(scenario => scenario.HasProjectedTarget)
+					&& itemLevelA.Keys.All(itemActive.ContainsKey)
+					&& itemScenarios.All(scenario =>
+					{
+						var id = scenario.GetProperty("id").GetString()!;
+						if (!itemActive.TryGetValue(id, out var expected))
+							return false;
+						var targets = scenario.GetProperty("targets");
+						if (!expected.HasProjectedTarget)
+							return targets.GetArrayLength() == 0 && !itemLevelA.ContainsKey(id);
+						if (!itemLevelA.TryGetValue(id, out var setup))
+							return false;
+						return targets.GetArrayLength() == 1
+							&& targets[0].GetProperty("name").GetString() == expected.ProjectedTargetName
+							&& ParseDecimal(targets[0].GetProperty("price")) == expected.ProjectedTarget!.Value
+							&& ParseDecimal(setup.GetProperty("target")) == expected.ProjectedTarget!.Value
+							&& targets[0].GetProperty("ruleId").GetString() == expected.SourceRuleId
+							&& !targets[0].GetProperty("reached").GetBoolean();
+					});
+			}));
+
 		var sources = root.GetProperty("traceability").GetProperty("fieldSources");
 
 		Program.Check("entries contract: traceability names EntryProjector for projected fields",

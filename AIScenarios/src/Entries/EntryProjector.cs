@@ -112,6 +112,14 @@ public static class EntryProjector
 		EntryOptions? options = null,
 		IReadOnlyList<TargetLevel>? coreTargets = null)
 	{
+		// Clear old projection fields before any early exit so a reused list
+		// never carries a stale target/zone/stop into the contract.
+		if (scenarios is not null)
+		{
+			foreach (var existing in scenarios)
+				ClearProjection(existing);
+		}
+
 		if (snapshot is null || !snapshot.HasData || snapshot.LastClose <= 0m)
 			return new EntryPlan { NoSetupReason = "SIN DATOS" };
 
@@ -131,8 +139,7 @@ public static class EntryProjector
 		{
 			// Only a scenario backed by an active Core event projects an entry.
 			// Pre-RTH previews (DETECTED) and terminal scenarios stay without levels.
-			if (scenario.State is not (ScenarioState.WaitingConfirmation or ScenarioState.Confirmed
-				or ScenarioState.EntryActive))
+			if (!scenario.IsProjectable)
 				continue;
 
 			if (scenario.Direction is not (ScenarioDirection.Long or ScenarioDirection.Short))
@@ -387,6 +394,16 @@ public static class EntryProjector
 		}
 
 		return best;
+	}
+
+	private static void ClearProjection(Scenario scenario)
+	{
+		scenario.EntryZoneLow = null;
+		scenario.EntryZoneHigh = null;
+		scenario.Entry = null;
+		scenario.Stop = null;
+		scenario.ProjectedTargetName = null;
+		scenario.ProjectedTarget = null;
 	}
 
 	private static int StateOrder(string stateCode) => stateCode switch

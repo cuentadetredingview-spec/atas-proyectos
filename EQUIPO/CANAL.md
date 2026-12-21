@@ -1175,3 +1175,14 @@ Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `t
 - **Contrato:** `scenarios[].targets` se alinea con el objetivo proyectado del setup cuando hay proyección completa (mismo nombre y precio, `reached: false`, `ruleId` del escenario); sin proyección se mantienen los targets del escenario. `traceability.fieldSources` añade `scenarios.projectedTarget` = `AIScenarios.Entries.EntryProjector`.
 - **Pruebas:** `EntryChecks` suma 27 comprobaciones (P-18 PH y PL con objetivo derivado, P-14 ONH con objetivo Core, targets del contrato alineados); `EventContractChecks` comprueba el target alineado. Arnés 416/0; builds Release 0 avisos / 0 errores. `docs/16-proyeccion-entradas.md` y `AIScenarios/README.md` actualizados.
 - **Sin comprobar:** dibujo real en ATAS (no se abrió el gráfico en esta máquina).
+
+---
+
+### 2026-12-21 · AI SCENARIOS: targets del contrato verificados en todos los escenarios activos (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Hallazgo de la revisión:** en los fixtures `Opening-Closed` y `Holiday` hay escenarios activos sin objetivo válido en la dirección (no existe nivel opuesto del Core sin alcanzar para derivar la extensión). Antes el contrato caía a `scenario.Targets` y mostraba el nivel de origen como si fueran el objetivo proyectado.
+- **Corrección:** `ScenarioContractJson` emite `targets` con el objetivo proyectado solo si hay proyección completa; un escenario activo sin proyección completa emite `targets: []` y no aparece en `entries.levelA`. Las vistas previas (`DETECTED`) y los escenarios terminales conservan sus `targets` del Core. `EntryProjector` limpia los campos proyectados antes de recalcular para no arrastrar objetivos antiguos de una lista reutilizada; `Scenario.IsProjectable` unifica los estados que admiten setup.
+- **Pruebas nuevas:** `EntryChecks` suma una comprobación exhaustiva sobre los contratos alcista, bajista y con toques; `EventContractChecks` recorre todos los fixtures expandidos y cruza cada escenario activo con su objetivo proyectado y con `entries.levelA[].target`. Arnés 418/0; builds Release 0 avisos / 0 errores. `docs/16-proyeccion-entradas.md` y `AIScenarios/README.md` actualizados.
+- **Sin comprobar:** dibujo real en ATAS (no se abrió el gráfico en esta máquina).

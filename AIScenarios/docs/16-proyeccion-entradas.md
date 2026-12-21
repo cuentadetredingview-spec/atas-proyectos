@@ -82,9 +82,15 @@ defecto; si se activa, el bloque `ENTRADAS` muestra el setup principal o
 - `scenarios[]`: `entryZone` pasa de `null` a `{ "low": "...", "high": "..." }`,
   `entry` y `stop` pasan a texto decimal invariante en escenarios activos con
   proyección completa. En el resto siguen `null`. `invalidation` sigue `SIN REGLA`
-  con `level: null`. `targets` se alinea con el objetivo proyectado del setup
-  cuando existe proyección completa (mismo nombre y precio); si no existe, se
-  mantienen los `targets` del escenario.
+  con `level: null`. En todos los escenarios activos, `targets` se alinea con el
+  objetivo proyectado del setup cuando existe proyección completa (mismo nombre,
+  precio y `ruleId` del escenario, `reached: false`). Si un escenario activo no
+  tiene proyección completa (por ejemplo, sin objetivo válido en la dirección en
+  los fixtures `Opening-Closed` y `Holiday`), `targets` queda vacío en lugar de
+  mostrar el nivel de origen como si fuera un objetivo proyectado. Las vistas
+  previas (`DETECTED`) y los escenarios terminales conservan sus `targets` del
+  Core. `EntryProjector` limpia los campos proyectados antes de recalcular para
+  que una lista reutilizada no arrastre un objetivo antiguo al contrato.
 - `entries.levelA`: lista de zonas proyectadas (`PROJECTED`, `confirmed: false`)
   con `scenarioId`, `direction`, `sourceRuleId`, `level` (nivel de origen),
   `entryZone`, `entry`,
@@ -98,20 +104,26 @@ defecto; si se activa, el bloque `ENTRADAS` muestra el setup principal o
 
 ## 5. Comprobaciones
 
-`EntryChecks.cs` añade 27 comprobaciones: zona de entrada anclada al nivel de
+`EntryChecks.cs` añade 28 comprobaciones: zona de entrada anclada al nivel de
 origen por ticks, zona que no cambia al mover el último cierre, objetivo del
 Core más allá de la zona, extensión simétrica derivada para P-18 PH/PL,
 objetivo derivado marcado como tal, stop estructural más cercano con su nivel y
 regla, R:R calculado, alineación con el régimen, espejo SHORT, exclusión de
 escenarios terminales y vistas previas, opción `EntryZoneTicks` y su límite,
 ausencia de nivel de stop, contrato `entries.levelA`, campos de escenario,
-`targets` alineados con el objetivo proyectado, trazabilidad y determinismo.
+`targets` alineados con el objetivo proyectado, comprobación exhaustiva de todos
+los escenarios activos en los contratos alcista, bajista y con toques,
+trazabilidad y determinismo. `EventContractChecks.cs` añade una comprobación
+exhaustiva equivalente sobre todos los fixtures expandidos: cada escenario
+activo con setup tiene `targets[0]` igual al objetivo proyectado y a
+`entries.levelA[].target`; cada escenario activo sin setup tiene `targets` vacío
+y no aparece en `levelA`.
 
 | Comprobación | Resultado |
 |---|---|
 | `dotnet build AIScenarios/AIScenarios.csproj -c Release` | Correcta, 0 avisos, 0 errores |
 | `dotnet build AIScenarios/tests/AIScenarios.Tests/AIScenarios.Tests.csproj -c Release` | Correcta, 0 avisos, 0 errores |
-| Arnés `AIScenarios.Tests` | `passed: 416, failed: 0` (389 anteriores + 27 nuevos) |
+| Arnés `AIScenarios.Tests` | `passed: 418, failed: 0` (389 anteriores + 29 nuevos) |
 | `git diff -- SessionIntelligence/src SessionIntelligence/tests SessionIntelligence/dist` | vacío |
 
 ## 6. Límites

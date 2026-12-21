@@ -150,6 +150,10 @@ public sealed class Scenario
 	public bool HasProjectedTarget =>
 		ProjectedTarget is { } price && price > 0m && !string.IsNullOrEmpty(ProjectedTargetName);
 
+	/// <summary>State that can receive a projected entry, target and stop.</summary>
+	public bool IsProjectable => State is ScenarioState.WaitingConfirmation
+		or ScenarioState.Confirmed or ScenarioState.EntryActive;
+
 	public string LastReason { get; init; } = string.Empty;
 	public DateTime UpdatedAt { get; init; }
 	public int UpdatedBar { get; init; }
