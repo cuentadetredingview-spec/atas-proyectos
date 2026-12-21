@@ -64,7 +64,10 @@ panel opcional si está visible:
 - **Stop:** línea discontinua roja con etiqueta
   `STOP <nivel> <precio> (<distancia>)`.
 - Áreas suaves de beneficio (entrada→objetivo) y riesgo (entrada→stop).
-- Las etiquetas se separan si coinciden en altura; las líneas no se mueven.
+- Las etiquetas se anclan al inicio de la proyección, junto a la última barra,
+  para quedar dentro del área del gráfico y no bajo la escala de precios ni bajo
+  el panel opcional; si no caben, se alinean a la derecha del hueco disponible.
+  Se separan si coinciden en altura; las líneas no se mueven.
 
 Ajustes nuevos del grupo `Entradas`:
 
@@ -128,8 +131,13 @@ y no aparece en `levelA`.
 
 ## 6. Límites
 
-- No se probó visualmente en ATAS en esta máquina: el dibujo de la zona, las
-  líneas y las etiquetas hay que verlo en un gráfico real.
+- Comprobado en ATAS X con el gráfico real `ecenariosmnq` (MNQ 1m) en replay
+  (2026-12-18, 10:30 NY): el setup LONG IBH dibuja la zona 27797.5–27799.5,
+  el objetivo derivado `IBH + RANGO 28242.5 (+444)` y el stop `ORBH 27760.25
+  (-38.25)`. Las etiquetas se movieron al inicio de la proyección porque en la
+  primera captura quedaban cortadas por la escala de precios.
+- El objetivo 28242.5 queda fuera del rango visible de esa captura: la línea se
+  dibuja en el borde superior y la etiqueta lleva el precio exacto.
 - R-10 (confirmación de entrada) y M-02 (invalidación estructural) siguen sin
   regla; por eso no hay setups confirmados (`levelB` nulo) ni estados `CONFIRMED`
   o `ENTRY ACTIVE`.

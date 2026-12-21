@@ -81,7 +81,6 @@ public sealed class SetupOverlay
 		// The entry band stays on the last bars. If it would reach the top or
 		// bottom edge it moves to the opposite half so it stays visible, and
 		// the labels stay inside the chart. No price is changed.
-		const int chartPad = 14;
 		var bandHeight = Math.Max(40, Math.Abs(yEntryHigh.Value - yEntryLow.Value) + 36);
 		var rightX = !avoid.IsEmpty ? Math.Min(width - 8, avoid.Left - 12) : width - 8;
 
@@ -93,9 +92,6 @@ public sealed class SetupOverlay
 			leftX += width / 2;
 			rightX = width - 8;
 		}
-
-		var yTargetTop = yTarget.Value;
-		var yStopTop = yStop.Value;
 
 		var entryTop = Math.Min(yEntryHigh.Value, yEntryLow.Value);
 		var entryBottom = Math.Max(yEntryHigh.Value, yEntryLow.Value);
@@ -221,7 +217,13 @@ public sealed class SetupOverlay
 
 		foreach (var label in ordered)
 		{
-			var x = rightX - label.Width - LabelMargin;
+			// Anchor the labels to the start of the projection, next to the last
+			// bar: the right edge sits under the price scale. Right-align only when
+			// the box does not fit there.
+			var x = leftX + LabelMargin;
+
+			if (x + label.Width > rightX - LabelMargin)
+				x = Math.Max(leftX + LabelMargin, rightX - label.Width - LabelMargin);
 			var top = Math.Clamp(label.Top, minY, Math.Max(minY, maxY - label.Height));
 			var box = new Rectangle(x, top, label.Width, label.Height);
 

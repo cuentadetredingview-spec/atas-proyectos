@@ -1186,3 +1186,15 @@ Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `t
 - **Corrección:** `ScenarioContractJson` emite `targets` con el objetivo proyectado solo si hay proyección completa; un escenario activo sin proyección completa emite `targets: []` y no aparece en `entries.levelA`. Las vistas previas (`DETECTED`) y los escenarios terminales conservan sus `targets` del Core. `EntryProjector` limpia los campos proyectados antes de recalcular para no arrastrar objetivos antiguos de una lista reutilizada; `Scenario.IsProjectable` unifica los estados que admiten setup.
 - **Pruebas nuevas:** `EntryChecks` suma una comprobación exhaustiva sobre los contratos alcista, bajista y con toques; `EventContractChecks` recorre todos los fixtures expandidos y cruza cada escenario activo con su objetivo proyectado y con `entries.levelA[].target`. Arnés 418/0; builds Release 0 avisos / 0 errores. `docs/16-proyeccion-entradas.md` y `AIScenarios/README.md` actualizados.
 - **Sin comprobar:** dibujo real en ATAS (no se abrió el gráfico en esta máquina).
+
+---
+
+### 2026-12-21 · AI SCENARIOS: verificación visual en ATAS del setup proyectado (regla 5: te aviso)
+
+Solo `AIScenarios/src/Presentation/SetupOverlay.cs`, `AIScenarios/docs/16-proyeccion-entradas.md` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Verificado en ATAS X con el gráfico real `ecenariosmnq` (MNQ 1m), replay 2026-12-18 pausado a las 10:30 NY:** AI SCENARIOS dibuja el setup LONG IBH del Core. Zona de entrada `27797.5–27799.5` (anclada a IBH 27798.50 ± 4 ticks), objetivo derivado `IBH + RANGO 28242.5 (+444)` (IBH + rango hasta VAL previo 27354.50) y stop `ORBH 27760.25 (-38.25)` (nivel observado ORBH). El panel `INTELIGENCIA DE SESIÓN` de Session Intelligence tapa la parte derecha del gráfico; el setup es de AI SCENARIOS y el panel propio sigue apagado (`ShowDashboard = false`).
+- **Defecto visual corregido:** en la primera captura las etiquetas, alineadas al borde derecho, quedaban cortadas por la escala de precios. Ahora se anclan al inicio de la proyección, junto a la última barra (y solo se alinean a la derecha si no caben). Segunda captura en ATAS con el DLL recompilado y recargado: las tres etiquetas se leen completas (`OBJETIVO IBH + RANGO 28242.5 (+444)`, `ENTRADA PROYECTADA LONG IBH 27797.5–27799.5`, `STOP ORBH 27760.25 (-38.25)`).
+- **Nota:** el objetivo 28242.5 queda fuera del rango visible de esa captura; la línea se dibuja en el borde superior y la etiqueta lleva el precio exacto. En vivo (2026-12-21 10:41 NY) no hay setup porque el panel `ENTRADAS` marca `WAIT / NO TRADE` (sin objetivo válido en la dirección).
+- **Pruebas:** `AIScenarios.csproj` Release 0 avisos / 0 errores; arnés `passed: 524, failed: 0` (incluye los cambios del commit `3172da5` de `origin`).
+- **Incidencias:** ATAS se cerró dos veces durante la sesión (reinicio a las 09:22 y crash a las 09:34 en `ChartData.instrument_OnNewTick` del motor de replay, `AccessViolationException`; sin frames de AIScenarios). Se dejó replay desactivado, datos en vivo y el gráfico de `ecenariosmnq` con VWAP, AI SCENARIOS y Session Intelligence.
