@@ -1,4 +1,5 @@
 using AIScenarios.Context;
+using AIScenarios.Entries;
 using SessionIntelligence.Core;
 
 namespace AIScenarios;
@@ -35,6 +36,13 @@ public sealed class AIScenariosSpec
 	public const decimal OvnOpenCloseTolerancePoints = OvnClassificationOptions.DefaultOpenCloseTolerancePoints;
 	public const decimal OvnCloseExtremeTolerancePoints = OvnClassificationOptions.DefaultCloseExtremeTolerancePoints;
 	public const decimal OvnPocMidTolerancePoints = OvnClassificationOptions.DefaultPocMidTolerancePoints;
+
+	/// <summary>
+	/// PROVISIONAL: half-width of the projected entry zone in ticks around the
+	/// last price. It is an AI SCENARIOS setting, not a course figure (R-10 has
+	/// no threshold yet). Configurable and marked as a projection, not a signal.
+	/// </summary>
+	public const int EntryZoneTicks = EntryOptions.DefaultEntryZoneTicks;
 
 	private static readonly SessionSpec Defaults = SessionSpec.Default;
 
@@ -127,5 +135,11 @@ public sealed class AIScenariosSpec
 		OpenCloseTolerancePoints = OvnOpenCloseTolerancePoints,
 		CloseExtremeTolerancePoints = OvnCloseExtremeTolerancePoints,
 		PocMidTolerancePoints = OvnPocMidTolerancePoints
+	};
+
+	/// <summary>Provisional entry projection settings.</summary>
+	public EntryOptions BuildEntryOptions() => new()
+	{
+		EntryZoneTicks = EntryZoneTicks
 	};
 }

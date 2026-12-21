@@ -4,6 +4,11 @@
 la Fase 7 (capas del gráfico: niveles, zonas, entradas, stops, objetivos) sigue
 pendiente.
 
+**Actualización 2026-12-21:** el usuario pidió no otro dashboard. El panel queda
+opcional y apagado por defecto (`ShowDashboard = false`); la vista principal es
+el gráfico con la zona de entrada, el objetivo y el stop del setup activo
+(`SetupOverlay` + `EntryProjector`, ver `docs/16-proyeccion-entradas.md`).
+
 ## 1. Qué se hizo
 
 Hasta ahora el indicador `AI SCENARIOS` solo calculaba y escribía el volcado

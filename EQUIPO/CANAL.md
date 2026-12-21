@@ -1128,3 +1128,16 @@ Solo `AIScenarios/`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
   y `informativeOnly: true`. El inventario OVN y los escenarios los llenan el
   clasificador y el motor determinista de Fase 3; sin datos quedan `null`/
   `UNDETERMINED` o vacíos, nunca inventados.
+
+---
+
+### 2026-12-21 · AI SCENARIOS: gráfico primero, entrada/objetivo/stop proyectados (regla 5: te aviso)
+
+Solo `AIScenarios/`, `EQUIPO/CANAL.md` y el README raíz. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Corrección de enfoque:** el usuario no quería otro dashboard. `ShowDashboard` queda apagado por defecto; el panel existente sigue disponible solo como opción.
+- **`EntryProjector` (`src/Entries/`):** para escenarios activos (`WAITING CONFIRMATION`/`CONFIRMED`/`ENTRY ACTIVE`) proyecta zona de entrada (último cierre ± `EntryZoneTicks`, 4 ticks por defecto, PROVISIONAL), objetivo (primer objetivo no alcanzado del Core) y stop (nivel observado más cercano de `MarketReading.Levels` al otro lado de la zona, con su nivel y regla). Calcula riesgo, objetivo y R:R sin forzar precios. Vistas previas y escenarios terminales no reciben setup. `levelB` sigue `null`; R-10 y M-02 siguen `SIN REGLA`.
+- **`SetupOverlay`:** sustituye las flechas `ProjectionOverlay`; dibuja en el gráfico la zona de entrada, la línea de objetivo y la línea de stop con etiquetas, áreas suaves de beneficio/riesgo y sin tapar el panel opcional.
+- **Contrato:** `scenarios[].entryZone/entry/stop` se llenan en escenarios activos; `entries.levelA` lleva las zonas proyectadas (`PROJECTED`, `confirmed: false`) y trazabilidad con `AIScenarios.Entries.EntryProjector`.
+- **Pruebas:** 22 comprobaciones nuevas en `EntryChecks`; arnés 411/0. `AIScenarios` y el proyecto de pruebas compilan en Release con 0 avisos y 0 errores. `docs/16-proyeccion-entradas.md` documenta el cálculo y los límites.
+- **Sin comprobar:** el dibujo real en ATAS (no se abrió el gráfico en esta máquina).

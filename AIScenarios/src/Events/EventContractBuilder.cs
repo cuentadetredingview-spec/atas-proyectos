@@ -1,5 +1,6 @@
 using System.Globalization;
 using AIScenarios.Context;
+using AIScenarios.Entries;
 using AIScenarios.Market;
 using AIScenarios.Method;
 using AIScenarios.Scenarios;
@@ -73,16 +74,20 @@ public static class EventContractBuilder
 		// only the Core outputs. The contract never invents a scenario or level.
 		var reading = ContextInterpreter.Interpret(snapshot, spec, quality, ovnInput, ovnOptions);
 		IReadOnlyList<Scenario> scenarioList;
+		EntryPlan entryPlan;
 
 		if (scenarios is not null)
 		{
 			scenarioList = scenarios;
+			entryPlan = EntryProjector.Build(snapshot, scenarioList, reading, 0.25m);
 		}
 		else
 		{
 			var targets = ScenarioEngine.BuildTargets(snapshot, 0.25m);
 			var projections = ProjectionEngine.Build(snapshot, targets, spec);
-			scenarioList = ScenarioEngine.Build(snapshot, spec, reading, targets, projections, method).Scenarios;
+			var report = ScenarioEngine.Build(snapshot, spec, reading, targets, projections, method);
+			scenarioList = report.Scenarios;
+			entryPlan = report.EntryPlan;
 		}
 
 		return new EventEnvelope
@@ -107,7 +112,7 @@ public static class EventContractBuilder
 			Scenarios = ScenarioContractJson.ToElements(scenarioList),
 			Entries = new EventEntries
 			{
-				LevelA = Array.Empty<System.Text.Json.JsonElement>(),
+				LevelA = EntryContractJson.ToElements(entryPlan.Setups),
 				LevelB = null,
 				NoTradeReason = EventContractText.NoTradeReason
 			},
@@ -306,9 +311,13 @@ public static class EventContractBuilder
 			["context.valueArea.percent"] = "SessionSpec.ValueAreaPercent",
 			["dataQuality"] = "AIScenarios.Market.DataQualityReport",
 			["orderFlowMetrics"] = "AIScenarios.Market.OrderFlowBar",
+			["entries.levelA"] = EntryContractJson.Source,
 			["probabilities"] = "SessionIntelligence.Core.ProbabilityEngine.Build",
 			["scenarios"] = ScenarioContractJson.Source,
-			["scenarios.informativeConditions"] = MethodEngine.Source
+			["scenarios.entryZone"] = EntryContractJson.Source,
+			["scenarios.entry"] = EntryContractJson.Source,
+			["scenarios.informativeConditions"] = MethodEngine.Source,
+			["scenarios.stop"] = EntryContractJson.Source
 		};
 
 		return sources;

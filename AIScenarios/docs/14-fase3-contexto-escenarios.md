@@ -120,7 +120,9 @@ propios de AI SCENARIOS para las salidas del Core:
 confirmación de entrada es la regla R-10 (aceptación/rechazo). El curso no da un
 umbral numérico (`docs/05 §2.6`), así que R-10 queda `UNKNOWN` con `SIN REGLA`.
 `ENTRY ACTIVE` pertenece a la Fase 5. Los campos `entryZone`, `entry` y `stop`
-quedan en `null`.
+quedan en `null` hasta que `EntryProjector` completa un setup activo (ver
+`docs/16-proyeccion-entradas.md`); aun así el escenario no pasa a `CONFIRMED` ni a
+`ENTRY ACTIVE`.
 
 ### 5.3 Condiciones, objetivo e invalidación
 
@@ -184,8 +186,9 @@ ejecución.
   `updatedBar`, `traceability` y `evidence`.
 - `EventContractBuilder.Build` acepta opcionales `ovnInput`, `ovnOptions` y
   `scenarios`; sin `scenarios` calcula el informe con el mismo motor.
-- `entries` sigue vacío (`levelA: []`, `levelB: null`,
-  `noTradeReason: "WAIT / NO TRADE: sin setup confirmado"`).
+- `entries` pasa a llevar las zonas proyectadas en `levelA` (ver `docs/16`);
+  `levelB` sigue `null` y `noTradeReason` sigue
+  `"WAIT / NO TRADE: sin setup confirmado"` porque no hay setup confirmado.
 
 ## 7. Comprobaciones
 

@@ -48,10 +48,13 @@ internal static class PanelChecks
 		Program.Check("panel: every block has rows",
 			sections.TrueForAll(section => section.Rows.Count > 0));
 
-		Program.Check("panel: overview lists the active projections of the Core",
+		Program.Check("panel: overview lists the active projections and the projected setup",
 			content.Projections.Exists(projection => projection.IsActive)
 			&& sections[0].Rows.Exists(row => row.BadgeText == "▲" || row.BadgeText == "▼")
-			&& sections[0].Rows.Exists(row => row.Label == "ENTRADAS" && row.Value == "WAIT / NO TRADE"));
+			&& sections[0].Rows.Exists(row => row.Label == "ENTRADAS"
+				&& row.Value.StartsWith("LONG ", StringComparison.Ordinal)
+				&& row.BadgeText == "SIN CONFIRMAR"
+				&& row.Note.Contains("STOP ", StringComparison.Ordinal)));
 
 		var scenarios = sections.Find(section => section.Title == "ESCENARIOS");
 
@@ -74,8 +77,11 @@ internal static class PanelChecks
 				&& row.Note.Contains("R-10 SIN REGLA", StringComparison.Ordinal)
 				&& row.Note.Contains("M-02 SIN REGLA", StringComparison.Ordinal)));
 
-		Program.Check("panel: scenarios never show entry or stop prices before Fase 5",
-			content.ScenarioReport.Scenarios.All(scenario => scenario.Entry is null && scenario.Stop is null));
+		Program.Check("panel: active scenarios carry the projected entry and stop without CONFIRMED state",
+			content.EntryPlan.Primary is not null
+			&& content.ScenarioReport.Scenarios.Any(scenario => scenario.Entry is not null && scenario.Stop is not null)
+			&& content.ScenarioReport.Scenarios.All(scenario =>
+				scenario.State is not (ScenarioState.Confirmed or ScenarioState.EntryActive)));
 
 		var status = sections.Find(section => section.Title == "ESTADO DEL MERCADO");
 

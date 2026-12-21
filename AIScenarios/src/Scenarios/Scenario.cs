@@ -1,4 +1,5 @@
 using AIScenarios.Context;
+using AIScenarios.Entries;
 using AIScenarios.Method;
 
 namespace AIScenarios.Scenarios;
@@ -134,11 +135,12 @@ public sealed class Scenario
 	public IReadOnlyList<ScenarioTarget> Targets { get; init; } = Array.Empty<ScenarioTarget>();
 	public ScenarioInvalidation Invalidation { get; init; } = new();
 
-	// Fase 5 fields: null until an entry rule exists. Never filled by guess.
-	public decimal? EntryZoneLow { get; init; }
-	public decimal? EntryZoneHigh { get; init; }
-	public decimal? Entry { get; init; }
-	public decimal? Stop { get; init; }
+	// Projected entry fields (EntryProjector). They stay null until an active
+	// scenario gets a complete projection; they are never a confirmed entry.
+	public decimal? EntryZoneLow { get; internal set; }
+	public decimal? EntryZoneHigh { get; internal set; }
+	public decimal? Entry { get; internal set; }
+	public decimal? Stop { get; internal set; }
 
 	public string LastReason { get; init; } = string.Empty;
 	public DateTime UpdatedAt { get; init; }
@@ -165,6 +167,9 @@ public sealed class ScenarioReport
 	/// <summary>Informative Method reading of the same snapshot (never changes scenario states).</summary>
 	public MethodReading Method { get; init; } = MethodReading.Empty;
 	public IReadOnlyList<Scenario> Scenarios { get; init; } = Array.Empty<Scenario>();
+
+	/// <summary>Projected entry, target and stop of active scenarios (Fase 5 chart-first).</summary>
+	public EntryPlan EntryPlan { get; init; } = new();
 
 	/// <summary>Empty when there are scenarios; otherwise SIN DATOS, ESPERANDO RTH or SIN PROYECCIONES.</summary>
 	public string WaitReason { get; init; } = string.Empty;

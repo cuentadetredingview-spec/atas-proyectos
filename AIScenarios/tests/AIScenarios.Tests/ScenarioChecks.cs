@@ -248,7 +248,7 @@ internal static class ScenarioChecks
 				&& scenario.Invalidation.Status == "SIN REGLA"
 				&& scenario.Invalidation.Level is null));
 
-		Program.Check("scenarios: never emit ENTRY ACTIVE, CONFIRMED or Fase 5 entry fields",
+		Program.Check("scenarios: previews never emit ENTRY ACTIVE, CONFIRMED or projected entry fields",
 			preview.Scenarios.All(scenario => scenario.State == ScenarioState.Detected
 				&& scenario.Entry is null && scenario.Stop is null
 				&& scenario.EntryZoneLow is null && scenario.EntryZoneHigh is null));

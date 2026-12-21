@@ -1,0 +1,377 @@
+using System.Text.Json;
+using AIScenarios.Context;
+using AIScenarios.Entries;
+using AIScenarios.Events;
+using AIScenarios.Market;
+using AIScenarios.Presentation;
+using AIScenarios.Scenarios;
+using SessionIntelligence.Core;
+
+namespace AIScenarios.Tests;
+
+/// <summary>
+/// Fase 5 checks (chart-first): projected entry zone, Core target and
+/// structural stop for the active scenario. No ATAS types are used.
+/// </summary>
+internal static class EntryChecks
+{
+	private static readonly DateTime Nt = new(2026, 3, 11, 10, 0, 0);
+
+	public static void Run()
+	{
+		ProjectionChecks();
+		OptionsChecks();
+		MissingLevelChecks();
+		PreviewAndTerminalChecks();
+		ContractChecks();
+		DeterminismChecks();
+	}
+
+	// ------------------------------------------------------------- projection
+
+	private static void ProjectionChecks()
+	{
+		var spec = new AIScenariosSpec().Build();
+		var up = RthSnapshot();
+		var report = ScenarioEngine.Build(up, spec);
+		var plan = report.EntryPlan;
+		var primary = plan.Primary;
+
+		Program.Check("entries: active scenarios produce projected setups around last close",
+			plan.Setups.Count > 0 && primary is not null && primary.IsComplete
+			&& plan.Setups.Count == report.Scenarios.Count(scenario => scenario.State == ScenarioState.WaitingConfirmation));
+
+		Program.Check("entries: entry zone is last close +/- provisional ticks",
+			primary is not null
+			&& primary.EntryZoneLow == 20039m
+			&& primary.EntryZoneHigh == 20041m
+			&& primary.Entry == 20040m);
+
+		Program.Check("entries: target is the unreached Core target in the scenario direction",
+			primary is not null
+			&& primary.Direction == ScenarioDirection.Long
+			&& primary.SourceRuleId == "P-18"
+			&& primary.TargetName == "PH"
+			&& primary.Target == 20100m);
+
+		Program.Check("entries: stop is the nearest observed structural level against the idea",
+			primary is not null
+			&& primary.Stop == 20030m
+			&& primary.StopLevelName == "OVN-VAH"
+			&& primary.StopRuleId == "R-08"
+			&& primary.Stop < primary.EntryZoneLow);
+
+		Program.Check("entries: reward and risk are calculated, never forced",
+			primary is not null
+			&& primary.RiskPoints == 10m
+			&& primary.RewardPoints == 60m
+			&& primary.RewardRisk == 6m);
+
+		Program.Check("entries: primary setup is aligned with the 30m bullish regime and keeps PROVISIONAL note",
+			primary is not null
+			&& primary.AlignedWithRegime
+			&& primary.Note.Contains("PROVISIONAL", StringComparison.Ordinal)
+			&& primary.Note.Contains("No es una entrada confirmada", StringComparison.Ordinal));
+
+		Program.Check("entries: scenario entry fields are filled only from the complete projection",
+			primary is not null
+			&& report.Scenarios.Any(scenario => scenario.Id == primary.ScenarioId
+				&& scenario.EntryZoneLow == primary.EntryZoneLow
+				&& scenario.EntryZoneHigh == primary.EntryZoneHigh
+				&& scenario.Entry == primary.Entry
+				&& scenario.Stop == primary.Stop));
+
+		Program.Check("entries: setup never emits a win probability or confirmed state",
+			!string.Join("|", plan.Setups.Select(item => item.Note + "|" + item.Source + "|" + item.StateCode))
+				.Contains("probabilidad de ganar", StringComparison.OrdinalIgnoreCase)
+			&& plan.Setups.All(setup => setup.StateCode == "WAITING CONFIRMATION"));
+
+		// Mirror: bearish regime and short setup.
+		var down = RthSnapshot(phase: MarketPhase.TrendDown, immediateDirection: OtfDirection.Down);
+		var downReport = ScenarioEngine.Build(down, spec);
+		var shortSetup = downReport.EntryPlan.Primary;
+
+		Program.Check("entries: short setup mirrors entry zone, target below and stop above",
+			shortSetup is not null
+			&& shortSetup.Direction == ScenarioDirection.Short
+			&& shortSetup.SourceRuleId == "P-18"
+			&& shortSetup.Target == 19900m
+			&& shortSetup.EntryZoneLow == 20039m
+			&& shortSetup.EntryZoneHigh == 20041m
+			&& shortSetup.Stop == 20050m
+			&& shortSetup.StopLevelName == "ONH"
+			&& shortSetup.Stop > shortSetup.EntryZoneHigh
+			&& shortSetup.Target < shortSetup.EntryZoneLow
+			&& shortSetup.AlignedWithRegime);
+
+		// Completed/discarded projections never create a setup.
+		var touched = RthSnapshot(overnightHighTouchBar: 2, overnightShape: ProfileShape.ImbalanceBullish, overnightHigh: 20250m);
+		var touchedReport = ScenarioEngine.Build(touched, spec);
+		var closedIds = touchedReport.Scenarios
+			.Where(scenario => scenario.State is ScenarioState.Completed or ScenarioState.Discarded
+				or ScenarioState.Undetermined or ScenarioState.Invalidated or ScenarioState.Detected)
+			.Select(scenario => scenario.Id)
+			.ToHashSet(StringComparer.Ordinal);
+
+		Program.Check("entries: completed, discarded or undetermined scenarios get no setup",
+			touchedReport.EntryPlan.Setups.All(setup => !closedIds.Contains(setup.ScenarioId))
+			&& touchedReport.EntryPlan.Setups.All(setup => setup.StateCode == "WAITING CONFIRMATION"));
+	}
+
+	// ---------------------------------------------------------------- options
+
+	private static void OptionsChecks()
+	{
+		var spec = new AIScenariosSpec().Build();
+		var snapshot = RthSnapshot();
+		var scenarios = ScenarioEngine.Build(snapshot, spec).Scenarios;
+		var reading = ContextInterpreter.Interpret(snapshot, spec);
+
+		var narrow = EntryProjector.Build(snapshot, scenarios, reading, 0.25m,
+			new EntryOptions { EntryZoneTicks = 2 });
+		var wide = EntryProjector.Build(snapshot, scenarios, reading, 0.25m,
+			new EntryOptions { EntryZoneTicks = 99 });
+
+		Program.Check("entries: EntryZoneTicks option changes the entry zone width",
+			narrow.Primary is not null && wide.Primary is not null
+			&& narrow.Primary.EntryZoneLow == 20039.5m
+			&& narrow.Primary.EntryZoneHigh == 20040.5m
+			&& narrow.Primary.Entry == 20040m);
+
+		Program.Check("entries: EntryZoneTicks is clamped to the provisional 0-20 range",
+			wide.Primary is not null
+			&& wide.Primary.EntryZoneLow == 20035m
+			&& wide.Primary.EntryZoneHigh == 20045m
+			&& AIScenariosSpec.EntryZoneTicks == EntryOptions.DefaultEntryZoneTicks);
+
+		var empty = EntryProjector.Build(new SessionSnapshot(), scenarios, reading, 0.25m);
+		Program.Check("entries: empty snapshot returns SIN DATOS and no setup",
+			empty.Primary is null && empty.Setups.Count == 0 && empty.NoSetupReason == "SIN DATOS");
+	}
+
+	// --------------------------------------------------------- missing levels
+
+	private static void MissingLevelChecks()
+	{
+		var snapshot = RthSnapshot();
+		var scenario = new Scenario
+		{
+			Id = "scn-test-LONG",
+			Direction = ScenarioDirection.Long,
+			State = ScenarioState.WaitingConfirmation,
+			SourceRuleId = "P-18",
+			LevelName = "PH",
+			LevelPrice = 20100m,
+			Targets = [new ScenarioTarget { Name = "PH", Price = 20100m, Reached = false, RuleId = "P-18" }]
+		};
+		var reading = new MarketReading
+		{
+			Regime = MarketRegime.TrendUp,
+			LastClose = snapshot.LastClose,
+			Levels = Array.Empty<LevelPosition>()
+		};
+
+		var plan = EntryProjector.Build(snapshot, [scenario], reading, 0.25m);
+
+		Program.Check("entries: without an observed level for the stop no setup is projected",
+			plan.Primary is null && plan.Setups.Count == 0
+			&& plan.NoSetupReason == "SIN NIVEL ESTRUCTURAL PARA EL STOP"
+			&& scenario.Entry is null && scenario.Stop is null
+			&& scenario.EntryZoneLow is null && scenario.EntryZoneHigh is null);
+	}
+
+	// ------------------------------------------------------ previews/terminal
+
+	private static void PreviewAndTerminalChecks()
+	{
+		var spec = new AIScenariosSpec().Build();
+		var preOpen = OvernightOnlySnapshot();
+		var report = ScenarioEngine.Build(preOpen, spec);
+
+		Program.Check("entries: pre-RTH previews do not project entries",
+			report.Scenarios.Count > 0
+			&& report.Scenarios.All(scenario => scenario.State == ScenarioState.Detected)
+			&& report.EntryPlan.Primary is null && report.EntryPlan.Setups.Count == 0
+			&& report.EntryPlan.NoSetupReason == "SIN PROYECCIÓN ACTIVA"
+			&& report.Scenarios.All(scenario => scenario.Entry is null && scenario.Stop is null));
+	}
+
+	// --------------------------------------------------------------- contract
+
+	private static void ContractChecks()
+	{
+		var spec = new AIScenariosSpec().Build();
+		var snapshot = RthSnapshot();
+		var flow = new OrderFlowBar(snapshot.NewYorkTime, 120m, 150m, -30m);
+		var quality = DataQuality.Evaluate(snapshot, flow, snapshot.NewYorkTime);
+		var contract = EventContractBuilder.Build(
+			snapshot, spec, quality, flow,
+			new EventTrigger { Type = EventTriggerTypes.Level, RuleIds = ["P-18"], Summary = "RTH activo" },
+			sequence: 7, barIndex: 42);
+		var json = EventContractJson.WriteEvent(contract);
+
+		using var document = JsonDocument.Parse(json);
+		var root = document.RootElement;
+		var entries = root.GetProperty("entries");
+		var levelA = entries.GetProperty("levelA").EnumerateArray().ToList();
+
+		Program.Check("entries contract: levelA carries projected zones and levelB stays null",
+			levelA.Count > 0
+			&& entries.GetProperty("levelB").ValueKind == JsonValueKind.Null
+			&& entries.GetProperty("noTradeReason").GetString() == EventContractText.NoTradeReason);
+
+		var expectedPrimary = ScenarioEngine.Build(snapshot, spec).EntryPlan.Primary;
+		var first = levelA.First(item => item.GetProperty("scenarioId").GetString() == expectedPrimary!.ScenarioId);
+		var zone = first.GetProperty("entryZone");
+
+		Program.Check("entries contract: levelA fields are exact and traceable",
+			Keys(first).SequenceEqual(new[]
+			{
+				"scenarioId", "direction", "sourceRuleId", "level", "entryZone", "entry", "target", "stop",
+				"stopLevel", "stopRuleId", "riskPoints", "rewardPoints", "rewardRisk", "status", "confirmed",
+				"source", "note"
+			})
+			&& Keys(zone).SequenceEqual(new[] { "low", "high" })
+			&& first.GetProperty("status").GetString() == "PROJECTED"
+			&& !first.GetProperty("confirmed").GetBoolean()
+			&& first.GetProperty("source").GetString() == EntryProjector.Source);
+
+		Program.Check("entries contract: projected prices are invariant text and match the primary setup",
+			ParseDecimal(first.GetProperty("entry")) == 20040m
+			&& ParseDecimal(zone.GetProperty("low")) == 20039m
+			&& ParseDecimal(zone.GetProperty("high")) == 20041m
+			&& ParseDecimal(first.GetProperty("target")) == 20100m
+			&& ParseDecimal(first.GetProperty("stop")) == 20030m
+			&& first.GetProperty("stopLevel").GetString() == "OVN-VAH"
+			&& first.GetProperty("stopRuleId").GetString() == "R-08"
+			&& ParseDecimal(first.GetProperty("rewardRisk")) == 6m);
+
+		var activeScenario = root.GetProperty("scenarios").EnumerateArray()
+			.First(item => item.GetProperty("state").GetString() == "WAITING CONFIRMATION");
+		var scenarioZone = activeScenario.GetProperty("entryZone");
+
+		Program.Check("entries contract: active scenario JSON includes entryZone, entry and stop",
+			activeScenario.GetProperty("entryZone").ValueKind == JsonValueKind.Object
+			&& Keys(scenarioZone).SequenceEqual(new[] { "low", "high" })
+			&& ParseDecimal(scenarioZone.GetProperty("low")) == 20039m
+			&& ParseDecimal(scenarioZone.GetProperty("high")) == 20041m
+			&& ParseDecimal(activeScenario.GetProperty("entry")) == 20040m
+			&& ParseDecimal(activeScenario.GetProperty("stop")) == 20030m
+			&& activeScenario.GetProperty("state").GetString() is not ("CONFIRMED" or "ENTRY ACTIVE")
+			&& activeScenario.GetProperty("invalidation").GetProperty("status").GetString() == "SIN REGLA"
+			&& activeScenario.GetProperty("invalidation").GetProperty("level").ValueKind == JsonValueKind.Null);
+
+		var sources = root.GetProperty("traceability").GetProperty("fieldSources");
+
+		Program.Check("entries contract: traceability names EntryProjector for projected fields",
+			sources.GetProperty("entries.levelA").GetString() == EntryProjector.Source
+			&& sources.GetProperty("scenarios.entryZone").GetString() == EntryProjector.Source
+			&& sources.GetProperty("scenarios.entry").GetString() == EntryProjector.Source
+			&& sources.GetProperty("scenarios.stop").GetString() == EntryProjector.Source);
+
+		Program.Check("entries contract: JSON never presents the projection as a win probability",
+			!json.Contains("probabilidad de ganar", StringComparison.OrdinalIgnoreCase)
+			&& !json.Contains("win probability", StringComparison.OrdinalIgnoreCase));
+	}
+
+	// ------------------------------------------------------------ determinism
+
+	private static void DeterminismChecks()
+	{
+		var spec = new AIScenariosSpec().Build();
+		var snapshot = RthSnapshot();
+		var first = ScenarioEngine.Build(snapshot, spec).EntryPlan;
+		var second = ScenarioEngine.Build(snapshot, spec).EntryPlan;
+
+		Program.Check("entries: same state gives the same primary setup and setups",
+			first.Primary is not null && second.Primary is not null
+			&& first.Primary.ScenarioId == second.Primary.ScenarioId
+			&& first.Primary.EntryZoneLow == second.Primary.EntryZoneLow
+			&& first.Primary.EntryZoneHigh == second.Primary.EntryZoneHigh
+			&& first.Primary.Target == second.Primary.Target
+			&& first.Primary.Stop == second.Primary.Stop
+			&& first.Setups.Select(item => item.ScenarioId).SequenceEqual(second.Setups.Select(item => item.ScenarioId)));
+	}
+
+	// -------------------------------------------------------------- fixtures
+
+	private static SessionRange Range(string name, decimal low, decimal high, DateTime time)
+	{
+		var range = SessionRange.Create(name);
+		range.Add(new SessionCandle(time, low, high, low, high, 100m), 0, time);
+		return range;
+	}
+
+	private static SessionSnapshot RthSnapshot(
+		OtfDirection immediateDirection = OtfDirection.Up,
+		MarketPhase phase = MarketPhase.TrendUp,
+		int overnightHighTouchBar = -1,
+		ProfileShape overnightShape = ProfileShape.Unknown,
+		decimal overnightHigh = 20050m)
+	{
+		var overnight = Range("OVN", 19950m, overnightHigh, Nt.AddHours(-2));
+		overnight.IsComplete = true;
+		var previous = Range("PREV", 19900m, 20100m, Nt.AddDays(-1));
+		previous.IsComplete = true;
+		var rth = Range("RTH", 20000m, 20080m, Nt);
+
+		return new SessionSnapshot
+		{
+			Phase = SessionPhase.Rth,
+			RthDate = new DateOnly(2026, 3, 11),
+			NewYorkTime = Nt,
+			LastClose = 20040m,
+			SessionsValid = true,
+			RthOpen = 20010m,
+			Opening = OpeningLocation.Inside,
+			OpeningType = OpeningType.OpenDriveUp,
+			Overnight = overnight,
+			PreviousRth = previous,
+			Rth = rth,
+			RthPoc = 20040m,
+			RthValueAreaHigh = 20070m,
+			RthValueAreaLow = 20020m,
+			OvernightShape = overnightShape,
+			Poc = 20000m,
+			ValueAreaHigh = 20030m,
+			ValueAreaLow = 19970m,
+			OvernightHighTouchBar = overnightHighTouchBar,
+			OpeningContextReliable = true,
+			ImmediateReliable = true,
+			ImmediateDirection = immediateDirection,
+			ImmediateImpulse = immediateDirection,
+			ImmediateImpulseCount = 2,
+			ImmediateCandles = 4,
+			OtfDirection = immediateDirection,
+			OtfCount = 2,
+			MarketPhase = phase,
+			DayType = DayType.Unknown
+		};
+	}
+
+	private static SessionSnapshot OvernightOnlySnapshot()
+	{
+		var overnight = Range("OVN", 28120m, 28220m, Nt);
+		overnight.IsComplete = true;
+		var previous = Range("PREV", 27520m, 28150m, Nt.AddDays(-1));
+		previous.IsComplete = true;
+
+		return new SessionSnapshot
+		{
+			Phase = SessionPhase.Overnight,
+			RthDate = new DateOnly(2026, 3, 12),
+			NewYorkTime = new DateTime(2026, 3, 12, 8, 0, 0),
+			LastClose = 28150m,
+			SessionsValid = true,
+			Overnight = overnight,
+			PreviousRth = previous,
+			PreviousClose = 28126m
+		};
+	}
+
+	private static decimal ParseDecimal(JsonElement element) =>
+		decimal.Parse(element.GetString()!, System.Globalization.CultureInfo.InvariantCulture);
+
+	private static string[] Keys(JsonElement element) =>
+		element.EnumerateObject().Select(property => property.Name).ToArray();
+}

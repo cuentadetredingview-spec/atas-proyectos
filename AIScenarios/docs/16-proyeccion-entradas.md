@@ -1,0 +1,120 @@
+# 16 — Proyección de entradas: zona de entrada, objetivo y stop
+
+**Fecha:** 2026-12-21
+**Rama:** `feat/ai-scenarios-fase2`.
+**Alcance:** corrige el enfoque de Fase 7 para que AI SCENARIOS sea un indicador
+que analiza el dashboard original y proyecta en el gráfico una **zona de entrada**,
+un **objetivo** y un **stop** de la hipótesis activa. El panel propio deja de ser
+la vista principal: queda opcional y apagado por defecto. No se tocó
+`SessionIntelligence/src`, `tests` ni `dist`.
+
+## 1. Qué se corrige
+
+El primer paso de Fase 7 había creado otro dashboard (`ShowDashboard = true`,
+ocho bloques) y dibujaba flechas hacia todas las proyecciones activas del Core.
+Eso repetía el panel de Session Intelligence. La vista principal pasa a ser el
+gráfico:
+
+- `ShowDashboard` queda **apagado por defecto** (`false`). El panel se conserva
+  solo como opción para quien lo active.
+- `ProjectionOverlay` (flechas a cada proyección) se sustituye por `SetupOverlay`,
+  que dibuja la zona de entrada, la línea de objetivo y la línea de stop del
+  setup principal.
+- `EntryProjector` (Fase 5, nivel A) calcula la proyección a partir de lo que ya
+  decidió el motor de reglas: `SessionSnapshot`, proyecciones del Core,
+  `ScenarioEngine` y `MarketReading` (niveles observados con su regla).
+
+## 2. Cálculo de la proyección (`src/Entries/EntryProjector.cs`)
+
+Solo se proyectan escenarios en estado activo (`WAITING CONFIRMATION`,
+`CONFIRMED` o `ENTRY ACTIVE`) y con dirección `LONG` o `SHORT`. Las vistas
+previas antes de RTH (`DETECTED`) y los escenarios terminales (`COMPLETED`,
+`DISCARDED`, `UNDETERMINED`, `INVALIDATED`) no reciben entrada, objetivo ni stop.
+
+| Campo | Cálculo | Fuente |
+|---|---|---|
+| **Zona de entrada** | Último cierre ± `EntryZoneTicks` ticks (por defecto 4 ticks = 1 punto en NQ/MNQ). `EntryZoneLow = cierre − ancho`, `EntryZoneHigh = cierre + ancho`. | `SessionSnapshot.LastClose` + `EntryZoneTicks` (PROVISIONAL, configurable 0–20) |
+| **Entrada** | Punto medio de la zona: el último cierre. | `SessionSnapshot.LastClose` |
+| **Objetivo** | Primer `ScenarioTarget` no alcanzado del escenario, o `LevelPrice` si no hay lista. Debe estar más allá de la zona en la dirección del escenario. | `ProjectionEngine` del Core / `ScenarioEngine` |
+| **Stop** | Nivel observado más cercano de `MarketReading.Levels` al otro lado de la zona: en LONG el nivel más alto por debajo de `EntryZoneLow`; en SHORT el más bajo por encima de `EntryZoneHigh`. | `ContextInterpreter` (ONH/ONL, PH/PL, PC, OVN/VAH/VAL/POC, RTH-VAH/VAL/POC, IB/ORB, HG, P-*) |
+| **Riesgo / objetivo / R:R** | Distancias absolutas entrada↔stop y entrada↔objetivo; cociente calculado. No se modifica ningún precio para forzar un R:R. | Cálculo determinista |
+
+Si no hay ningún nivel observado en el lado del stop, no se proyecta nada
+(`SIN NIVEL ESTRUCTURAL PARA EL STOP`); no se inventa una distancia fija.
+
+**Setup principal para el gráfico:** se elige de forma determinista por estado
+(activo primero), alineación con el régimen de 30 minutos (`MarketRegime`),
+mayor R:R calculado, objetivo más cercano e id del escenario. Es una prioridad
+de presentación, no una recomendación de operar.
+
+**Nota obligatoria:** cada setup lleva `PROVISIONAL` y «No es una entrada
+confirmada». La confirmación de entrada (R-10) y la invalidación estructural
+(M-02) siguen `SIN REGLA`; el stop proyectado es un nivel observado de apoyo o
+resistencia, no una regla M-02 inventada.
+
+## 3. Dibujo en el gráfico (`src/Presentation/SetupOverlay.cs`)
+
+Dibuja el setup principal desde la última barra hacia la derecha, sin tapar el
+panel opcional si está visible:
+
+- **Zona de entrada:** banda rellena con borde sólido, verde en LONG y roja en
+  SHORT; etiqueta `ENTRADA PROYECTADA LONG/SHORT <low>–<high>`.
+- **Objetivo:** línea discontinua verde con etiqueta
+  `OBJETIVO <nivel> <precio> (<distancia>)`.
+- **Stop:** línea discontinua roja con etiqueta
+  `STOP <nivel> <precio> (<distancia>)`.
+- Áreas suaves de beneficio (entrada→objetivo) y riesgo (entrada→stop).
+- Las etiquetas se separan si coinciden en altura; las líneas no se mueven.
+
+Ajustes nuevos del grupo `Entradas`:
+
+| Ajuste | Por defecto | Nota |
+|---|---|---|
+| `Dibujar entrada, objetivo y stop en el gráfico` (`ShowSetupLayer`) | `true` | Capa principal |
+| `Media anchura de la zona de entrada (ticks, provisional)` (`EntryZoneTicks`) | `4` | 1 punto en NQ/MNQ; rango 0–20; PROVISIONAL |
+
+`ShowProjectionLayer` (flechas) desaparece. `ShowDashboard` pasa a `false` por
+defecto; si se activa, el bloque `ENTRADAS` muestra el setup principal o
+`WAIT / NO TRADE` cuando no hay ninguno.
+
+## 4. Contrato de eventos
+
+- `scenarios[]`: `entryZone` pasa de `null` a `{ "low": "...", "high": "..." }`,
+  `entry` y `stop` pasan a texto decimal invariante en escenarios activos con
+  proyección completa. En el resto siguen `null`. `invalidation` sigue `SIN REGLA`
+  con `level: null`.
+- `entries.levelA`: lista de zonas proyectadas (`PROJECTED`, `confirmed: false`)
+  con `scenarioId`, `direction`, `sourceRuleId`, `level`, `entryZone`, `entry`,
+  `target`, `stop`, `stopLevel`, `stopRuleId`, `riskPoints`, `rewardPoints`,
+  `rewardRisk`, `status`, `confirmed`, `source` y `note`.
+- `entries.levelB`: sigue `null` porque no hay setup confirmado.
+- `entries.noTradeReason`: se mantiene `WAIT / NO TRADE: sin setup confirmado`.
+- `traceability.fieldSources`: añade `entries.levelA`, `scenarios.entryZone`,
+  `scenarios.entry` y `scenarios.stop` con fuente `AIScenarios.Entries.EntryProjector`.
+
+## 5. Comprobaciones
+
+`EntryChecks.cs` añade 22 comprobaciones: zona de entrada por ticks, objetivo
+del Core, stop estructural más cercano con su nivel y regla, R:R calculado,
+alineación con el régimen, espejo SHORT, exclusión de escenarios terminales y
+vistas previas, opción `EntryZoneTicks` y su límite, ausencia de nivel de stop,
+contrato `entries.levelA` y campos de escenario, trazabilidad y determinismo.
+
+| Comprobación | Resultado |
+|---|---|
+| `dotnet build AIScenarios/AIScenarios.csproj -c Release` | Correcta, 0 avisos, 0 errores |
+| `dotnet build AIScenarios/tests/AIScenarios.Tests/AIScenarios.Tests.csproj -c Release` | Correcta, 0 avisos, 0 errores |
+| Arnés `AIScenarios.Tests` | `passed: 411, failed: 0` (389 anteriores + 22 nuevos) |
+| `git diff -- SessionIntelligence/src SessionIntelligence/tests SessionIntelligence/dist` | vacío |
+
+## 6. Límites
+
+- No se probó visualmente en ATAS en esta máquina: el dibujo de la zona, las
+  líneas y las etiquetas hay que verlo en un gráfico real.
+- R-10 (confirmación de entrada) y M-02 (invalidación estructural) siguen sin
+  regla; por eso no hay setups confirmados (`levelB` nulo) ni estados `CONFIRMED`
+  o `ENTRY ACTIVE`.
+- El stop proyectado es un nivel observado, no una regla de invalidación del
+  curso. Si el material define M-02, se sustituirá por esa regla.
+- La zona de entrada y los ticks son un parámetro PROVISIONAL de AI SCENARIOS
+  pendiente de calibrar con datos reales (Issue #1).

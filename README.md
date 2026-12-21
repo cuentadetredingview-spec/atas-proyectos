@@ -14,7 +14,7 @@ El informe de la última revisión local está en [`VERIFICACION.md`](VERIFICACI
 |---|---|---|
 | raíz | **Deep Trades** (order flow) | listo |
 | [`SessionIntelligence/`](SessionIntelligence/README.md) | **Session Intelligence** (sesiones, rangos y contexto para NQ / MNQ) | V3 |
-| [`AIScenarios/`](AIScenarios/README.md) | **AI SCENARIOS** (contexto, escenarios operativos y proyección de oportunidades; usa Session Intelligence sin modificarlo) | Fase 2: Hitos 1–4 (base, datos, volcado canónico, paridad contra el DLL original y contrato de eventos) |
+| [`AIScenarios/`](AIScenarios/README.md) | **AI SCENARIOS** (analiza Session Intelligence y proyecta entrada, objetivo y stop en el gráfico; usa el Core sin modificarlo) | Fases 2–4 hechas y Fase 5 parcial: entrada proyectada en el gráfico, panel opcional apagado por defecto |
 
 ## Canal del equipo
 

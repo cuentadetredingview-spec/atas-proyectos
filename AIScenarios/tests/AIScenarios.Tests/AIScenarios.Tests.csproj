@@ -36,6 +36,7 @@
     <Compile Include="..\..\src\Presentation\PanelModel.cs" Link="Presentation\PanelModel.cs" />
     <!-- Fase 3: deterministic context reading and scenario engine (ATAS-free). -->
     <Compile Include="..\..\src\Context\*.cs" LinkBase="Context" />
+    <Compile Include="..\..\src\Entries\*.cs" LinkBase="Entries" />
     <Compile Include="..\..\src\Scenarios\*.cs" LinkBase="Scenarios" />
     <!-- Fase 3: informative rules of docs/05 §2.3 and §2.5 (ATAS-free). -->
     <Compile Include="..\..\src\Method\*.cs" LinkBase="Method" />

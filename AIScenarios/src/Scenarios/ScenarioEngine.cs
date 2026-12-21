@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using AIScenarios.Context;
+using AIScenarios.Entries;
 using AIScenarios.Market;
 using AIScenarios.Method;
 using SessionIntelligence.Core;
@@ -41,7 +42,8 @@ public static class ScenarioEngine
 		OvnInventoryInput? ovnInput = null,
 		OvnClassificationOptions? ovnOptions = null,
 		decimal tickSize = 0.25m,
-		MethodReading? method = null)
+		MethodReading? method = null,
+		EntryOptions? entryOptions = null)
 	{
 		ArgumentNullException.ThrowIfNull(snapshot);
 		ArgumentNullException.ThrowIfNull(spec);
@@ -50,7 +52,7 @@ public static class ScenarioEngine
 		var targets = BuildTargets(snapshot, tickSize);
 		var projections = ProjectionEngine.Build(snapshot, targets, spec);
 
-		return Build(snapshot, spec, reading, targets, projections, method);
+		return Build(snapshot, spec, reading, targets, projections, method, tickSize, entryOptions);
 	}
 
 	/// <summary>Builds the scenarios from outputs already computed by the Core.</summary>
@@ -60,7 +62,9 @@ public static class ScenarioEngine
 		MarketReading reading,
 		IReadOnlyList<TargetLevel> targets,
 		IReadOnlyList<Projection> projections,
-		MethodReading? method = null)
+		MethodReading? method = null,
+		decimal tickSize = 0.25m,
+		EntryOptions? entryOptions = null)
 	{
 		ArgumentNullException.ThrowIfNull(snapshot);
 		ArgumentNullException.ThrowIfNull(spec);
@@ -114,7 +118,9 @@ public static class ScenarioEngine
 				};
 			}
 
-			return Compose(reading, methodReading, scenarios, string.Empty);
+			var previewPlan = EntryProjector.Build(snapshot, scenarios, reading, tickSize, entryOptions);
+
+			return Compose(reading, methodReading, scenarios, string.Empty, previewPlan);
 		}
 
 		foreach (var projection in projections)
@@ -132,7 +138,9 @@ public static class ScenarioEngine
 			};
 		}
 
-		return Compose(reading, methodReading, scenarios, string.Empty);
+		var entryPlan = EntryProjector.Build(snapshot, scenarios, reading, tickSize, entryOptions);
+
+		return Compose(reading, methodReading, scenarios, string.Empty, entryPlan);
 	}
 
 	/// <summary>Targets used by the Core projection engine, same order as the panel.</summary>
@@ -526,7 +534,8 @@ public static class ScenarioEngine
 		MarketReading reading,
 		MethodReading method,
 		List<Scenario> scenarios,
-		string waitReason)
+		string waitReason,
+		EntryPlan entryPlan)
 	{
 		var ruleIds = new List<string>();
 
@@ -544,6 +553,7 @@ public static class ScenarioEngine
 			Reading = reading,
 			Method = method,
 			Scenarios = scenarios,
+			EntryPlan = entryPlan,
 			WaitReason = waitReason,
 			RuleIds = ruleIds
 		};
@@ -557,6 +567,7 @@ public static class ScenarioEngine
 			Reading = reading,
 			Method = method,
 			Scenarios = scenarios,
+			EntryPlan = entryPlan,
 			WaitReason = waitReason,
 			Summary = summary,
 			RuleIds = ruleIds

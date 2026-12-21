@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using AIScenarios.Context;
+using AIScenarios.Entries;
 using AIScenarios.Events;
 using AIScenarios.Market;
 using AIScenarios.Scenarios;
@@ -170,7 +171,7 @@ internal static class EventContractChecks
 			context.GetProperty("phase").GetString() == "TREND_DOWN"
 			&& context.GetProperty("opening").GetProperty("type").GetString() == "UNKNOWN"
 			&& context.GetProperty("opening").GetProperty("location").GetString() == "INSIDE_PREV"
-			&& root.GetProperty("entries").GetProperty("levelA").GetArrayLength() == 0
+			&& root.GetProperty("entries").GetProperty("levelA").ValueKind == JsonValueKind.Array
 			&& root.GetProperty("entries").GetProperty("levelB").ValueKind == JsonValueKind.Null
 			&& root.GetProperty("entries").GetProperty("noTradeReason").GetString()
 				== "WAIT / NO TRADE: sin setup confirmado");
@@ -205,14 +206,26 @@ internal static class EventContractChecks
 			&& firstScenario.GetProperty("traceability").GetProperty("source").GetString() == ScenarioContractJson.Source
 			&& firstScenario.GetProperty("traceability").GetProperty("ruleIds").GetArrayLength() >= 4);
 
-		Program.Check("event contract: scenario probability keeps its reference text and entry fields stay null",
+		Program.Check("event contract: scenario probability keeps its reference and active scenarios carry projected entry fields",
 			scenarios.EnumerateArray().All(item =>
-				item.GetProperty("entryZone").ValueKind == JsonValueKind.Null
-				&& item.GetProperty("entry").ValueKind == JsonValueKind.Null
-				&& item.GetProperty("stop").ValueKind == JsonValueKind.Null
-				&& item.GetProperty("state").GetString() is not ("CONFIRMED" or "ENTRY ACTIVE")
-				&& (item.GetProperty("probability").GetProperty("text").ValueKind == JsonValueKind.Null
-					|| item.GetProperty("probability").GetProperty("isReference").GetBoolean()))
+			{
+				var state = item.GetProperty("state").GetString();
+				var zone = item.GetProperty("entryZone");
+				var projected = state == "WAITING CONFIRMATION";
+				var fieldsOk = projected
+					? zone.ValueKind == JsonValueKind.Object
+						&& Keys(zone).SequenceEqual(new[] { "low", "high" })
+						&& item.GetProperty("entry").ValueKind == JsonValueKind.String
+						&& item.GetProperty("stop").ValueKind == JsonValueKind.String
+					: zone.ValueKind == JsonValueKind.Null
+						&& item.GetProperty("entry").ValueKind == JsonValueKind.Null
+						&& item.GetProperty("stop").ValueKind == JsonValueKind.Null;
+
+				return fieldsOk
+					&& state is not ("CONFIRMED" or "ENTRY ACTIVE")
+					&& (item.GetProperty("probability").GetProperty("text").ValueKind == JsonValueKind.Null
+						|| item.GetProperty("probability").GetProperty("isReference").GetBoolean());
+			})
 			&& !json.Contains("probabilidad de ganar", StringComparison.OrdinalIgnoreCase));
 
 		// With overnight open/close the classifier gives a real code, never a guess.
@@ -415,7 +428,9 @@ internal static class EventContractChecks
 			&& sources.GetProperty("probabilities").GetString() == "SessionIntelligence.Core.ProbabilityEngine.Build"
 			&& sources.GetProperty("orderFlowMetrics").GetString() == "AIScenarios.Market.OrderFlowBar"
 			&& sources.GetProperty("context.overnight.inventory").GetString() == OvnInventoryClassifier.Source
-			&& sources.GetProperty("scenarios").GetString() == ScenarioContractJson.Source);
+			&& sources.GetProperty("scenarios").GetString() == ScenarioContractJson.Source
+			&& sources.GetProperty("entries.levelA").GetString() == EntryProjector.Source
+			&& sources.GetProperty("scenarios.stop").GetString() == EntryProjector.Source);
 	}
 
 	// ------------------------------------------------------------- reasoning

@@ -65,6 +65,10 @@ internal static class Program
 		MethodChecks.Run();
 
 		Console.WriteLine();
+		Console.WriteLine("== Entradas proyectadas: zona de entrada, objetivo y stop ==");
+		EntryChecks.Run();
+
+		Console.WriteLine();
 		Console.WriteLine($"passed: {_passed}, failed: {_failed}");
 
 		return _failed == 0 ? 0 : 1;

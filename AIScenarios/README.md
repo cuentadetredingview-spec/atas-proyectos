@@ -12,9 +12,9 @@ modifica, no lo sustituye y no lo recompila desde aquí.
 | Fase 2 | Data integration: puente de datos verificado contra el indicador original | **Hitos 1 a 4 hechos** (proyecto, Core enlazado, spec, arnés de paridad, capa de datos, modo diagnóstico, volcado canónico, paridad contra el DLL original y contrato de eventos; ver `docs/07` a `docs/12`) |
 | Fase 3 | Context engine determinista (lectura de contexto y clasificador OVN) | **hecho** (ver `docs/14`) |
 | Fase 4 | Scenario engine: familias, estados, invalidaciones | **parcial** (familias de proyección estadística; el resto queda `SIN REGLA`, ver `docs/14`) |
-| Fase 5 | Entry projection: zonas (nivel A) y setups completos (nivel B) | pendiente |
+| Fase 5 | Entry projection: zonas (nivel A) y setups completos (nivel B) | **parcial** (zonas proyectadas en el gráfico; setups completos pendientes de R-10/M-02, ver `docs/16`) |
 | Fase 6 | AI reasoning engine con trazabilidad | pendiente |
-| Fase 7 | Visualización: dashboard y capas del gráfico | **en curso** (panel de contexto dibujado en el gráfico; faltan capas y dashboard propio) |
+| Fase 7 | Visualización: gráfico y panel opcional | **en curso** (gráfico primero: entrada, objetivo y stop proyectados; panel opcional apagado por defecto) |
 | Fase 8 | Testing y validación | pendiente |
 
 **Hitos 1 a 4 de Fase 2 hechos:** existen `AIScenarios.csproj`,
@@ -38,15 +38,16 @@ El 2026-12-19 se probó en ATAS con el gráfico real `ecenariosmnq` (MNQ 1m,
 JSON canónico de `ParitySnapshotWriter` (`ParityDumpEnabled` / `ParityDumpPath`),
 y se probó en el mismo gráfico. Resultado en
 [`docs/08-hito2-diagnostico-atas.md`](docs/08-hito2-diagnostico-atas.md).
-**Fase 7 (primer paso):** el indicador dibuja un panel propio `AI SCENARIOS`
-con el estado del mercado, rangos, contexto, probabilidades, objetivos y
-proyecciones (`src/Presentation/PanelModel.cs` y `DashboardRenderer.cs`). El
-primer bloque, `PROYECCIÓN ACTUAL`, lista las proyecciones activas o explica por
-qué aún no hay (RTH sin abrir, con vista previa de P-14/P-18) y muestra
-`ENTRADAS: WAIT / NO TRADE`. Las proyecciones activas también se dibujan como
-flechas en el gráfico (`ProjectionOverlay`, ajuste `ShowProjectionLayer`). Se
-puede apagar el panel (`ShowDashboard`), mover de esquina y filtrar por bloques.
-Ver [`docs/13-fase7-panel.md`](docs/13-fase7-panel.md).
+**Fase 7 (enfoque corregido, gráfico primero):** AI SCENARIOS analiza el
+resultado del Core y proyecta en el gráfico la **zona de entrada, el objetivo y el
+stop** del setup activo principal (`src/Entries/EntryProjector.cs` y
+`src/Presentation/SetupOverlay.cs`). El panel propio `AI SCENARIOS` queda
+opcional y **apagado por defecto** (`ShowDashboard = false`); si se activa,
+muestra estado, rangos, contexto, probabilidades, objetivos, proyecciones,
+escenarios y el bloque `ENTRADAS` con el setup proyectado o `WAIT / NO TRADE`.
+Las flechas anteriores (`ProjectionOverlay`, `ShowProjectionLayer`) se
+sustituyen por la capa de entrada, objetivo y stop (`ShowSetupLayer`), con
+`EntryZoneTicks` provisional. Ver [`docs/16-proyeccion-entradas.md`](docs/16-proyeccion-entradas.md).
 
 **Fase 3 (hecha):** `OvnInventoryClassifier` aplica el criterio combinado de
 inventario OVN con tolerancias provisionales; `ContextInterpreter` construye
@@ -67,8 +68,11 @@ condiciones informativas de cada escenario; nunca confirman ni cambian un estado
 Los parámetros están en el grupo `Método (informativo)` y son PROVISIONAL. Ver
 [`docs/15-fase3-reglas-informativas.md`](docs/15-fase3-reglas-informativas.md).
 
-Siguen pendientes las entradas (Fase 5), el motor de IA (Fase 6) y las familias
-de escenario sin regla escrita.
+La proyección de entrada (nivel A) ya está hecha: zona alrededor del último
+cierre, objetivo del Core y stop en el nivel observado más cercano en contra,
+marcados `PROVISIONAL` y sin confirmar (R-10/M-02 siguen `SIN REGLA`). Siguen
+pendientes los setups confirmados (nivel B), el motor de IA (Fase 6) y las
+familias de escenario sin regla escrita.
 `SessionIntelligence/src`, `tests` y `dist` siguen sin cambios.
 
 ## Compilar y probar
@@ -101,6 +105,7 @@ Aplicaciones, ejecutar el DLL: `dotnet AIScenarios/tests/AIScenarios.Tests/bin/R
 - [`docs/13-fase7-panel.md`](docs/13-fase7-panel.md) — Fase 7: panel propio `AI SCENARIOS`, bloque `PROYECCIÓN ACTUAL`, scroll y flechas de proyección.
 - [`docs/14-fase3-contexto-escenarios.md`](docs/14-fase3-contexto-escenarios.md) — Fase 3: clasificador OVN, lectura de contexto determinista y motor de escenarios de proyección.
 - [`docs/15-fase3-reglas-informativas.md`](docs/15-fase3-reglas-informativas.md) — Fase 3: reglas informativas de docs/05 (exceso, Poor/Weak High/Low y regla del 50 % intravela).
+- [`docs/16-proyeccion-entradas.md`](docs/16-proyeccion-entradas.md) — proyección de entradas en el gráfico: zona de entrada, objetivo y stop; panel opcional apagado por defecto.
 
 ## Reglas que no se rompen
 

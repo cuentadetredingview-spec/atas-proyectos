@@ -7,8 +7,8 @@ namespace AIScenarios.Events;
 /// <summary>
 /// Canonical JSON of one scenario inside the read-only event contract. Key
 /// order is fixed and decimals are exact invariant text, like the rest of the
-/// contract. No entry is calculated here: entryZone, entry and stop stay null
-/// until Fase 5 has rules.
+/// contract. entryZone, entry and stop carry the projected setup of an active
+/// scenario (EntryProjector); they stay null when no complete projection exists.
 /// </summary>
 public static class ScenarioContractJson
 {
@@ -66,9 +66,28 @@ public static class ScenarioContractJson
 			WriteConditions(writer, "confirmations", scenario.Confirmations);
 			WriteConditions(writer, "informativeConditions", scenario.InformativeConditions);
 
-			writer.WriteNull("entryZone");
-			writer.WriteNull("entry");
-			writer.WriteNull("stop");
+			if (scenario.EntryZoneLow is { } entryLow && scenario.EntryZoneHigh is { } entryHigh)
+			{
+				writer.WritePropertyName("entryZone");
+				writer.WriteStartObject();
+				writer.WriteString("low", Price(entryLow));
+				writer.WriteString("high", Price(entryHigh));
+				writer.WriteEndObject();
+			}
+			else
+			{
+				writer.WriteNull("entryZone");
+			}
+
+			if (scenario.Entry is { } entry)
+				writer.WriteString("entry", Price(entry));
+			else
+				writer.WriteNull("entry");
+
+			if (scenario.Stop is { } stop)
+				writer.WriteString("stop", Price(stop));
+			else
+				writer.WriteNull("stop");
 
 			writer.WritePropertyName("targets");
 			writer.WriteStartArray();

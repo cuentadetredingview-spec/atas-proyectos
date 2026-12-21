@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using AIScenarios.Context;
 using AIScenarios.Diagnostics;
+using AIScenarios.Entries;
 using AIScenarios.Market;
 using AIScenarios.Method;
 using AIScenarios.Presentation;
@@ -19,8 +20,9 @@ namespace AIScenarios;
 /// report. With DebugMode on, it writes one diagnostic line per bar. With
 /// ParityDumpEnabled on, it writes the canonical parity JSON of the last bar.
 /// Fase 3: builds the deterministic context reading and scenarios from the Core.
-/// Fase 7: draws its own panel and, when the Core has active projections, one
-/// arrow per projection on the chart. No AI calls and no order execution.
+/// Fase 7 chart-first: projects entry zone, target and stop of the primary
+/// active setup directly on the chart. The old panel is opt-in and off by
+/// default. No AI calls and no order execution.
 /// </summary>
 [DisplayName("AI SCENARIOS")]
 [Category(IndicatorCategories.ClustersProfilesLevels)]
@@ -29,7 +31,7 @@ public class AIScenariosIndicator : Indicator
 {
 	private readonly AtasCandleReader _reader;
 	private readonly DashboardRenderer _panel = new();
-	private readonly ProjectionOverlay _projectionLayer = new();
+	private readonly SetupOverlay _setupLayer = new();
 
 	private SessionEngine? _engine;
 	private RthCandleTracker? _methodTracker;
@@ -45,7 +47,7 @@ public class AIScenariosIndicator : Indicator
 	private SessionSnapshot? _renderedSnapshot;
 	private SessionSpec? _renderedSpec;
 	private List<DashboardSection> _panelSections = new();
-	private List<Projection> _panelProjections = new();
+	private EntryPlan _entryPlan = new();
 
 	public AIScenariosIndicator()
 	{
@@ -104,10 +106,18 @@ public class AIScenariosIndicator : Indicator
 	[Display(Name = "Regla del 50 %: velas seguidas (2-3, provisional)", GroupName = "Método (informativo)", Order = 70)]
 	public int ReturnsHalfRun { get; set; } = MethodOptions.DefaultReturnsHalfRun;
 
+	// --------------------------------------------------------------- entradas
+
+	[Display(Name = "Dibujar entrada, objetivo y stop en el gráfico", GroupName = "Entradas", Order = 10)]
+	public bool ShowSetupLayer { get; set; } = true;
+
+	[Display(Name = "Media anchura de la zona de entrada (ticks, provisional)", GroupName = "Entradas", Order = 20)]
+	public int EntryZoneTicks { get; set; } = AIScenariosSpec.EntryZoneTicks;
+
 	// ------------------------------------------------------------------ panel
 
-	[Display(Name = "Mostrar panel", GroupName = "Panel", Order = 10)]
-	public bool ShowDashboard { get; set; } = true;
+	[Display(Name = "Mostrar panel (opcional; apagado por defecto)", GroupName = "Panel", Order = 10)]
+	public bool ShowDashboard { get; set; }
 
 	[Display(Name = "Esquina del panel", GroupName = "Panel", Order = 20)]
 	public DashboardCorner DashboardCorner { get; set; } = DashboardCorner.TopRight;
@@ -135,9 +145,6 @@ public class AIScenariosIndicator : Indicator
 
 	[Display(Name = "Mostrar bloque escenarios", GroupName = "Panel", Order = 95)]
 	public bool ShowScenariosBlock { get; set; } = true;
-
-	[Display(Name = "Dibujar flechas de proyección en el gráfico", GroupName = "Panel", Order = 100)]
-	public bool ShowProjectionLayer { get; set; } = true;
 
 	// -------------------------------------------------------------- diagnóstico
 
@@ -176,7 +183,7 @@ public class AIScenariosIndicator : Indicator
 		_renderedSnapshot = null;
 		_renderedSpec = null;
 		_panelSections = new List<DashboardSection>();
-		_panelProjections = new List<Projection>();
+		_entryPlan = new EntryPlan();
 		_panel.ResetScroll();
 	}
 
@@ -237,10 +244,11 @@ public class AIScenariosIndicator : Indicator
 					_quality,
 					_ovnInput,
 					BuildOvnOptions(),
-					method);
+					method,
+					BuildEntryOptions());
 
 				_panelSections = content.Sections;
-				_panelProjections = content.Projections;
+				_entryPlan = content.EntryPlan;
 				_renderedSnapshot = _snapshot;
 				_renderedSpec = _spec;
 			}
@@ -250,16 +258,12 @@ public class AIScenariosIndicator : Indicator
 			_panelSections = PanelModel.WaitingSections(instrument);
 		}
 
-		// Arrows first: the panel is drawn after them and stays on top.
-		if (ShowProjectionLayer && _panelProjections.Count > 0 && _snapshot.LastClose > 0m)
+		// Setup projection first: the optional panel is drawn after it on top.
+		if (ShowSetupLayer && _entryPlan.Primary is not null && _snapshot.LastClose > 0m)
 		{
-			_projectionLayer.Render(
-				context,
-				ChartInfo,
-				_panelProjections,
-				_snapshot.LastBarIndex,
-				_snapshot.LastClose,
-				_panel.LastPanelBounds);
+			var avoid = ShowDashboard ? _panel.LastPanelBounds : System.Drawing.Rectangle.Empty;
+
+			_setupLayer.Render(context, ChartInfo, _entryPlan.Primary, _snapshot.LastBarIndex, avoid);
 		}
 
 		if (!ShowDashboard || _panelSections.Count == 0)
@@ -424,6 +428,11 @@ public class AIScenariosIndicator : Indicator
 		OpenCloseTolerancePoints = OvnOpenCloseTolerancePoints,
 		CloseExtremeTolerancePoints = OvnCloseExtremeTolerancePoints,
 		PocMidTolerancePoints = OvnPocMidTolerancePoints
+	};
+
+	private EntryOptions BuildEntryOptions() => new()
+	{
+		EntryZoneTicks = EntryZoneTicks
 	};
 
 	private MethodOptions BuildMethodOptions() => new()

@@ -1,5 +1,6 @@
 using System.Globalization;
 using AIScenarios.Context;
+using AIScenarios.Entries;
 using AIScenarios.Market;
 using AIScenarios.Method;
 using AIScenarios.Scenarios;
@@ -49,6 +50,7 @@ public static class PanelModel
 		public MarketReading Reading { get; set; } = new();
 		public MethodReading Method { get; set; } = MethodReading.Empty;
 		public ScenarioReport ScenarioReport { get; set; } = new();
+		public EntryPlan EntryPlan { get; set; } = new();
 	}
 
 	/// <summary>
@@ -76,7 +78,8 @@ public static class PanelModel
 		DataQualityReport? quality = null,
 		OvnInventoryInput? ovnInput = null,
 		OvnClassificationOptions? ovnOptions = null,
-		MethodReading? method = null)
+		MethodReading? method = null,
+		EntryOptions? entryOptions = null)
 	{
 		ArgumentNullException.ThrowIfNull(snapshot);
 		ArgumentNullException.ThrowIfNull(spec);
@@ -111,16 +114,18 @@ public static class PanelModel
 		// Fase 3: deterministic reading and scenarios from the same Core outputs.
 		var reading = ContextInterpreter.Interpret(snapshot, spec, quality, ovnInput, ovnOptions);
 		var methodReading = method ?? MethodReading.Empty;
-		var scenarioReport = ScenarioEngine.Build(snapshot, spec, reading, targets, projections, methodReading);
+		var scenarioReport = ScenarioEngine.Build(
+			snapshot, spec, reading, targets, projections, methodReading, tickSize, entryOptions);
 
 		content.Reading = reading;
 		content.Method = methodReading;
 		content.ScenarioReport = scenarioReport;
+		content.EntryPlan = scenarioReport.EntryPlan;
 
 		// The projection overview always goes first: it is the short answer to
 		// "what is the system projecting right now, and if nothing, why?".
 		if (chosen.ShowProjections)
-			content.Sections.Add(BuildProjectionOverview(snapshot, projections));
+			content.Sections.Add(BuildProjectionOverview(snapshot, projections, scenarioReport.EntryPlan));
 
 		// Fase 3 scenarios go next: direction, level, state, conditions and why.
 		if (chosen.ShowScenarios)
@@ -371,7 +376,8 @@ public static class PanelModel
 	/// </summary>
 	private static DashboardSection BuildProjectionOverview(
 		SessionSnapshot snapshot,
-		IReadOnlyList<Projection> projections)
+		IReadOnlyList<Projection> projections,
+		EntryPlan entryPlan)
 	{
 		var section = new DashboardSection("PROYECCIÓN ACTUAL");
 		var rthStarted = snapshot.RthOpen is not null && snapshot.Rth.IsFormed;
@@ -386,7 +392,7 @@ public static class PanelModel
 				note: "Se activan al abrir RTH (09:30 NY).");
 
 			AddOpeningPreview(section, snapshot);
-			AddEntriesRow(section, snapshot, "Sin sesión RTH no hay entrada posible.");
+			AddEntriesRow(section, entryPlan, "Sin sesión RTH no hay entrada posible.");
 
 			return section;
 		}
@@ -409,7 +415,7 @@ public static class PanelModel
 				DashboardTone.Muted,
 				note: "Los eventos del catálogo aún no activan una proyección.");
 
-			AddEntriesRow(section, snapshot, "Sin proyección activa no hay entrada posible.");
+			AddEntriesRow(section, entryPlan, "Sin proyección activa no hay entrada posible.");
 
 			return section;
 		}
@@ -438,7 +444,7 @@ public static class PanelModel
 				badgeTone: tone);
 		}
 
-		AddEntriesRow(section, snapshot, "Sin setup confirmado: el motor de entradas (Fase 5) aún no existe.");
+		AddEntriesRow(section, entryPlan, "Proyección de entrada, objetivo y stop; R-10 y M-02 siguen sin regla.");
 
 		return section;
 	}
@@ -471,16 +477,41 @@ public static class PanelModel
 		}
 	}
 
-	private static void AddEntriesRow(DashboardSection section, SessionSnapshot snapshot, string note)
+	private static void AddEntriesRow(DashboardSection section, EntryPlan entryPlan, string note)
 	{
+		var setup = entryPlan.Primary;
+
+		if (setup is null || !setup.IsComplete)
+		{
+			section.Add(
+				"ENTRADAS",
+				"WAIT / NO TRADE",
+				string.Empty,
+				DashboardTone.Muted,
+				badgeText: "SIN REGLA",
+				badgeTone: DashboardTone.Muted,
+				note: note);
+
+			return;
+		}
+
+		var tone = setup.IsLong ? DashboardTone.Bull : DashboardTone.Bear;
+		var risk = setup.RewardRisk is { } ratio
+			? " · R:R " + ratio.ToString("0.##", CultureInfo.InvariantCulture)
+			: string.Empty;
+
 		section.Add(
 			"ENTRADAS",
-			"WAIT / NO TRADE",
-			string.Empty,
-			DashboardTone.Muted,
-			badgeText: "SIN REGLA",
-			badgeTone: DashboardTone.Muted,
-			note: note);
+			string.Create(
+				CultureInfo.InvariantCulture,
+				$"{setup.DirectionCode} {setup.EntryZoneLow:0.##}–{setup.EntryZoneHigh:0.##}"),
+			string.Create(CultureInfo.InvariantCulture, $"OBJ {setup.Target:0.##}"),
+			tone,
+			badgeText: "SIN CONFIRMAR",
+			badgeTone: DashboardTone.Warn,
+			note: string.Create(
+				CultureInfo.InvariantCulture,
+				$"STOP {setup.Stop:0.##} ({setup.StopLevelName}){risk} · PROVISIONAL · R-10/M-02 SIN REGLA"));
 	}
 
 	private static DashboardSection BuildProbabilitiesWaiting(SessionSnapshot snapshot)
