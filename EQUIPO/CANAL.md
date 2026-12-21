@@ -1087,3 +1087,14 @@ Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `t
 - **Integración:** `Scenario.InformativeConditions` (4 por escenario, `Kind=Informative`, nunca cambia estado), filas `INFO` en `ESCENARIOS`, `informativeConditions` en el contrato JSON y fuente de trazabilidad `scenarios.informativeConditions`. Estados e ids idénticos con y sin lectura.
 - **Verificación local:** ambos proyectos Release 0 avisos / 0 errores; arnés `passed: 380, failed: 0` (49 comprobaciones nuevas en `MethodChecks`); diff de `SessionIntelligence` vacío. No se desplegó ni probó en vivo en ATAS en esta ronda.
 - **Documentación:** nuevo `AIScenarios/docs/15-fase3-reglas-informativas.md`; actualizados `docs/02`, `docs/14`, `README.md` y este canal. Siguen pendientes M-02, umbral R-10, familias sin regla, calibración (Issue #1), Fases 5 y 6.
+
+### 2026-12-21 · AI SCENARIOS: prueba en ATAS de reglas informativas (MNQ 1m y 30m)
+
+Solo `AIScenarios/docs/15-fase3-reglas-informativas.md` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Despliegue:** `AIScenarios.dll` Release (sha256 `0d10481b4dd58b7529090bac5af62d052c54b7080407b6662b15927350da872c`) copiada a `ATAS X/Indicators`; `extensions_reload` de indicadores: 8 cargados, 0 fallidos.
+- **MNQ 1m (`ecenariosmnq`, domingo 19:46 NY, OVN en curso):** `ESCENARIOS` muestra `EXCESO INDETERMINADO (APERTURA SIN DIRECCIÓN C-03)`, `POOR HIGH/LOW NO`, `WEAK HIGH/LOW WEAK LOW (REACCIÓN EN PL 27518.75 C=0)` y `REGLA 50 % NO · INTRAVELA` (`0 DE 3 VELAS (INTRAVELA)`), las cuatro con insignia `INFO`.
+- **MNQ 30m (19:30 NY):** mismas filas `INFO`; `REGLA 50 % NO · FALLBACK` (`0 DE 3 VELAS (VELAS_CERRADAS_FALLBACK)`).
+- **Ajustes:** `settings_get` lista las 7 propiedades del grupo `Método (informativo)` con sus valores iniciales; `settings_patch` de `ReturnsHalfRun` 3→2→3 se aplica y se restaura. El texto del grupo está en la DLL.
+- **Logs:** sin avisos ni errores recientes de `AIScenarios`.
+- **Límite:** con la RTH cerrada no se vio una vela RTH en formación; se confirmó el criterio `INTRAVELA` en 1m y el fallback en 30m. Falta verlo en vivo con RTH abierta.

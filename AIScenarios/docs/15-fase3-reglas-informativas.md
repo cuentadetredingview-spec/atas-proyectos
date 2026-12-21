@@ -182,12 +182,33 @@ Comprobaciones nuevas de `MethodChecks` (49):
   ausencia de lenguaje de probabilidad de ganar.
 - **Determinismo (1):** mismos datos → mismas lecturas y notas.
 
-## 6. Verificación en ATAS
+## 6. Verificación en ATAS (2026-12-20, 19:46–19:49 NY)
 
-En esta ronda no se desplegó ni se comprobó en vivo en ATAS: la verificación es la
-compilación Release y el arnés de consola. Queda pendiente ver el bloque `ESCENARIOS`
-con las filas `INFO` y el grupo `Método (informativo)` en un gráfico real, sobre todo
-con barras de 1m para confirmar la lectura intravela y con 30m para el fallback.
+- `AIScenarios.dll` (Release, sha256
+  `0d10481b4dd58b7529090bac5af62d052c54b7080407b6662b15927350da872c`) copiada a
+  `C:\Users\isaia\AppData\Roaming\ATAS X\Indicators\`.
+- `extensions_reload` (`indicators`): 8 cargados, 0 omitidos, 0 bloqueados,
+  0 fallidos. `AIScenarios` cargado como versión `0.1.0.0`.
+- Gráfico `ecenariosmnq` (pestaña `tab-6`, MNQ demo, 5 días cargados), domingo
+  19:46–19:49 NY, OVN en curso y RTH cerrada.
+- **MNQ 1m:** bloque `ESCENARIOS` con las cuatro filas `INFO`: `EXCESO`
+  `INDETERMINADO` (`APERTURA SIN DIRECCIÓN (C-03)`), `POOR HIGH/LOW` `NO`,
+  `WEAK HIGH/LOW` `WEAK LOW` (reacción en `PL 27518.75`, `C= 0`) y `REGLA 50 %`
+  `NO` con extra `INTRAVELA` y nota `SIN REGLA 50 %: 0 DE 3 VELAS (INTRAVELA)`.
+- **MNQ 30m:** mismas cuatro filas `INFO`; `REGLA 50 %` `NO` con extra `FALLBACK`
+  y nota `SIN REGLA 50 %: 0 DE 3 VELAS (VELAS_CERRADAS_FALLBACK)`.
+- **Ajustes:** `settings_get` del indicador devuelve las 7 propiedades del grupo
+  (`ExcessMinTicks = 0`, `PoorToleranceTicks = 0`, `WeakTouchToleranceTicks = 0`,
+  `WeakStagnationDistancePoints = 2.0`, `WeakStagnationMinHours = 1`,
+  `WeakStagnationAttempts = 2`, `ReturnsHalfRun = 3`). El texto del grupo
+  `Método (informativo)` está presente en la DLL. Probar `ReturnsHalfRun` 3→2→3
+  con `settings_patch` devuelve 2 y luego 3 al leerlo: el ajuste se aplica y se
+  restaura.
+- **Logs:** sin avisos ni errores recientes de `AIScenarios`.
+- **Límite de la prueba en vivo:** al estar la RTH cerrada no se vio una vela RTH
+  en formación durante la sesión; se confirmó el criterio `INTRAVELA` en 1m y el
+  fallback `VELAS_CERRADAS_FALLBACK` en 30m. La vela formativa intravela con RTH
+  abierta está cubierta por `MethodChecks` y queda pendiente verla en vivo.
 
 ## 7. Límites y pendiente
 
