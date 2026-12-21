@@ -1151,3 +1151,16 @@ Solo `EQUIPO/TAREAS-AI-SCENARIOS.md` y `EQUIPO/CANAL.md`. No toqué `AIScenarios
 - **`EQUIPO/TAREAS-AI-SCENARIOS.md` (nuevo):** lista de trabajo ordenada para el compañero: acuerdo con el usuario (sin segunda tabla; proyectar zona de entrada, objetivo y stop/invalidación en el gráfico), estado del commit `fc85136`, verificación visual en ATAS, decisiones de reglas que faltan (M-02, R-10, zona en ticks, C-05, C-10, P-09, R-12/OVN, Order Flow), Nivel B, alinear niveles 68 % vs 70 %, Fase 6, Fase 8, limpieza del panel opcional y comandos.
 - **Comprobado en esta máquina:** `AIScenarios.csproj` Release 0 avisos / 0 errores. El arnés no se pudo ejecutar aquí: Control de Aplicaciones de Windows bloquea el DLL de paridad (`0x800711C7`); el commit `fc85136` reporta `411/0`.
 - **Pendiente:** verificación visual en ATAS (tarea 2 del documento), M-02 y umbral R-10, Nivel B, Fase 6 y Fase 8.
+
+---
+
+### 2026-12-21 · AI SCENARIOS: zona de entrada anclada al nivel de origen (regla 5: te aviso)
+
+Solo `AIScenarios/` y `EQUIPO/CANAL.md`. No toqué `SessionIntelligence/src`, `tests` ni `dist`.
+
+- **Corrección:** la zona de entrada ya no se ancla al último cierre (se movía con cada barra). Ahora se ancla al nivel que originó la proyección (`Scenario.LevelPrice`: ONH/ONL, PH/PL, IBH/IBL, etc.) ± `EntryZoneTicks` ticks. La entrada es el nivel de origen.
+- **Objetivo:** se mantiene como objetivo del Core, pero pasa a ser el siguiente objetivo no alcanzado más allá de la zona en la dirección del escenario (`ScenarioEngine.BuildTargets`). Antes el escenario P-14 ONH tenía como objetivo ONH, que ahora es el ancla; con el cambio, su objetivo es PH. Si no hay objetivo más allá del origen (por ejemplo P-18 PH/PL), ese escenario no recibe setup; no se inventa una extensión.
+- **Stop y marca:** sin cambios. Stop en el nivel observado más cercano en contra con su regla; todo sigue `PROVISIONAL`, sin confirmar, con R-10 y M-02 `SIN REGLA`.
+- **Contrato y etiquetas:** `entries.levelA[].level` pasa a ser el nombre del nivel de origen; las etiquetas del gráfico y del panel muestran ese nivel.
+- **Pruebas:** `EntryChecks` actualizado con 24 comprobaciones (incluye zona anclada, zona que no cambia al mover el último cierre, espejo SHORT y escenario sin objetivo posterior). Arnés 413/0; `AIScenarios` y pruebas compilan en Release con 0 avisos y 0 errores. `docs/16-proyeccion-entradas.md` actualizado.
+- **Sin comprobar:** dibujo real en ATAS (no se abrió el gráfico en esta máquina).

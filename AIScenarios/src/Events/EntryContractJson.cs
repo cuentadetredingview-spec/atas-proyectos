@@ -38,7 +38,7 @@ public static class EntryContractJson
 			writer.WriteString("scenarioId", setup.ScenarioId);
 			writer.WriteString("direction", setup.DirectionCode);
 			writer.WriteString("sourceRuleId", setup.SourceRuleId);
-			writer.WriteString("level", setup.TargetName);
+			writer.WriteString("level", setup.EntryLevelName);
 
 			writer.WritePropertyName("entryZone");
 			writer.WriteStartObject();

@@ -10,8 +10,9 @@ using SessionIntelligence.Core;
 namespace AIScenarios.Tests;
 
 /// <summary>
-/// Fase 5 checks (chart-first): projected entry zone, Core target and
-/// structural stop for the active scenario. No ATAS types are used.
+/// Fase 5 checks (chart-first): projected entry zone anchored to the origin
+/// level of the projection, next Core target and structural stop for the active
+/// scenario. No ATAS types are used.
 /// </summary>
 internal static class EntryChecks
 {
@@ -37,35 +38,36 @@ internal static class EntryChecks
 		var plan = report.EntryPlan;
 		var primary = plan.Primary;
 
-		Program.Check("entries: active scenarios produce projected setups around last close",
+		Program.Check("entries: active scenarios with a target beyond the anchor produce setups",
 			plan.Setups.Count > 0 && primary is not null && primary.IsComplete
-			&& plan.Setups.Count == report.Scenarios.Count(scenario => scenario.State == ScenarioState.WaitingConfirmation));
+			&& plan.Setups.Count <= report.Scenarios.Count(scenario => scenario.State == ScenarioState.WaitingConfirmation));
 
-		Program.Check("entries: entry zone is last close +/- provisional ticks",
+		Program.Check("entries: entry zone is anchored to the origin level +/- provisional ticks",
 			primary is not null
-			&& primary.EntryZoneLow == 20039m
-			&& primary.EntryZoneHigh == 20041m
-			&& primary.Entry == 20040m);
+			&& primary.EntryLevelName == "ONH"
+			&& primary.Entry == 20050m
+			&& primary.EntryZoneLow == 20049m
+			&& primary.EntryZoneHigh == 20051m);
 
-		Program.Check("entries: target is the unreached Core target in the scenario direction",
+		Program.Check("entries: target is the next unreached Core target beyond the anchor",
 			primary is not null
 			&& primary.Direction == ScenarioDirection.Long
-			&& primary.SourceRuleId == "P-18"
+			&& primary.SourceRuleId == "P-14"
 			&& primary.TargetName == "PH"
 			&& primary.Target == 20100m);
 
 		Program.Check("entries: stop is the nearest observed structural level against the idea",
 			primary is not null
-			&& primary.Stop == 20030m
-			&& primary.StopLevelName == "OVN-VAH"
-			&& primary.StopRuleId == "R-08"
+			&& primary.Stop == 20040m
+			&& primary.StopLevelName == "RTH-POC"
+			&& primary.StopRuleId == "R-09"
 			&& primary.Stop < primary.EntryZoneLow);
 
 		Program.Check("entries: reward and risk are calculated, never forced",
 			primary is not null
 			&& primary.RiskPoints == 10m
-			&& primary.RewardPoints == 60m
-			&& primary.RewardRisk == 6m);
+			&& primary.RewardPoints == 50m
+			&& primary.RewardRisk == 5m);
 
 		Program.Check("entries: primary setup is aligned with the 30m bullish regime and keeps PROVISIONAL note",
 			primary is not null
@@ -86,20 +88,43 @@ internal static class EntryChecks
 				.Contains("probabilidad de ganar", StringComparison.OrdinalIgnoreCase)
 			&& plan.Setups.All(setup => setup.StateCode == "WAITING CONFIRMATION"));
 
+		Program.Check("entries: a scenario without a Core target beyond its origin level gets no setup",
+			!plan.Setups.Any(setup => setup.SourceRuleId == "P-18"
+				&& (setup.EntryLevelName == "PH" || setup.EntryLevelName == "PL")));
+
+		// Moving the last close must not move the entry zone.
+		var movedSnapshot = RthSnapshot(lastClose: 20045m);
+		var freshScenarios = ScenarioEngine.Build(up, spec).Scenarios;
+		var reading = ContextInterpreter.Interpret(up, spec);
+		var targets = ScenarioEngine.BuildTargets(up, 0.25m);
+		var movedPlan = EntryProjector.Build(movedSnapshot, freshScenarios, reading, 0.25m, null, targets);
+		var anchored = movedPlan.Setups.FirstOrDefault(setup => setup.ScenarioId == primary?.ScenarioId);
+
+		Program.Check("entries: entry zone does not move with the last close",
+			primary is not null && anchored is not null
+			&& anchored.EntryZoneLow == primary.EntryZoneLow
+			&& anchored.EntryZoneHigh == primary.EntryZoneHigh
+			&& anchored.Entry == 20050m
+			&& anchored.Entry != movedSnapshot.LastClose);
+
 		// Mirror: bearish regime and short setup.
 		var down = RthSnapshot(phase: MarketPhase.TrendDown, immediateDirection: OtfDirection.Down);
 		var downReport = ScenarioEngine.Build(down, spec);
 		var shortSetup = downReport.EntryPlan.Primary;
 
-		Program.Check("entries: short setup mirrors entry zone, target below and stop above",
+		Program.Check("entries: short setup mirrors origin level, target below and stop above",
 			shortSetup is not null
 			&& shortSetup.Direction == ScenarioDirection.Short
-			&& shortSetup.SourceRuleId == "P-18"
+			&& shortSetup.SourceRuleId == "P-14"
+			&& shortSetup.EntryLevelName == "ONL"
+			&& shortSetup.Entry == 19950m
+			&& shortSetup.EntryZoneLow == 19949m
+			&& shortSetup.EntryZoneHigh == 19951m
+			&& shortSetup.TargetName == "PL"
 			&& shortSetup.Target == 19900m
-			&& shortSetup.EntryZoneLow == 20039m
-			&& shortSetup.EntryZoneHigh == 20041m
-			&& shortSetup.Stop == 20050m
-			&& shortSetup.StopLevelName == "ONH"
+			&& shortSetup.Stop == 19970m
+			&& shortSetup.StopLevelName == "OVN-VAL"
+			&& shortSetup.StopRuleId == "R-08"
 			&& shortSetup.Stop > shortSetup.EntryZoneHigh
 			&& shortSetup.Target < shortSetup.EntryZoneLow
 			&& shortSetup.AlignedWithRegime);
@@ -126,22 +151,23 @@ internal static class EntryChecks
 		var snapshot = RthSnapshot();
 		var scenarios = ScenarioEngine.Build(snapshot, spec).Scenarios;
 		var reading = ContextInterpreter.Interpret(snapshot, spec);
+		var targets = ScenarioEngine.BuildTargets(snapshot, 0.25m);
 
 		var narrow = EntryProjector.Build(snapshot, scenarios, reading, 0.25m,
-			new EntryOptions { EntryZoneTicks = 2 });
+			new EntryOptions { EntryZoneTicks = 2 }, targets);
 		var wide = EntryProjector.Build(snapshot, scenarios, reading, 0.25m,
-			new EntryOptions { EntryZoneTicks = 99 });
+			new EntryOptions { EntryZoneTicks = 99 }, targets);
 
 		Program.Check("entries: EntryZoneTicks option changes the entry zone width",
 			narrow.Primary is not null && wide.Primary is not null
-			&& narrow.Primary.EntryZoneLow == 20039.5m
-			&& narrow.Primary.EntryZoneHigh == 20040.5m
-			&& narrow.Primary.Entry == 20040m);
+			&& narrow.Primary.EntryZoneLow == 20049.5m
+			&& narrow.Primary.EntryZoneHigh == 20050.5m
+			&& narrow.Primary.Entry == 20050m);
 
 		Program.Check("entries: EntryZoneTicks is clamped to the provisional 0-20 range",
 			wide.Primary is not null
-			&& wide.Primary.EntryZoneLow == 20035m
-			&& wide.Primary.EntryZoneHigh == 20045m
+			&& wide.Primary.EntryZoneLow == 20045m
+			&& wide.Primary.EntryZoneHigh == 20055m
 			&& AIScenariosSpec.EntryZoneTicks == EntryOptions.DefaultEntryZoneTicks);
 
 		var empty = EntryProjector.Build(new SessionSnapshot(), scenarios, reading, 0.25m);
@@ -159,9 +185,9 @@ internal static class EntryChecks
 			Id = "scn-test-LONG",
 			Direction = ScenarioDirection.Long,
 			State = ScenarioState.WaitingConfirmation,
-			SourceRuleId = "P-18",
-			LevelName = "PH",
-			LevelPrice = 20100m,
+			SourceRuleId = "P-14",
+			LevelName = "ONH",
+			LevelPrice = 20050m,
 			Targets = [new ScenarioTarget { Name = "PH", Price = 20100m, Reached = false, RuleId = "P-18" }]
 		};
 		var reading = new MarketReading
@@ -232,31 +258,32 @@ internal static class EntryChecks
 				"source", "note"
 			})
 			&& Keys(zone).SequenceEqual(new[] { "low", "high" })
+			&& first.GetProperty("level").GetString() == "ONH"
 			&& first.GetProperty("status").GetString() == "PROJECTED"
 			&& !first.GetProperty("confirmed").GetBoolean()
 			&& first.GetProperty("source").GetString() == EntryProjector.Source);
 
 		Program.Check("entries contract: projected prices are invariant text and match the primary setup",
-			ParseDecimal(first.GetProperty("entry")) == 20040m
-			&& ParseDecimal(zone.GetProperty("low")) == 20039m
-			&& ParseDecimal(zone.GetProperty("high")) == 20041m
+			ParseDecimal(first.GetProperty("entry")) == 20050m
+			&& ParseDecimal(zone.GetProperty("low")) == 20049m
+			&& ParseDecimal(zone.GetProperty("high")) == 20051m
 			&& ParseDecimal(first.GetProperty("target")) == 20100m
-			&& ParseDecimal(first.GetProperty("stop")) == 20030m
-			&& first.GetProperty("stopLevel").GetString() == "OVN-VAH"
-			&& first.GetProperty("stopRuleId").GetString() == "R-08"
-			&& ParseDecimal(first.GetProperty("rewardRisk")) == 6m);
+			&& ParseDecimal(first.GetProperty("stop")) == 20040m
+			&& first.GetProperty("stopLevel").GetString() == "RTH-POC"
+			&& first.GetProperty("stopRuleId").GetString() == "R-09"
+			&& ParseDecimal(first.GetProperty("rewardRisk")) == 5m);
 
 		var activeScenario = root.GetProperty("scenarios").EnumerateArray()
-			.First(item => item.GetProperty("state").GetString() == "WAITING CONFIRMATION");
+			.First(item => item.GetProperty("id").GetString() == expectedPrimary!.ScenarioId);
 		var scenarioZone = activeScenario.GetProperty("entryZone");
 
 		Program.Check("entries contract: active scenario JSON includes entryZone, entry and stop",
 			activeScenario.GetProperty("entryZone").ValueKind == JsonValueKind.Object
 			&& Keys(scenarioZone).SequenceEqual(new[] { "low", "high" })
-			&& ParseDecimal(scenarioZone.GetProperty("low")) == 20039m
-			&& ParseDecimal(scenarioZone.GetProperty("high")) == 20041m
-			&& ParseDecimal(activeScenario.GetProperty("entry")) == 20040m
-			&& ParseDecimal(activeScenario.GetProperty("stop")) == 20030m
+			&& ParseDecimal(scenarioZone.GetProperty("low")) == 20049m
+			&& ParseDecimal(scenarioZone.GetProperty("high")) == 20051m
+			&& ParseDecimal(activeScenario.GetProperty("entry")) == 20050m
+			&& ParseDecimal(activeScenario.GetProperty("stop")) == 20040m
 			&& activeScenario.GetProperty("state").GetString() is not ("CONFIRMED" or "ENTRY ACTIVE")
 			&& activeScenario.GetProperty("invalidation").GetProperty("status").GetString() == "SIN REGLA"
 			&& activeScenario.GetProperty("invalidation").GetProperty("level").ValueKind == JsonValueKind.Null);
@@ -307,7 +334,8 @@ internal static class EntryChecks
 		MarketPhase phase = MarketPhase.TrendUp,
 		int overnightHighTouchBar = -1,
 		ProfileShape overnightShape = ProfileShape.Unknown,
-		decimal overnightHigh = 20050m)
+		decimal overnightHigh = 20050m,
+		decimal lastClose = 20040m)
 	{
 		var overnight = Range("OVN", 19950m, overnightHigh, Nt.AddHours(-2));
 		overnight.IsComplete = true;
@@ -320,7 +348,7 @@ internal static class EntryChecks
 			Phase = SessionPhase.Rth,
 			RthDate = new DateOnly(2026, 3, 11),
 			NewYorkTime = Nt,
-			LastClose = 20040m,
+			LastClose = lastClose,
 			SessionsValid = true,
 			RthOpen = 20010m,
 			Opening = OpeningLocation.Inside,

@@ -33,9 +33,9 @@ previas antes de RTH (`DETECTED`) y los escenarios terminales (`COMPLETED`,
 
 | Campo | Cálculo | Fuente |
 |---|---|---|
-| **Zona de entrada** | Último cierre ± `EntryZoneTicks` ticks (por defecto 4 ticks = 1 punto en NQ/MNQ). `EntryZoneLow = cierre − ancho`, `EntryZoneHigh = cierre + ancho`. | `SessionSnapshot.LastClose` + `EntryZoneTicks` (PROVISIONAL, configurable 0–20) |
-| **Entrada** | Punto medio de la zona: el último cierre. | `SessionSnapshot.LastClose` |
-| **Objetivo** | Primer `ScenarioTarget` no alcanzado del escenario, o `LevelPrice` si no hay lista. Debe estar más allá de la zona en la dirección del escenario. | `ProjectionEngine` del Core / `ScenarioEngine` |
+| **Zona de entrada** | Nivel que originó la proyección (ONH/ONL, PH/PL, IBH/IBL, etc.) ± `EntryZoneTicks` ticks (por defecto 4 ticks = 1 punto en NQ/MNQ). `EntryZoneLow = nivel − ancho`, `EntryZoneHigh = nivel + ancho`. No se mueve con cada barra. | `Scenario.LevelPrice` (nivel del Core) + `EntryZoneTicks` (PROVISIONAL, configurable 0–20) |
+| **Entrada** | Punto medio de la zona: el nivel de origen. | `Scenario.LevelPrice` |
+| **Objetivo** | Siguiente objetivo no alcanzado del Core más allá de la zona en la dirección del escenario. El nivel de origen nunca se usa como objetivo. Si no hay objetivo más allá, el escenario no recibe setup. | `TargetEngine` del Core (`ScenarioEngine.BuildTargets`); si no se pasa lista, `ScenarioTarget` del escenario |
 | **Stop** | Nivel observado más cercano de `MarketReading.Levels` al otro lado de la zona: en LONG el nivel más alto por debajo de `EntryZoneLow`; en SHORT el más bajo por encima de `EntryZoneHigh`. | `ContextInterpreter` (ONH/ONL, PH/PL, PC, OVN/VAH/VAL/POC, RTH-VAH/VAL/POC, IB/ORB, HG, P-*) |
 | **Riesgo / objetivo / R:R** | Distancias absolutas entrada↔stop y entrada↔objetivo; cociente calculado. No se modifica ningún precio para forzar un R:R. | Cálculo determinista |
 
@@ -58,7 +58,7 @@ Dibuja el setup principal desde la última barra hacia la derecha, sin tapar el
 panel opcional si está visible:
 
 - **Zona de entrada:** banda rellena con borde sólido, verde en LONG y roja en
-  SHORT; etiqueta `ENTRADA PROYECTADA LONG/SHORT <low>–<high>`.
+  SHORT; etiqueta `ENTRADA PROYECTADA LONG/SHORT <nivel> <low>–<high>`.
 - **Objetivo:** línea discontinua verde con etiqueta
   `OBJETIVO <nivel> <precio> (<distancia>)`.
 - **Stop:** línea discontinua roja con etiqueta
@@ -84,7 +84,8 @@ defecto; si se activa, el bloque `ENTRADAS` muestra el setup principal o
   proyección completa. En el resto siguen `null`. `invalidation` sigue `SIN REGLA`
   con `level: null`.
 - `entries.levelA`: lista de zonas proyectadas (`PROJECTED`, `confirmed: false`)
-  con `scenarioId`, `direction`, `sourceRuleId`, `level`, `entryZone`, `entry`,
+  con `scenarioId`, `direction`, `sourceRuleId`, `level` (nivel de origen),
+  `entryZone`, `entry`,
   `target`, `stop`, `stopLevel`, `stopRuleId`, `riskPoints`, `rewardPoints`,
   `rewardRisk`, `status`, `confirmed`, `source` y `note`.
 - `entries.levelB`: sigue `null` porque no hay setup confirmado.
@@ -94,17 +95,19 @@ defecto; si se activa, el bloque `ENTRADAS` muestra el setup principal o
 
 ## 5. Comprobaciones
 
-`EntryChecks.cs` añade 22 comprobaciones: zona de entrada por ticks, objetivo
-del Core, stop estructural más cercano con su nivel y regla, R:R calculado,
-alineación con el régimen, espejo SHORT, exclusión de escenarios terminales y
-vistas previas, opción `EntryZoneTicks` y su límite, ausencia de nivel de stop,
-contrato `entries.levelA` y campos de escenario, trazabilidad y determinismo.
+`EntryChecks.cs` añade 24 comprobaciones: zona de entrada anclada al nivel de
+origen por ticks, zona que no cambia al mover el último cierre, objetivo del
+Core más allá de la zona, stop estructural más cercano con su nivel y regla,
+R:R calculado, alineación con el régimen, espejo SHORT, escenario sin objetivo
+más allá del origen, exclusión de escenarios terminales y vistas previas,
+opción `EntryZoneTicks` y su límite, ausencia de nivel de stop, contrato
+`entries.levelA` y campos de escenario, trazabilidad y determinismo.
 
 | Comprobación | Resultado |
 |---|---|
 | `dotnet build AIScenarios/AIScenarios.csproj -c Release` | Correcta, 0 avisos, 0 errores |
 | `dotnet build AIScenarios/tests/AIScenarios.Tests/AIScenarios.Tests.csproj -c Release` | Correcta, 0 avisos, 0 errores |
-| Arnés `AIScenarios.Tests` | `passed: 411, failed: 0` (389 anteriores + 22 nuevos) |
+| Arnés `AIScenarios.Tests` | `passed: 413, failed: 0` (389 anteriores + 24 nuevos) |
 | `git diff -- SessionIntelligence/src SessionIntelligence/tests SessionIntelligence/dist` | vacío |
 
 ## 6. Límites
@@ -118,3 +121,6 @@ contrato `entries.levelA` y campos de escenario, trazabilidad y determinismo.
   curso. Si el material define M-02, se sustituirá por esa regla.
 - La zona de entrada y los ticks son un parámetro PROVISIONAL de AI SCENARIOS
   pendiente de calibrar con datos reales (Issue #1).
+- El escenario P-18 PH/PL no tiene otro objetivo del Core más allá de PH/PL, así
+  que no recibe setup hasta que exista un objetivo posterior que el Core proyecte
+  en esa dirección. No se inventa un objetivo de extensión.
